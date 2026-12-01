@@ -31,11 +31,11 @@ def create_app(config_override=None):
     db.init_db(app)
 
     from .admin.routes import bp as admin_bp
-    from .feedback.routes import bp as feedback_bp
     from .leaderboard.routes import bp as leaderboard_bp
     from .simulation.routes import bp as simulation_bp
 
-    for bp in (simulation_bp, leaderboard_bp, feedback_bp, admin_bp):
+    # Feedback disimpan lewat /api/session/<sid>/feedback (simulation) & dikelola di admin
+    for bp in (simulation_bp, leaderboard_bp, admin_bp):
         app.register_blueprint(bp)
 
     # IP asli pengunjung di balik Nginx/Cloudflare (aktif hanya jika PROXY_COUNT di .env)
@@ -69,7 +69,7 @@ def _pasang_error_handler(app):
             return gagal(pesan, status)
         return e
 
-    # Kiriman skor/feedback frontend ditolak (validasi / batas per IP) — sama dengan app.py
+    # Simpan skor / feedback ditolak karena melewati batas per IP — sama dengan app.py
     @app.errorhandler(KirimanError)
     def kiriman_ditolak(e):
         return gagal(e, e.status)

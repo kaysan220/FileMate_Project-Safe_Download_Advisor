@@ -248,9 +248,10 @@ _hasil[session_id] = {                          # setelah /finish, menunggu /sav
 - Maksimal `MAKS_SESI_AKTIF` (500) sesi.
 - `/finish` memindahkan sesi dari `_sesi` ke `_hasil`.
 
-### 3.1 Batas kiriman frontend (memori)
+### 3.1 Batas kiriman per IP (memori)
 `backend/app/common/kiriman.py` menyimpan `_riwayat[(jenis, ip)] = [timestamp, ...]` untuk
-`/api/submit-score` (`jenis="skor"`) dan `/api/submit-feedback` (`jenis="feedback"`). Hilang saat restart.
+`/api/session/<sid>/save` (`jenis="skor"`) dan `/api/session/<sid>/feedback` (`jenis="feedback"`).
+Hilang saat restart.
 
 ### 3.2 Data admin (file JSON, tidak boleh di-commit)
 | File | Isi |

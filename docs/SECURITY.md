@@ -40,16 +40,18 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 - **Ancaman:** Peserta membaca `isMalware` lewat DevTools/Network.
 - **Kontrol:** `scenario.versi_publik()` menghapus `isMalware`, `payloadStatus`, `hintText`,
   `goodEnding`, `badEnding`, `lessonTitle`, `lessonBody`, `realLifeTip` sebelum dikirim.
-  Penilaian di `service.putuskan()` dan `service.selesaikan()`.
+  Penilaian di `service.putuskan()` dan `service.selesaikan()`. Bukti X-Ray (status ancaman +
+  payload) hanya dikirim per file lewat `/inspect` setelah file itu diperiksa; `/inspect` dengan
+  `tool: hash` tidak mengirim status ancaman. Status "sudah diperiksa" dicatat server, bukan kata browser.
 - **Kode:** `backend/app/simulation/scenario.py`, `backend/app/simulation/service.py`
-- **Status:** siap di kedua server, **belum dipakai frontend** — lihat K-02.
+- **Status:** dipakai `game.js` — K-02 ditutup.
 
 ### S-02 Skor dihitung di server (alur sesi)
 - **Ancaman:** Mengirim `{"score": 100}` palsu.
 - **Kontrol:** `/api/session/<sid>/finish` menghitung skor dari keputusan yang tersimpan; `/save`
   menyimpan skor itu **1x**. Keputusan tiap file hanya bisa dikirim sekali (`409`).
 - **Kode:** `backend/app/simulation/routes.py`, `backend/app/scoring/calculator.py`
-- **Status:** siap, belum dipakai frontend — lihat K-03 dan S-16.
+- **Status:** dipakai `game.js` & `result.js`. Ini satu-satunya jalur menyimpan skor — `/api/submit-*` sudah dihapus (K-03 ditutup).
 
 ### S-03 Pseudonimisasi nama
 - **Ancaman:** Kebocoran identitas peserta di leaderboard / database.
@@ -107,7 +109,8 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 - Cookie: `HttpOnly`, `SameSite=Strict` (mitigasi CSRF), `Secure` bila `COOKIE_SECURE=1`;
   sesi berakhir 30 menit idle / 8 jam maks.
 - **Kode:** `core/admin_auth.py`, `app.py`, `backend/app/admin/routes.py`
-- **Status:** siap di server, **belum dipakai** `admin.js` — lihat K-01.
+- **Status:** dipakai `tampilan/js/admin.js` (form buat password / login / lupa password, daftar masukan,
+  unduh CSV, reset data, keluar) — K-01 ditutup.
 
 ### S-10 Security headers
 | Header | Nilai | `app.py` | `backend/` |
@@ -142,17 +145,17 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 - Folder `data/` tidak pernah disajikan sebagai statis (hanya `/page`, `/tampilan`, `/image`).
 - File dummy hanya berisi header simulasi, bukan malware asli.
 
-### S-16 Validasi kiriman skor & feedback dari frontend
-- **Ancaman:** `result.js` mengirim skor yang dihitung browser → bisa diubah lewat DevTools.
+### S-16 Batas simpan skor & feedback per IP
+- **Ancaman:** bot memainkan sesi berulang-ulang (lewat API) untuk membanjiri leaderboard / feedback.
+  Skor tetap hitungan server, tetapi jumlah entri bisa membengkak.
 - **Kontrol (sama di kedua server, satu modul `backend/app/common/kiriman.py`):**
-  - `score` wajib **int** 0–100 dan kelipatan 5 (`KELIPATAN_SKOR` = FPB semua penalti);
-    `"85"`, `85.0`, `true` ditolak.
-  - `time` wajib `MM:SS`; kategori risiko dihitung server, bukan dari klien.
-  - Nama disensor ulang, pesan disanitasi (S-03, S-05, S-06).
-  - Batas kiriman per IP: `SUBMIT_BATAS_PER_IP` per `SUBMIT_JENDELA_DETIK` (bawaan 5 / 10 menit),
-    dihitung terpisah untuk skor dan feedback → `429`.
-- **Batasan:** skor palsu yang *masuk akal* (mis. 100) tetap diterima — lihat K-03.
-- **Bukti uji:** `tests/test_sinkron_frontend.py`.
+  `POST /api/session/<sid>/save` dan `/feedback` dibatasi `SUBMIT_BATAS_PER_IP` per
+  `SUBMIT_JENDELA_DETIK` (bawaan 5 / 10 menit), dihitung terpisah untuk skor dan feedback → `429`.
+  Sesi yang tidak ada dijawab `404` tanpa memakai jatah. Tiap sesi hanya bisa disimpan 1x (`409`).
+- **Riwayat:** dulu modul ini juga memvalidasi skor yang dikirim browser lewat `/api/submit-score` &
+  `/api/submit-feedback`. Kedua endpoint itu sudah dihapus, jadi validasi tersebut tidak diperlukan lagi.
+- **Bukti uji:** `tests/test_sinkron_frontend.py` (`test_batas_simpan_skor_per_ip`,
+  `test_sesi_palsu_tidak_memakai_jatah_kiriman`, `test_endpoint_lama_sudah_dihapus`).
 
 ---
 
@@ -160,17 +163,17 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 
 | ID | Tingkat | Status | Temuan | Rekomendasi |
 |----|---------|--------|--------|-------------|
-| K-01 | **Tinggi** | Terbuka | PIN maintainer ditulis langsung di `tampilan/js/admin.js` dan dicek di browser; menu Satgas membaca/menghapus `localStorage`, bukan server. | `admin.js` memakai `/api/admin/status → setup/login` (sudah tersedia). **Ganti PIN** karena sudah ter-commit di git. |
-| K-02 | **Tinggi** | Terbuka (frontend) | `tampilan/js/scenario_data.js` memuat `SCENARIO_BANK` lengkap dengan `isMalware`, hint, ending → kunci jawaban terbaca lewat View Source. (`GET /api/start-session` di server **sudah dihapus**.) | Migrasikan `game.js` ke `/api/session/*`, lalu hapus `SCENARIO_BANK`. |
-| K-03 | **Tinggi** | Dimitigasi | `/api/submit-score` & `/api/submit-feedback` menerima skor dari klien. Mitigasi di kedua server: S-16. | Migrasikan `game.js`/`result.js` ke `/api/session/*`, lalu hapus kedua endpoint. |
-| K-04 | Sedang | Ditutup (server) | `payloadStatus` membocorkan jawaban. Sekarang hanya dikirim lewat `/decide`. Di frontend lama masih ada di `SCENARIO_BANK` (K-02). | – |
+| K-01 | **Tinggi** | Ditutup | PIN maintainer pernah ditulis langsung di `tampilan/js/admin.js` dan dicek di browser; menu Satgas membaca/menghapus `localStorage`, bukan server. | Sudah: `admin.js` memakai `/api/admin/*` (S-9) dan `main.js` (salinan lama berisi PIN) dihapus. PIN lama masih ada di riwayat git tetapi tidak berfungsi lagi. |
+| K-02 | **Tinggi** | Ditutup | `tampilan/js/scenario_data.js` pernah memuat `SCENARIO_BANK` lengkap dengan `isMalware`, hint, ending → kunci jawaban terbaca lewat View Source. | Sudah: `SCENARIO_BANK` dihapus dari browser; `game.js` memakai `/api/session/*` (S-01). Dijaga tes `test_kunci_jawaban_tidak_ada_di_frontend`. |
+| K-03 | **Tinggi** | Ditutup | `/api/submit-score` & `/api/submit-feedback` pernah menerima skor dari browser → skor palsu yang masuk akal (mis. 100) bisa masuk leaderboard. | Sudah: kedua endpoint dihapus di kedua server; skor hanya lewat `/api/session/<sid>/save` (S-02). Dijaga tes `test_endpoint_lama_sudah_dihapus`. |
+| K-04 | Sedang | Ditutup | `payloadStatus` membocorkan jawaban. Sekarang hanya dikirim lewat `/inspect` (X-Ray, per file) dan `/decide`. | – |
 | K-05 | Sedang | Ditutup | Di balik Nginx, `remote_addr` selalu IP proxy. | Sudah: ProxyFix + `PROXY_COUNT` (`core/proxy.py`), panduan di `NGINX_KEAMANAN_ADMIN.md`. |
-| K-06 | Sedang | Terbuka (frontend) | Leaderboard & feedback juga disalin ke `localStorage` oleh `result.js`; data cadangan itu bisa diubah pengguna. | Hanya tampilan lokal; data resmi = server. |
+| K-06 | Sedang | Ditutup | Leaderboard & feedback pernah disalin ke `localStorage` oleh `result.js`; data cadangan itu bisa diubah pengguna. | Sudah: `result.js`, `leaderboard.js`, `common.js` hanya memakai server; `api.js` membersihkan key lama `filemate_leaderboard` & `filemate_feedbacks`. |
 | K-07 | Rendah | Terbuka | Belum ada Content-Security-Policy. | Tambahkan CSP setelah inline script/style dipindah ke file. |
 | K-08 | Rendah | Diterima | Sesi simulasi & batas kiriman disimpan di memori → hilang saat restart, tidak bisa >1 worker. | Gunicorn `-w 1 --threads N`. |
-| K-09 | Sedang | Terbuka | Batas kiriman per IP: saat user testing, semua laptop di Wi-Fi kampus keluar lewat **satu IP publik** → kiriman ke-6 dst. dalam 10 menit ditolak `429`, dan frontend tidak menampilkan error (skor hilang diam-diam dari server). | Naikkan `SUBMIT_BATAS_PER_IP` (mis. 60) selama sesi uji; Nginx `limit_req` tetap jadi lapis pertama. |
+| K-09 | Sedang | Terbuka | Batas kiriman per IP: saat user testing, semua laptop di Wi-Fi kampus keluar lewat **satu IP publik** → simpan skor ke-6 dst. dalam 10 menit ditolak `429`. Frontend kini menampilkan pesan error dari server (skor tidak lagi hilang diam-diam), tetapi skor tetap tidak tersimpan. | Naikkan `SUBMIT_BATAS_PER_IP` (mis. 60) selama sesi uji; Nginx `limit_req` tetap jadi lapis pertama. |
 | K-10 | Rendah | Terbuka | `backend/app/simulation/linux_utils.py` belum mengikuti kontrol `core/linux_utils.py` (tanpa `--`, fallback diam-diam, nama dibersihkan bukan ditolak). | Samakan atau pakai satu implementasi (tidak dipakai frontend saat ini). |
-| K-11 | Rendah | Terbuka | `data/admin_password.json` (hash PBKDF2) dan `__pycache__/` masih terlacak git walau sudah ada di `.gitignore`. | `git rm --cached data/admin_password.json` + folder `__pycache__`, lalu buat ulang password admin. |
+| K-11 | Rendah | Ditutup | `data/admin_password.json` (hash PBKDF2), `data/filemate.db`, `data/hasil.csv` dan `__pycache__/` pernah terlacak git. | Sudah: `git rm --cached` + `.gitignore`. Hash lama masih ada di riwayat git → ganti password admin. |
 
 ---
 
@@ -188,4 +191,4 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 - [ ] Nginx tidak mengarah ke folder `data/`, `backend/`, `core/`, atau `.git/`
 - [ ] Permission: `data/dummy_files/` read-only; `*.csv`, `filemate.db`, `admin_*.json`, `.env` hanya bisa dibaca/ditulis user service (`chmod 600`)
 - [ ] Service berjalan sebagai user non-root
-- [ ] K-01 s.d. K-03 sudah ditutup
+- [x] K-01 s.d. K-03 sudah ditutup

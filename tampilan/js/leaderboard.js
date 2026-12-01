@@ -1,24 +1,25 @@
 /* =========================================================
    LEADERBOARD.JS — Render Papan Peringkat Anonim (Tactical Roster UI)
+   Data HANYA dari server (GET /api/leaderboard). Tidak ada salinan di
+   localStorage, jadi semua pengunjung melihat papan peringkat yang sama.
    ========================================================= */
+
+function tampilkanPesanLeaderboard(container, pesan) {
+    container.innerHTML = `<p style="font-size: 0.84rem; color: var(--text-muted); padding: 12px 10px; text-align: center;">${escapeHTML(pesan)}</p>`;
+}
 
 async function renderHomeLeaderboard() {
     const container = document.getElementById('homeLeaderboardList');
     if (!container) return;
 
-    const defaultLb = [
-        { name: "R****T", score: 95, time: "01:12", risk: "RENDAH" },
-        { name: "F****N", score: 90, time: "01:28", risk: "RENDAH" },
-        { name: "K****N", score: 85, time: "01:45", risk: "RENDAH" },
-        { name: "Y****D", score: 75, time: "02:05", risk: "SEDANG" }
-    ];
-
-    let lb = JSON.parse(localStorage.getItem('filemate_leaderboard') || JSON.stringify(defaultLb));
-    if (typeof apiFetchJSON === 'function') {
-        const remoteLb = await apiFetchJSON('/api/leaderboard');
-        if (Array.isArray(remoteLb) && remoteLb.length > 0) {
-            lb = remoteLb;
-        }
+    const lb = await apiFetchJSON('/api/leaderboard?limit=6');
+    if (!Array.isArray(lb)) {
+        tampilkanPesanLeaderboard(container, 'Papan peringkat tidak dapat dimuat. Pastikan server Python berjalan.');
+        return;
+    }
+    if (lb.length === 0) {
+        tampilkanPesanLeaderboard(container, 'Belum ada skor. Jadilah agen pertama yang menyelesaikan simulasi!');
+        return;
     }
 
     // Header kolom tabel kecil agar sejajar rapi

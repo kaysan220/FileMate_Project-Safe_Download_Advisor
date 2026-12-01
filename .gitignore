@@ -12,3 +12,10 @@ __pycache__/
 *.pyc
 # Database SQLite (dibuat otomatis oleh backend/app/db.py)
 *.db
+# Data hasil uji coba (dibuat otomatis oleh app.py / core/algorithms.py)
+data/hasil.csv
+data/feedback_user.csv
+# File sementara SQLite
+*.db-journal
+*.db-wal
+*.db-shm

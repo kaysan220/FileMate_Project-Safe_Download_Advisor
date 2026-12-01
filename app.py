@@ -20,11 +20,9 @@ from core import admin_auth, admin_data
 from core.proxy import pasang_proxy_fix
 # Logika yang dipakai bersama dengan backend/ (tidak disalin ulang):
 #   - sesi simulasi        : backend/app/simulation/service.py
-#   - kiriman skor/feedback: backend/app/common/kiriman.py (validasi + batas per IP)
+#   - batas simpan skor/feedback per IP: backend/app/common/kiriman.py
 from backend.app.simulation import service as sesi_service
-from backend.app.common.kiriman import (
-    KirimanError, cek_batas_kiriman, konfigurasi_env, validasi_feedback, validasi_skor
-)
+from backend.app.common.kiriman import KirimanError, cek_batas_kiriman, konfigurasi_env
 from backend.app.common.sanitize import ke_int
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -42,7 +40,7 @@ app.config.update(
     # Cookie admin ikut kedaluwarsa setelah 30 menit tidak aktif (dicek juga di server)
     PERMANENT_SESSION_LIFETIME=timedelta(seconds=admin_auth.SESI_IDLE_DETIK),
     MAX_CONTENT_LENGTH=16 * 1024,     # body request maksimal 16 KB (sama dengan backend/)
-    # Batas kiriman /api/submit-score & /api/submit-feedback per IP
+    # Batas simpan skor (/api/session/<sid>/save) & feedback (/feedback) per IP
     # (SUBMIT_BATAS_PER_IP & SUBMIT_JENDELA_DETIK di .env; bawaan 5 per 10 menit)
     **konfigurasi_env(),
 )
@@ -100,7 +98,7 @@ def tangani_sesi_error(e):
 
 @app.errorhandler(KirimanError)
 def tangani_kiriman_error(e):
-    """Kiriman skor/feedback frontend ditolak (validasi / batas per IP) — sama dengan backend/."""
+    """Simpan skor / feedback ditolak karena melewati batas per IP — sama dengan backend/."""
     return jsonify({"status": "error", "message": str(e)}), e.status
 
 
@@ -114,11 +112,16 @@ def api_session_start():
     return _ok(sesi_service.mulai_sesi(), 201)
 
 
+@app.route("/api/session/<sid>/inspect", methods=["POST"])
+def api_session_inspect(sid):
+    body = _json_body()
+    return _ok(sesi_service.periksa(sid, body.get("file_id"), body.get("tool")))
+
+
 @app.route("/api/session/<sid>/decide", methods=["POST"])
 def api_session_decide(sid):
     body = _json_body()
-    return _ok(sesi_service.putuskan(
-        sid, body.get("file_id"), body.get("action"), diperiksa=body.get("inspected") is True))
+    return _ok(sesi_service.putuskan(sid, body.get("file_id"), body.get("action")))
 
 
 @app.route("/api/session/<sid>/hint", methods=["POST"])
@@ -141,6 +144,8 @@ def api_session_result(sid):
 def api_session_save(sid):
     """Skor yang disimpan ke hasil.csv berasal dari hasil /finish di server."""
     username = _json_body().get("username", "")
+    sesi_service.ambil_hasil(sid)       # sesi tidak ada -> 404 tanpa memakai jatah kiriman
+    cek_batas_kiriman("skor")           # anti-spam: batas simpan skor per IP
     hasil = sesi_service.simpan_hasil(sid, username)
     tulis_log(username, hasil["score"], hasil["time"], hasil["risk_category"])
     return _ok(hasil, 201)
@@ -152,6 +157,8 @@ def api_session_feedback(sid):
     pesan = str(_json_body().get("message") or "").strip()
     if not pesan:
         return jsonify({"status": "error", "message": "Pesan masukan tidak boleh kosong."}), 400
+    sesi_service.ambil_hasil(sid)       # sesi tidak ada -> 404 tanpa memakai jatah kiriman
+    cek_batas_kiriman("feedback")       # anti-spam: batas kirim masukan per IP
     data = sesi_service.ambil_data_feedback(sid)
     kode = tulis_feedback(data["user"], data["score"], pesan)
     if not kode:
@@ -194,34 +201,9 @@ def _utilitas_linux(fungsi):
     except UtilitasLinuxError as e:
         return jsonify({"status": "error", "message": str(e)}), 503
 
-
-# ---------------------------------------------------------------------
-# SIMPAN SKOR & FEEDBACK DARI FRONTEND (dipakai tampilan/js/result.js)
-# Frontend saat ini menghitung skor di browser (game.js) lalu mengirimnya ke
-# sini. Karena nilainya berasal dari klien (SECURITY.md K-03), validasi &
-# batas kiriman per IP dilakukan di backend/app/common/kiriman.py — modul
-# yang sama dipakai backend/, sehingga kedua server menjawab identik.
-# Alur yang lebih aman (skor dihitung server) tetap tersedia di /api/session/*.
-# ---------------------------------------------------------------------
-@app.route("/api/submit-score", methods=["POST"])
-def api_submit_score():
-    """Body: {username, score, time}. Nama disensor & disimpan ke data/hasil.csv."""
-    body = _json_body()
-    data = validasi_skor(body)
-    cek_batas_kiriman("skor")
-    tulis_log(body.get("username", ""), data["score"], data["time"], data["risk_category"])
-    return _ok(data, 201)
-
-
-@app.route("/api/submit-feedback", methods=["POST"])
-def api_submit_feedback():
-    """Body: {user, score, message}. Disimpan ke data/feedback_user.csv."""
-    data = validasi_feedback(_json_body())
-    cek_batas_kiriman("feedback")
-    kode = tulis_feedback(data["user"], data["score"], data["message"])
-    if not kode:
-        return jsonify({"status": "error", "message": "Pesan masukan tidak valid."}), 400
-    return _ok({"saved": True, "kode_responden": kode}, 201)
+# Catatan: /api/submit-score & /api/submit-feedback (skor dikirim browser, bisa
+# dipalsukan) sudah DIHAPUS. Skor & masukan hanya lewat /api/session/<sid>/save
+# dan /api/session/<sid>/feedback di atas (SECURITY.md K-03).
 
 
 # =====================================================================

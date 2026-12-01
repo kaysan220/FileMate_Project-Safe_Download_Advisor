@@ -32,9 +32,9 @@ python -m unittest tests.test_sinkron_frontend -v
 | File | Yang diuji | Jumlah |
 |------|------------|--------|
 | `test_linux_utils.py` | `core/linux_utils.py`: nama berbahaya ditolak, path traversal & symlink, `shell=False` + `--`, timeout/exit code/keluaran aneh → `UtilitasLinuxError`, pesan error tidak bocor, fallback non-Linux berlabel, tes Linux asli | 18 (3 di-skip di Windows) |
-| `test_sinkron_frontend.py` | 4 endpoint yang dipanggil frontend (`/api/dashboard-stats`, `/api/leaderboard`, `/api/submit-score`, `/api/submit-feedback`) dengan body **persis seperti `result.js`**, dijalankan ke **kedua** server (`app.py` CSV & `backend/` SQLite); validasi skor/waktu; batas kiriman per IP; sanitasi; logika `core/algorithms.py` == `backend/app`; `skenario.json` == `SCENARIO_BANK`; semua file skenario ada di `dummy_files/` | 30 |
+| `test_sinkron_frontend.py` | Endpoint yang dipanggil frontend (`/api/session/*`, `/api/leaderboard`, `/api/dashboard-stats`) dengan body **persis seperti `game.js`/`result.js`**, dijalankan ke **kedua** server (`app.py` CSV & `backend/` SQLite): alur main sampai simpan & feedback, kunci jawaban tidak terkirim di awal, `/inspect`, batas simpan per IP, sanitasi, endpoint lama `/api/submit-*` menjawab 404; logika `core/algorithms.py` == `backend/app`; kunci jawaban tidak ada di file frontend; kode SHA-256 skenario HASH; file dummy lengkap | 36 |
 
-Rencana tambahan (belum ada): `test_scenario.py` (alur `/api/session/*`), `test_admin.py`
+Rencana tambahan (belum ada): `test_admin.py`
 (setup/login/penundaan dengan `ADMIN_PASSWORD_PATH` & `ADMIN_LOCK_PATH` sementara).
 
 ### 2.1 Pola fixture
@@ -66,16 +66,16 @@ B=http://127.0.0.1:5000/api
 # --- Endpoint yang dipakai frontend ---
 curl -s $B/dashboard-stats
 curl -s "$B/leaderboard?limit=3"
-curl -s -X POST $B/submit-score    -H "Content-Type: application/json" -d '{"username":"Rohit","score":85,"time":"01:45"}'
-curl -s -X POST $B/submit-feedback -H "Content-Type: application/json" -d '{"user":"R****T","score":85,"message":"Bagus"}'
-curl -s -X POST $B/submit-score    -H "Content-Type: application/json" -d '{"username":"x","score":87,"time":"01:45"}'   # 400
+curl -s -X POST $B/submit-score -H "Content-Type: application/json" -d '{"username":"x","score":100,"time":"00:10"}'   # 404 (sudah dihapus)
 
 # --- Alur sesi (skor dihitung server) ---
 curl -s -X POST $B/session/start
-curl -s -X POST $B/session/SID/decide -H "Content-Type: application/json" -d '{"file_id":"FILE_ID","action":"delete","inspected":true}'
+curl -s -X POST $B/session/SID/inspect -H "Content-Type: application/json" -d '{"file_id":"FILE_ID","tool":"xray"}'
+curl -s -X POST $B/session/SID/decide -H "Content-Type: application/json" -d '{"file_id":"FILE_ID","action":"delete"}'
 curl -s -X POST $B/session/SID/hint   -H "Content-Type: application/json" -d '{"scenario_id":"SCENARIO_ID"}'
 curl -s -X POST $B/session/SID/finish
 curl -s -X POST $B/session/SID/save   -H "Content-Type: application/json" -d '{"username":"Rohit"}'
+curl -s -X POST $B/session/SID/feedback -H "Content-Type: application/json" -d '{"message":"Bagus"}'
 
 # --- Utilitas Linux ---
 curl -s "$B/inspect?file=Patch_Update_v2.zip"
@@ -108,8 +108,8 @@ curl -s -b jar.txt -o feedback_user.csv $B/admin/export/feedback
 | T-11 | Security headers | `curl -I http://127.0.0.1:5000/api/leaderboard` | Ada `X-Frame-Options: DENY`, `nosniff` | S-10 |
 | T-12 | Folder data tertutup | Buka `/data/skenario.json` dan `/data/filemate.db` di browser | `404` | S-15 |
 | T-13 | Scanner lokal | Scan file di beranda sambil memantau Network | Tidak ada upload file | S-14 |
-| T-14 | Skor palsu di luar aturan | `submit-score` dengan `score` 87 / 101 / `"85"` / `true` | `400 "Skor tidak valid."` | S-16 |
-| T-15 | Spam leaderboard | 6x `submit-score` dalam 10 menit dari IP yang sama | Ke-6 `429` | S-16 |
+| T-14 | Skor palsu dari browser | `POST /api/submit-score` dengan `score` 100 | `404` (endpoint sudah dihapus) | K-03 |
+| T-15 | Spam leaderboard | 6 sesi selesai lalu `/save` dalam 10 menit dari IP yang sama | Ke-6 `429` | S-16 |
 
 > T-08 dan T-15 mengubah state penundaan/batas. Jalankan di server uji, atau hapus
 > `data/admin_lock.json` dan restart server setelahnya.

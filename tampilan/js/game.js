@@ -1,7 +1,16 @@
 /* =========================================================
    GAME.JS — Engine Lab Simulasi, Onboarding Nama Awal, & 3 Variasi Ending
+
+   Kunci jawaban & skor HANYA ada di server (/api/session/*):
+     POST /api/session/start            -> 3 skenario TANPA kunci jawaban
+     POST /api/session/<sid>/inspect    -> bukti X-Ray 1 file (setelah diperiksa)
+     POST /api/session/<sid>/decide     -> benar/salah, skor terbaru, ending kasus
+     POST /api/session/<sid>/hint       -> teks hint (penalti dihitung server)
+     POST /api/session/<sid>/finish     -> skor akhir (dibaca result.js)
+   Browser hanya menampilkan hasil dari server.
    ========================================================= */
 
+let sessionId = null;
 let sessionScenarios = {};
 let activeStage = 1;
 let currentScore = 100;
@@ -9,9 +18,8 @@ let secondsElapsed = 0;
 let sessionTimerInterval = null;
 let currentAgentRawName = '';
 let currentAgentMaskedName = 'A****M';
-let mistakeTracker = { SPOOFING: 0, HASH: 0, FATIGUE: 0, IMPULSIVE: 0 };
-let actionHistoryLog = [];
 let isNavigatingIntentionally = false;
+let gameRequestBusy = false;
 let ransomTimerInterval = null;
 let liveTelemetryInterval = null;
 
@@ -44,13 +52,50 @@ function stripLeadingEmojis(htmlStr) {
         .trim();
 }
 
-function shuffleArray(arr) {
-    const copy = [...arr];
-    for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
+// =========================================================
+// KONEKSI KE SERVER SESI SIMULASI
+// =========================================================
+/** POST ke /api/session/<sid>/<aksi>. Mengembalikan data, atau null jika gagal (pesan sudah ditampilkan). */
+async function sessionRequest(aksi, data = {}) {
+    const hasil = await apiKirimJSON(`/api/session/${encodeURIComponent(sessionId)}/${aksi}`, data);
+    if (hasil.ok) return hasil.body.data;
+
+    const pesan = hasil.body.message || `Permintaan ke server gagal (HTTP ${hasil.status}).`;
+    if (hasil.status === 404 && /sesi/i.test(pesan)) {
+        showSessionExpired(pesan);
+    } else {
+        showToastNotification(`<strong style="color: var(--danger);">${escapeHTML(pesan)}</strong>`);
     }
-    return copy;
+    return null;
+}
+
+function showSessionExpired(pesan) {
+    clearInterval(sessionTimerInterval);
+    const closeBtn = document.getElementById('modalCloseBtn');
+    if (closeBtn) closeBtn.style.display = 'none';
+    document.getElementById('modalTitle').innerHTML = `${GAME_SVGS.alert} Sesi Simulasi Berakhir`;
+    document.getElementById('modalContent').innerHTML = `
+        <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.6;">
+            ${escapeHTML(pesan)}<br><br>
+            Sesi simulasi berlaku 1 jam dan akan hilang jika server dinyalakan ulang. Silakan mulai sesi baru.
+        </p>
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="proceedNavigation('index.html')">Ke Beranda</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="proceedNavigation('play.html')">Mulai Sesi Baru</button>
+        </div>
+    `;
+    document.getElementById('modalBackdrop').classList.add('open');
+}
+
+/** Mencegah klik ganda selama menunggu jawaban server. */
+async function withGameLock(fn) {
+    if (gameRequestBusy) return;
+    gameRequestBusy = true;
+    try {
+        await fn();
+    } finally {
+        gameRequestBusy = false;
+    }
 }
 
 function startSessionTimer() {
@@ -100,10 +145,11 @@ function promptAgentNameAtStart() {
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-color);">
             <a href="index.html" class="btn btn-ghost btn-sm" onclick="isNavigatingIntentionally=true;">&larr; Kembali ke Beranda</a>
-            <button type="button" class="btn btn-primary btn-sm" onclick="confirmStartAgentSession()">
+            <button type="button" id="btnStartAgent" class="btn btn-primary btn-sm" onclick="confirmStartAgentSession()">
                 Mulai Investigasi Sekarang &rarr;
             </button>
         </div>
+        <div id="startAgentError" style="color: var(--danger); font-size: 0.8rem; margin-top: 8px; min-height: 18px; text-align: right;"></div>
     `;
     backdrop.classList.add('open');
 
@@ -118,14 +164,40 @@ function updateLiveMaskedPreview(val) {
     if (prev) prev.textContent = maskAgentName(val || 'Anonim');
 }
 
-function confirmStartAgentSession() {
+async function confirmStartAgentSession() {
+    if (gameRequestBusy) return;
     const inp = document.getElementById('startAgentInput');
+    const btn = document.getElementById('btnStartAgent');
+    const err = document.getElementById('startAgentError');
     const rawVal = (inp ? inp.value.trim() : '') || 'Anonim';
     currentAgentRawName = rawVal.replace(/[<>"'&]/g, '');
     currentAgentMaskedName = maskAgentName(currentAgentRawName);
 
+    // Nama disimpan hanya untuk mengisi otomatis form & dikirim saat menyimpan skor
     localStorage.setItem('filemate_agent_raw', currentAgentRawName);
     localStorage.setItem('filemate_agent_masked', currentAgentMaskedName);
+
+    gameRequestBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan kasus...'; }
+    if (err) err.textContent = '';
+    const hasil = await apiKirimJSON('/api/session/start', { username: currentAgentRawName });
+    gameRequestBusy = false;
+
+    if (!hasil.ok || !hasil.body.data) {
+        if (btn) { btn.disabled = false; btn.innerHTML = 'Mulai Investigasi Sekarang &rarr;'; }
+        if (err) err.textContent = hasil.body.message || 'Gagal memulai sesi. Pastikan server Python berjalan.';
+        return;
+    }
+
+    const data = hasil.body.data;
+    sessionId = data.session_id;
+    localStorage.setItem('filemate_session_id', sessionId);
+    sessionScenarios = {};
+    data.scenarios.forEach((scen, index) => {
+        scen.files.forEach(f => { f.inspected = false; f.status = null; });
+        sessionScenarios[index + 1] = scen;
+    });
+    setScore(data.current_score);
 
     const agentBadge = document.getElementById('agentNameIndicator');
     if (agentBadge) agentBadge.textContent = currentAgentMaskedName;
@@ -133,6 +205,7 @@ function confirmStartAgentSession() {
     const closeBtn = document.getElementById('modalCloseBtn');
     if (closeBtn) closeBtn.style.display = '';
 
+    switchScenario(1);
     closeModal();
     startSessionTimer();
 }
@@ -171,20 +244,12 @@ function proceedNavigation(url) {
 }
 
 function initSandboxSession() {
-    if (!document.getElementById('sandboxPanel') || typeof SCENARIO_BANK === 'undefined') return;
+    if (!document.getElementById('sandboxPanel')) return;
 
-    const pickOne = (pool) => JSON.parse(JSON.stringify(pool[Math.floor(Math.random() * pool.length)]));
-    const selectedPool = [
-        pickOne(SCENARIO_BANK.SPOOFING),
-        pickOne(SCENARIO_BANK.HASH),
-        pickOne(SCENARIO_BANK.FATIGUE)
-    ];
-
-    const randomizedOrder = shuffleArray(selectedPool);
-    randomizedOrder.forEach((scen, index) => {
-        scen.files = shuffleArray(scen.files);
-        sessionScenarios[index + 1] = scen;
-    });
+    // Skenario baru dimuat dari server setelah pemain mengisi nama
+    document.getElementById('caseTitle').textContent = 'Menunggu registrasi agen...';
+    const progress = document.getElementById('progressStatus');
+    if (progress) progress.textContent = '';
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (e.key === 'r' || e.key === 'R'))) {
@@ -210,7 +275,6 @@ function initSandboxSession() {
         }
     });
 
-    switchScenario(1);
     promptAgentNameAtStart();
 }
 
@@ -301,15 +365,43 @@ function renderFiles() {
 
     document.getElementById('progressStatus').textContent = `Diselesaikan: ${doneCount} / ${c.files.length} file`;
 
-    if (doneCount === c.files.length) {
+    // c.ending dikirim server bersama keputusan terakhir di kasus ini
+    if (doneCount === c.files.length && c.ending) {
         showScenarioLessonWithEnding(c);
     }
 }
 
-function openXrayAnimated(idx) {
-    const f = sessionScenarios[activeStage].files[idx];
+/** Pemain wajib mengisi nama (= sesi dibuat di server) sebelum bisa berinteraksi. */
+function ensureSessionStarted() {
+    if (sessionId) return true;
+    promptAgentNameAtStart();
+    return false;
+}
+
+/** Memberi tahu server bahwa file diperiksa. X-Ray mengembalikan bukti forensik file tersebut. */
+async function inspectFileOnServer(f, tool) {
+    const data = await sessionRequest('inspect', { file_id: f.id, tool });
+    if (!data) return false;
     f.inspected = true;
-    renderFiles();
+    if (tool === 'xray') {
+        f.isMalware = data.is_threat;
+        f.payloadStatus = data.payload_status;
+    }
+    return true;
+}
+
+function openXrayAnimated(idx) {
+    if (!ensureSessionStarted()) return;
+    withGameLock(async () => {
+        const f = sessionScenarios[activeStage].files[idx];
+        if (f.isMalware === undefined && !(await inspectFileOnServer(f, 'xray'))) return;
+        f.inspected = true;
+        renderFiles();
+        renderXrayModal(f);
+    });
+}
+
+function renderXrayModal(f) {
 
     document.getElementById('modalTitle').textContent = 'Forensic X-Ray Table // Bedah Fisik & Biner Berkas';
     document.getElementById('modalContent').innerHTML = `<div id="xrayFinalOutput"></div>`;
@@ -353,9 +445,16 @@ function openXrayAnimated(idx) {
 }
 
 function openHashAnimated(idx) {
-    const f = sessionScenarios[activeStage].files[idx];
-    f.inspected = true;
-    renderFiles();
+    if (!ensureSessionStarted()) return;
+    withGameLock(async () => {
+        const f = sessionScenarios[activeStage].files[idx];
+        if (!(await inspectFileOnServer(f, 'hash'))) return;
+        renderFiles();
+        renderHashModal(f);
+    });
+}
+
+function renderHashModal(f) {
 
     const targetOfficialHash = f.expectedHash || (sessionScenarios[activeStage].officialHash && f.realName.endsWith('.zip') ? sessionScenarios[activeStage].officialHash : null);
     document.getElementById('modalTitle').textContent = 'Pencocokan Segel Keaslian File (SHA-256)';
@@ -397,11 +496,12 @@ function openHashAnimated(idx) {
 }
 
 function takeAction(idx, action) {
+    if (!ensureSessionStarted()) return;
     const c = sessionScenarios[activeStage];
     const f = c.files[idx];
+    if (f.status) return;
 
     if (!f.inspected) {
-        mistakeTracker.IMPULSIVE++;
         const panel = document.getElementById('sandboxPanel');
         if (panel) {
             panel.classList.remove('shake-error');
@@ -422,32 +522,41 @@ function takeAction(idx, action) {
         return;
     }
 
-    if (action === 'OPEN' && f.isMalware) {
-        f.status = 'INFECTED';
-        mistakeTracker[c.type]++;
-        updateScore(-15);
-        actionHistoryLog.push({ file: f.realName, stage: activeStage, userAction: "Dibuka", correct: false, note: "Malware Terpicu (-15 Pts)" });
+    withGameLock(async () => {
+        const data = await sessionRequest('decide', {
+            file_id: f.id,
+            action: action === 'OPEN' ? 'open' : 'delete'
+        });
+        if (!data) return;
 
-        const panel = document.getElementById('sandboxPanel');
-        panel.classList.remove('malware-triggered');
-        void panel.offsetWidth;
-        panel.classList.add('malware-triggered');
+        f.isMalware = data.is_malware;
+        f.payloadStatus = data.payload_status;
+        setScore(data.current_score);
+        if (data.scenario_done) {
+            c.ending = {
+                type: data.ending_type,
+                text: data.ending,
+                lessonTitle: data.lesson_title,
+                lessonBody: data.lesson_body,
+                realLifeTip: data.real_life_tip
+            };
+        }
 
-        showToastNotification(`<strong style="color: var(--danger);">BAHAYA: Berkas '${escapeHTML(f.shownName)}' mengeksekusi payload berbahaya! (-15 Pts)</strong>`);
-    } else if (action === 'OPEN' && !f.isMalware) {
-        f.status = 'OPENED_SAFE';
-        actionHistoryLog.push({ file: f.realName, stage: activeStage, userAction: "Dibuka", correct: true, note: "Tepat (File Aman)" });
-    } else if (action === 'QUARANTINE' && f.isMalware) {
-        f.status = 'QUARANTINED_CORRECT';
-        actionHistoryLog.push({ file: f.realName, stage: activeStage, userAction: "Hapus", correct: true, note: "Tepat (Ancaman Dihapus)" });
-    } else if (action === 'QUARANTINE' && !f.isMalware) {
-        f.status = 'FALSE_ALARM';
-        mistakeTracker[c.type]++;
-        updateScore(-5);
-        actionHistoryLog.push({ file: f.realName, stage: activeStage, userAction: "Hapus", correct: false, note: "Salah Hapus File Aman (-5 Pts)" });
-        showToastNotification(`<strong style="color: var(--warning);">PERINGATAN: Kamu menghapus berkas aman '${escapeHTML(f.shownName)}'! (-5 Pts)</strong>`);
-    }
-    renderFiles();
+        if (data.outcome === 'malware_opened') {
+            f.status = 'INFECTED';
+            const panel = document.getElementById('sandboxPanel');
+            panel.classList.remove('malware-triggered');
+            void panel.offsetWidth;
+            panel.classList.add('malware-triggered');
+            showToastNotification(`<strong style="color: var(--danger);">BAHAYA: Berkas '${escapeHTML(f.shownName)}' mengeksekusi payload berbahaya! (-15 Pts)</strong>`);
+        } else if (data.outcome === 'false_alarm') {
+            f.status = 'FALSE_ALARM';
+            showToastNotification(`<strong style="color: var(--warning);">PERINGATAN: Kamu menghapus berkas aman '${escapeHTML(f.shownName)}'! (-5 Pts)</strong>`);
+        } else {
+            f.status = data.action === 'open' ? 'OPENED_SAFE' : 'QUARANTINED_CORRECT';
+        }
+        renderFiles();
+    });
 }
 
 function startTypewriter(elementId, text, speed = 14) {
@@ -830,8 +939,9 @@ function showScenarioLessonWithEnding(c) {
     overlay = document.createElement('div');
     overlay.id = 'cyberFullscreenOverlay';
 
-    const cleanBadEnding = stripLeadingEmojis(c.badEnding);
-    const cleanGoodEnding = stripLeadingEmojis(c.goodEnding);
+    // Server sudah memilih teks ending yang sesuai (badEnding jika ada malware terbuka)
+    const cleanBadEnding = stripLeadingEmojis(c.ending.text);
+    const cleanGoodEnding = cleanBadEnding;
 
     if (anyInfected) {
         const wings = buildBadEndingWings();
@@ -1052,10 +1162,10 @@ function showScenarioLessonWithEnding(c) {
                 ${GAME_SVGS.book} Akhir Cerita &amp; Pembahasan Kasus ${activeStage}
             </div>
             <div class="ending-box ${endingClass}">${endingText}</div>
-            <h3 style="font-size: 1.02rem; margin-top: 14px;">${c.lessonTitle}</h3>
-            <p style="font-size: 0.87rem; color: var(--text-secondary); margin-top: 4px;">${c.lessonBody}</p>
+            <h3 style="font-size: 1.02rem; margin-top: 14px;">${c.ending.lessonTitle}</h3>
+            <p style="font-size: 0.87rem; color: var(--text-secondary); margin-top: 4px;">${c.ending.lessonBody}</p>
             <div style="margin-top: 10px; padding: 10px 12px; background: var(--bg-surface); border-radius: 8px; border: 1px solid var(--border-color); font-size: 0.84rem;">
-                ${GAME_SVGS.tool} <strong>Tips Dunia Nyata:</strong> ${c.realLifeTip}
+                ${GAME_SVGS.tool} <strong>Tips Dunia Nyata:</strong> ${c.ending.realLifeTip}
             </div>
         `;
         drawer.classList.add('show');
@@ -1088,27 +1198,41 @@ function dismissCyberOverlay() {
 }
 
 function showHint() {
-    updateScore(-5);
-    const c = sessionScenarios[activeStage];
-    document.getElementById('modalTitle').textContent = 'Bantuan Analis Satgas (-5 Pts)';
-    document.getElementById('modalContent').innerHTML = `
-        <div style="padding: 12px; background: var(--bg-subtle); border-radius: 8px; border-left: 3px solid var(--accent);">
-            <div style="font-size: 0.78rem; color: var(--accent); font-weight: 700; margin-bottom: 4px;">
-                Pesan dari ${escapeHTML(c.hintAuthor)}:
+    if (!ensureSessionStarted()) return;
+    withGameLock(async () => {
+        const c = sessionScenarios[activeStage];
+        // Penalti hint dihitung server 1x per kasus; membuka ulang tidak mengurangi skor lagi
+        const sudahPernah = !!c.hint;
+        if (!sudahPernah) {
+            const data = await sessionRequest('hint', { scenario_id: c.id });
+            if (!data) return;
+            c.hint = { author: data.hint_author, text: data.hint_text };
+            setScore(data.current_score);
+        }
+        document.getElementById('modalTitle').textContent = sudahPernah
+            ? 'Bantuan Analis Satgas'
+            : 'Bantuan Analis Satgas (-5 Pts)';
+        document.getElementById('modalContent').innerHTML = `
+            <div style="padding: 12px; background: var(--bg-subtle); border-radius: 8px; border-left: 3px solid var(--accent);">
+                <div style="font-size: 0.78rem; color: var(--accent); font-weight: 700; margin-bottom: 4px;">
+                    Pesan dari ${escapeHTML(c.hint.author)}:
+                </div>
+                <p style="font-size: 0.9rem;">"${escapeHTML(c.hint.text)}"</p>
             </div>
-            <p style="font-size: 0.9rem;">"${escapeHTML(c.hintText)}"</p>
-        </div>
-    `;
-    document.getElementById('modalBackdrop').classList.add('open');
+        `;
+        document.getElementById('modalBackdrop').classList.add('open');
+    });
 }
 
-function updateScore(delta) {
-    currentScore = Math.max(0, currentScore + delta);
+/** Skor selalu berasal dari server (current_score), browser hanya menampilkan. */
+function setScore(nilai) {
+    currentScore = Math.max(0, Number(nilai) || 0);
     const el = document.getElementById('scoreIndicator');
     if (el) el.textContent = `${currentScore} Pts`;
 }
 
 function nextScenario() {
+    if (!ensureSessionStarted()) return;
     const currentFiles = sessionScenarios[activeStage].files;
     const allAnswered = currentFiles.every(f => f.status !== undefined && f.status !== null);
 
@@ -1123,13 +1247,19 @@ function nextScenario() {
         switchScenario(activeStage + 1);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-        isNavigatingIntentionally = true;
-        localStorage.setItem('filemate_final_score', currentScore);
-        localStorage.setItem('filemate_seconds', secondsElapsed);
-        localStorage.setItem('filemate_mistakes', JSON.stringify(mistakeTracker));
-        localStorage.setItem('filemate_history', JSON.stringify(actionHistoryLog));
-        localStorage.setItem('filemate_session_saved', 'false');
-        window.location.href = 'result.html';
+        // Server menghitung skor akhir; result.js mengambilnya lewat /api/session/<sid>/result
+        withGameLock(async () => {
+            const btn = document.getElementById('btnNextStage');
+            if (btn) btn.disabled = true;
+            const data = await sessionRequest('finish');
+            if (!data) {
+                if (btn) btn.disabled = false;
+                return;
+            }
+            clearInterval(sessionTimerInterval);
+            isNavigatingIntentionally = true;
+            window.location.href = 'result.html';
+        });
     }
 }
 
