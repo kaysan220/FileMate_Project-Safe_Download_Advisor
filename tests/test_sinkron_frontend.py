@@ -356,6 +356,73 @@ class TesAdmin(_DasarServer):
         self.assertNotIn(self.HASH_BENAR, isi)        # yang disimpan PBKDF2, bukan hash dari browser
         self.assertEqual(json.loads(isi)["iterasi"], auth.PBKDF2_ITERASI)
 
+    # ---------------- Lupa password (password cadangan) ----------------
+    HASH_CADANGAN = hashlib.sha256(b"cadangan-tim-satgas").hexdigest()
+    HASH_BARU = hashlib.sha256(b"password-baru-uji").hexdigest()
+
+    def pasang_cadangan(self, nilai):
+        p = mock.patch.dict(os.environ, {"ADMIN_RECOVERY_HASH": nilai})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_lupa_password_tanpa_cadangan_ditolak_503(self):
+        self.pasang_cadangan("")
+        self.assertFalse(self.client.get("/api/admin/status").get_json()["data"]["has_recovery"])
+        r = self.client.post("/api/admin/recovery", json={"recovery_hash": self.HASH_CADANGAN})
+        self.assertEqual(r.status_code, 503)
+
+    def test_alur_lupa_password_dan_atur_ulang(self):
+        nilai_env = auth.buat_recovery_hash(self.HASH_CADANGAN)
+        self.assertTrue(nilai_env.startswith("pbkdf2_sha256$"))
+        self.assertNotIn(self.HASH_CADANGAN, nilai_env)   # .env hanya berisi PBKDF2 + salt
+        self.pasang_cadangan(nilai_env)
+
+        self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
+        self.client.post("/api/admin/logout")
+        self.assertTrue(self.client.get("/api/admin/status").get_json()["data"]["has_recovery"])
+
+        # Langkah 1: verifikasi password cadangan
+        self.assertEqual(self.client.post("/api/admin/recovery", json={"recovery_hash": self.HASH_SALAH}).status_code, 401)
+        r = self.client.post("/api/admin/recovery", json={"recovery_hash": self.HASH_CADANGAN})
+        self.assertEqual(r.get_json(), {"status": "ok", "data": {"valid": True}})
+        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)   # belum login
+
+        # Langkah 2: password baru menggantikan yang lama (disimpan sebagai PBKDF2)
+        r = self.client.post("/api/admin/reset", json={"recovery_hash": self.HASH_CADANGAN,
+                                                       "new_password_hash": self.HASH_BARU})
+        self.assertEqual(r.get_json(), {"status": "ok", "data": {"logged_in": True}})
+        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 200)
+        with open(auth.PASSWORD_PATH, encoding="utf-8") as f:
+            self.assertNotIn(self.HASH_BARU, f.read())
+        self.client.post("/api/admin/logout")
+        self.assertEqual(self.login(self.HASH_BENAR).status_code, 401)
+        self.assertEqual(self.login(self.HASH_BARU).status_code, 200)
+
+    def test_reset_dengan_cadangan_salah_ditolak(self):
+        self.pasang_cadangan(auth.buat_recovery_hash(self.HASH_CADANGAN))
+        self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
+        self.client.post("/api/admin/logout")
+        r = self.client.post("/api/admin/reset", json={"recovery_hash": self.HASH_SALAH,
+                                                       "new_password_hash": self.HASH_BARU})
+        self.assertEqual(r.status_code, 401)
+        self.assertEqual(self.login(self.HASH_BENAR).status_code, 200)   # password lama tetap berlaku
+
+    def test_format_lama_sha256_polos_masih_diterima(self):
+        self.pasang_cadangan(self.HASH_CADANGAN)
+        self.assertTrue(auth.cek_password_cadangan(self.HASH_CADANGAN))
+        self.assertFalse(auth.cek_password_cadangan(self.HASH_SALAH))
+
+    def test_skrip_cadangan_sama_dengan_backend(self):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "backend", "atur_password_cadangan.py")
+        spec = importlib.util.spec_from_file_location("atur_password_cadangan", path)
+        skrip = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(skrip)
+        self.pasang_cadangan(skrip.buat_recovery_hash(self.HASH_CADANGAN))
+        self.assertEqual(int(os.environ["ADMIN_RECOVERY_HASH"].split("$")[1]), auth.PBKDF2_ITERASI)
+        self.assertTrue(auth.cek_password_cadangan(self.HASH_CADANGAN))
+
 
 # ---------------------------------------------------------------------
 # GET /api/inspect & /api/hash (rute simulation/routes.py -> linux_utils.py)

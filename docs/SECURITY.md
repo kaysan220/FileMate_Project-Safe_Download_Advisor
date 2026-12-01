@@ -108,7 +108,7 @@ Semua path di bawah relatif terhadap `backend/app/`.
 - **Penundaan bertahap per IP:** salah ke-5/15/25 → tunda 30 dtk / 5 mnt / 1 jam; ke-35 → IP itu
   wajib password cadangan (`423`). **Global:** 50 → 5 mnt, 100 → 1 jam, 150 → login ditutup.
   Hitungan kembali 0 setelah 24 jam tanpa salah. Status disimpan di `data/admin_lock.json`.
-- **Password cadangan:** hanya SHA-256-nya di `.env` (`ADMIN_RECOVERY_HASH`); 5x salah / 5 mnt per IP
+- **Password cadangan:** hanya hash PBKDF2-SHA256 + salt-nya di `.env` (`ADMIN_RECOVERY_HASH=pbkdf2_sha256$iterasi$salt$hash`; format lama SHA-256 polos masih diterima); 5x salah / 5 mnt per IP
   + 20x / 24 jam total. Belum diatur → `503`.
 - Selama ditunda, **semua** `/api/admin/*` → `429` dan sesi admin aktif dicabut.
 - Cookie: `HttpOnly`, `SameSite=Strict` (mitigasi CSRF), `Secure` bila `COOKIE_SECURE=1`;

@@ -1023,7 +1023,7 @@ FUNGSI rute_reset(ip, recovery_hash, hash_baru) -> (body, kode_http)
     AKHIR JIKA
     JIKA format hash tidak valid MAKA KEMBALIKAN ("Format hash tidak valid", 400)
 
-    JIKA recovery_hash ≠ ADMIN_RECOVERY_HASH (perbandingan waktu konstan) MAKA
+    JIKA PBKDF2(recovery_hash, salt_env) ≠ hash di ADMIN_RECOVERY_HASH (perbandingan waktu konstan) MAKA
         catat_gagal_cadangan(ip)
         KEMBALIKAN ("Password cadangan salah", 401)
     AKHIR JIKA

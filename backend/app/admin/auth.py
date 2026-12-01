@@ -8,9 +8,9 @@
 #      ulang dengan PBKDF2-SHA256 + salt acak, lalu disimpan ke file JSON.
 #   4. Saat login, hash input diproses dengan salt yang sama lalu dibandingkan
 #      dengan hash tersimpan memakai hmac.compare_digest (constant-time).
-#   5. Lupa password -> verifikasi password cadangan tim (hanya hash-nya yang
-#      disimpan, di file .env — tidak di kode/git), lalu password baru
-#      menggantikan yang lama.
+#   5. Lupa password -> verifikasi password cadangan tim (hanya hash PBKDF2 +
+#      salt-nya yang disimpan, di file .env — tidak di kode/git), lalu password
+#      baru (juga PBKDF2 + salt baru) menggantikan yang lama.
 #
 # Pembatasan percobaan (detail di bagian "PENUNDAAN LOGIN" di bawah):
 #   - Per IP  : salah ke-5/15/25 -> tunda 30 dtk / 5 mnt / 1 jam;
@@ -45,8 +45,11 @@ log = logging.getLogger("filemate.admin")
 PASSWORD_PATH = os.environ.get("ADMIN_PASSWORD_PATH") or os.path.join(DATA_DIR, "admin_password.json")
 LOCK_PATH = os.environ.get("ADMIN_LOCK_PATH") or os.path.join(DATA_DIR, "admin_lock.json")
 
-# Password cadangan tim: HANYA hash SHA-256-nya yang disimpan, dan hanya di .env
-# (ADMIN_RECOVERY_HASH=<sha256 hex>). Tidak ada nilai bawaan di kode / git.
+# Password cadangan tim: HANYA hash-nya yang disimpan, dan hanya di .env:
+#   ADMIN_RECOVERY_HASH=pbkdf2_sha256$<iterasi>$<salt>$<hash>
+# (PBKDF2 + salt acak dari SHA-256 frontend, sama seperti password admin).
+# Format lama (SHA-256 polos 64 hex) masih diterima, tapi sebaiknya diperbarui
+# dengan menjalankan ulang skrip di bawah. Tidak ada nilai bawaan di kode / git.
 # Atur lewat: python backend/atur_password_cadangan.py
 # Jika belum diatur, fitur "Lupa password" ditolak (HTTP 503).
 
@@ -335,10 +338,38 @@ def cek_password(client_hash):
     return hmac.compare_digest(hasil, data["hash"])
 
 
+def buat_recovery_hash(client_hash, iterasi=PBKDF2_ITERASI):
+    """Format nilai ADMIN_RECOVERY_HASH di .env: pbkdf2_sha256$<iterasi>$<salt>$<hash>.
+
+    client_hash = SHA-256(password cadangan) — sama dengan yang dikirim admin.js.
+    Dipakai oleh backend/atur_password_cadangan.py.
+    """
+    salt = secrets.token_hex(16)
+    return f"pbkdf2_sha256${iterasi}${salt}${_pbkdf2(client_hash, salt, iterasi)}"
+
+
+def _urai_recovery(nilai):
+    """(iterasi, salt, hash) untuk format PBKDF2, ("lama", None, sha256) untuk format
+    lama (SHA-256 polos, masih diterima), atau None jika kosong / tidak valid."""
+    nilai = (nilai or "").strip()
+    if _POLA_SHA256.match(nilai.lower()):
+        return ("lama", None, nilai.lower())
+    bagian = nilai.split("$")
+    if len(bagian) != 4 or bagian[0] != "pbkdf2_sha256":
+        return None
+    try:
+        iterasi = int(bagian[1])
+        bytes.fromhex(bagian[2])
+    except ValueError:
+        return None
+    if iterasi < 1 or not _POLA_SHA256.match(bagian[3].lower()):
+        return None
+    return (iterasi, bagian[2], bagian[3].lower())
+
+
 def recovery_hash_tersimpan():
-    """Hash password cadangan dari .env, atau None jika belum diatur / formatnya salah."""
-    nilai = (os.environ.get("ADMIN_RECOVERY_HASH") or "").strip().lower()
-    return nilai if _POLA_SHA256.match(nilai) else None
+    """Data hash password cadangan dari .env, atau None jika belum diatur / formatnya salah."""
+    return _urai_recovery(os.environ.get("ADMIN_RECOVERY_HASH"))
 
 
 def cadangan_tersedia():
@@ -347,9 +378,12 @@ def cadangan_tersedia():
 
 def cek_password_cadangan(client_hash):
     tersimpan = recovery_hash_tersimpan()
-    if tersimpan is None or not isinstance(client_hash, str):
+    if tersimpan is None or not hash_valid(client_hash):
         return False
-    return hmac.compare_digest(client_hash.lower(), tersimpan)
+    iterasi, salt, hash_simpan = tersimpan
+    if iterasi == "lama":
+        return hmac.compare_digest(client_hash.lower(), hash_simpan)
+    return hmac.compare_digest(_pbkdf2(client_hash, salt, iterasi), hash_simpan)
 
 
 def ganti_password(recovery_hash, client_hash_baru):

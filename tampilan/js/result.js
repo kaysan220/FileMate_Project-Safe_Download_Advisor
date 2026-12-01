@@ -14,6 +14,7 @@ let currentRawUser = 'Anonim';
 let finalSessionScore = 0;
 let scoreSaveStatus = 'pending'; // pending | saved | failed
 let feedbackAlreadySent = false;
+const FEEDBACK_MAKS_KARAKTER = 300; // sama dengan MAKS_PANJANG_PESAN di backend/app/common/kiriman.py
 
 function confirmRestartSimulation(targetUrl = 'play.html') {
     window.location.href = targetUrl;
@@ -140,8 +141,11 @@ function openFeedbackModalManual() {
         <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 12px;">
             ${statusSkor} Boleh berikan <strong>saran atau masukanmu</strong> mengenai simulasi FileMate ini?
         </p>
-        <textarea id="userFeedbackInput" rows="4" maxlength="300" placeholder="Tulis saran atau masukanmu di sini (misal: tampilannya mudah dipahami, atau tambahkan variasi soal lain)..." style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-family: inherit; font-size: 0.88rem; resize: vertical;"></textarea>
-        <div id="feedbackErrorMsg" style="color: var(--danger); font-size: 0.78rem; margin-top: 6px; min-height: 18px; font-weight: 500;"></div>
+        <textarea id="userFeedbackInput" rows="4" maxlength="${FEEDBACK_MAKS_KARAKTER}" placeholder="Tulis saran atau masukanmu di sini (misal: tampilannya mudah dipahami, atau tambahkan variasi soal lain)..." oninput="updateFeedbackCounter()" aria-describedby="feedbackCharCounter" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-family: inherit; font-size: 0.88rem; resize: vertical;"></textarea>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-top: 6px;">
+            <div id="feedbackErrorMsg" style="color: var(--danger); font-size: 0.78rem; min-height: 18px; font-weight: 500;"></div>
+            <div id="feedbackCharCounter" class="mono" aria-live="polite" style="font-size: 0.76rem; color: var(--text-muted); white-space: nowrap;"></div>
+        </div>
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px;">
             <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
             <button class="btn btn-primary btn-sm" onclick="submitUserFeedback()">
@@ -151,6 +155,20 @@ function openFeedbackModalManual() {
         </div>
     `;
     document.getElementById('modalBackdrop').classList.add('open');
+    updateFeedbackCounter();
+}
+
+// Penghitung karakter masukan: "120 / 300 · sisa 180 karakter"
+function updateFeedbackCounter() {
+    const input = document.getElementById('userFeedbackInput');
+    const counter = document.getElementById('feedbackCharCounter');
+    if (!input || !counter) return;
+    const terpakai = input.value.length;
+    const sisa = Math.max(0, FEEDBACK_MAKS_KARAKTER - terpakai);
+    counter.textContent = `${terpakai} / ${FEEDBACK_MAKS_KARAKTER} · sisa ${sisa} karakter`;
+    counter.style.color = sisa === 0
+        ? 'var(--danger)'
+        : (sisa <= 30 ? 'var(--warning)' : 'var(--text-muted)');
 }
 
 async function submitUserFeedback() {

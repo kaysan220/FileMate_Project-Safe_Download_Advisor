@@ -4,8 +4,9 @@
 #   python backend/atur_password_cadangan.py
 #
 # - Password diketik tersembunyi (tidak tampil di layar) + konfirmasi ulang.
-# - Yang disimpan HANYA SHA-256-nya, ke baris ADMIN_RECOVERY_HASH di file .env
-#   (sama persis dengan hash yang dikirim tampilan/js/admin.js).
+# - Yang disimpan HANYA hash-nya, ke baris ADMIN_RECOVERY_HASH di file .env:
+#   PBKDF2-SHA256 + salt acak dari SHA-256(password) — SHA-256 itu sama dengan
+#   yang dikirim tampilan/js/admin.js. Password asli tidak pernah ditulis.
 # - Jika SECRET_KEY belum ada di .env, sekalian dibuatkan kunci acak agar
 #   login admin tidak hilang setiap server restart.
 # - Server harus di-restart setelah menjalankan skrip ini.
@@ -21,6 +22,15 @@ import sys
 # Sengaja dihitung sendiri agar skrip ini tidak perlu memuat aplikasi Flask.
 ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
 MIN_PANJANG = 12
+
+
+def buat_recovery_hash(client_hash, iterasi=200_000):
+    """pbkdf2_sha256$<iterasi>$<salt>$<hash> — format yang dibaca admin/auth.py.
+    (Disalin di sini agar skrip tidak perlu memuat aplikasi Flask; iterasi harus
+    sama dengan PBKDF2_ITERASI di backend/app/admin/auth.py.)"""
+    salt = secrets.token_hex(16)
+    hasil = hashlib.pbkdf2_hmac("sha256", client_hash.encode(), bytes.fromhex(salt), iterasi).hex()
+    return f"pbkdf2_sha256${iterasi}${salt}${hasil}"
 
 
 def _baca_baris(path):
@@ -63,8 +73,10 @@ def main():
         print("Gagal: konfirmasi tidak sama.")
         return 1
 
+    # SHA-256 dulu (sama dengan yang dikirim admin.js), lalu PBKDF2 + salt acak.
+    client_hash = hashlib.sha256(pw.encode("utf-8")).hexdigest()
     baris = _baca_baris(ENV_PATH)
-    _set_kunci(baris, "ADMIN_RECOVERY_HASH", hashlib.sha256(pw.encode("utf-8")).hexdigest())
+    _set_kunci(baris, "ADMIN_RECOVERY_HASH", buat_recovery_hash(client_hash))
     kunci_baru = _set_kunci(baris, "SECRET_KEY", secrets.token_hex(32), timpa=False)
     _tulis_atomik(ENV_PATH, baris)
 
