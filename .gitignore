@@ -1,21 +1,19 @@
-# Hash password maintainer — dibuat otomatis lewat menu admin, jangan di-commit
+# Rahasia server (hash password cadangan admin, SECRET_KEY) — jangan di-commit
+.env
+.env.tmp
+# Hash password maintainer — dibuat otomatis lewat menu admin
 data/admin_password.json
 data/admin_password.json.tmp
 # Status penundaan login admin (jumlah password salah)
 data/admin_lock.json
 data/admin_lock.json.tmp
-# Rahasia server (hash password cadangan admin, SECRET_KEY) — jangan di-commit
-.env
-.env.tmp
-# Cache bytecode Python (dibuat otomatis)
-__pycache__/
-*.pyc
-# Database SQLite (dibuat otomatis oleh backend/app/db.py)
+# Database SQLite skor & feedback (dibuat otomatis oleh backend/app/db.py) + file sementaranya
 *.db
-# Data hasil uji coba (dibuat otomatis oleh app.py / core/algorithms.py)
-data/hasil.csv
-data/feedback_user.csv
-# File sementara SQLite
 *.db-journal
 *.db-wal
 *.db-shm
+# CSV data pengguna (sisa versi lama / hasil ekspor yang disimpan manual)
+data/*.csv
+# Cache bytecode Python (dibuat otomatis)
+__pycache__/
+*.pyc

@@ -1,7 +1,7 @@
 # =====================================================================
 # ATUR PASSWORD CADANGAN ADMIN (dijalankan manual oleh tim backend)
 #
-#   python -m core.atur_password_cadangan
+#   python backend/atur_password_cadangan.py
 #
 # - Password diketik tersembunyi (tidak tampil di layar) + konfirmasi ulang.
 # - Yang disimpan HANYA SHA-256-nya, ke baris ADMIN_RECOVERY_HASH di file .env
@@ -17,8 +17,9 @@ import os
 import secrets
 import sys
 
-from core.env import ENV_PATH
-
+# File .env di root proyek (backend/atur_password_cadangan.py -> naik 2 tingkat).
+# Sengaja dihitung sendiri agar skrip ini tidak perlu memuat aplikasi Flask.
+ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
 MIN_PANJANG = 12
 
 

@@ -67,19 +67,12 @@ Kebutuhan: **Python 3.10 atau lebih baru** dan Git.
 git clone https://github.com/kaysan220/FileMate-Save_Download_Advisor.git
 cd FileMate-Save_Download_Advisor
 pip install -r backend/requirements.txt
-python app.py
+python backend/wsgi.py
 ```
 
 Buka <http://127.0.0.1:5000> di browser.
 
-FileMate memiliki dua server yang melayani API untuk frontend yang sama. Jalankan salah satu saja:
-
-| Server | Perintah | Penyimpanan |
-|--------|----------|-------------|
-| Utama | `python app.py` | CSV |
-| Terstruktur | `python backend/wsgi.py` | SQLite |
-
-Data kedua server tidak saling tersinkron. Di Windows, perintah `sha256sum`, `file`, dan `ls -l` diganti otomatis dengan fallback Python.
+Skor dan masukan disimpan di database SQLite `data/filemate.db`, yang dibuat otomatis saat server pertama kali dijalankan. Di Windows, perintah `sha256sum`, `file`, dan `ls -l` diganti otomatis dengan fallback Python.
 
 ### Konfigurasi (opsional)
 
@@ -88,11 +81,14 @@ Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, sal
 | Variabel | Kegunaan |
 |----------|----------|
 | `SECRET_KEY` | Kunci cookie sesi admin. Jika kosong, dibuat acak setiap server dijalankan |
-| `ADMIN_RECOVERY_HASH` | Hash password cadangan admin. Isi lewat `python -m core.atur_password_cadangan` |
+| `ADMIN_RECOVERY_HASH` | Hash password cadangan admin. Isi lewat `python backend/atur_password_cadangan.py` |
 | `COOKIE_SECURE` | Isi `1` jika situs diakses lewat HTTPS |
 | `PROXY_COUNT` | Jumlah reverse proxy tepercaya. Kosongkan di komputer lokal |
 | `SUBMIT_BATAS_PER_IP` | Batas kiriman skor dan masukan per IP (bawaan 5) |
 | `SUBMIT_JENDELA_DETIK` | Rentang waktu batas kiriman (bawaan 600 detik) |
+| `ZONA_WAKTU_JAM` | Zona waktu cap waktu simpan & ekspor (bawaan 7, WIB) |
+| `DB_PATH` | Lokasi database (bawaan `data/filemate.db`) |
+| `SERVE_STATIC` | Isi `0` jika halaman disajikan Nginx di server produksi |
 
 Jangan pernah meng-commit file `.env`. Untuk pemasangan di server, lihat [panduan Nginx dan keamanan admin](docs/NGINX_KEAMANAN_ADMIN.md).
 
@@ -102,23 +98,23 @@ Jangan pernah meng-commit file `.env`. Untuk pemasangan di server, lihat [pandua
 |---------|-----------|
 | Frontend | HTML, CSS, dan JavaScript tanpa framework |
 | Backend | Python, Flask 3 |
-| Penyimpanan | CSV atau SQLite |
-| Utilitas sistem | `sha256sum`, `file`, `ls -l` |
+| Penyimpanan | SQLite (CSV hanya untuk unduhan admin) |
+| Utilitas sistem | `sha256sum`, `file`, `ls -l`, `stat` |
 | Rencana produksi | Nginx, Gunicorn, systemd, Cloudflare |
 
 ## Struktur folder
 
 ```
-├── app.py              Server utama (CSV)
-├── core/               Logika server utama, autentikasi admin, utilitas Linux
-├── backend/            Server terstruktur (SQLite) dan modul bersama
+├── backend/            Server Flask: wsgi.py (titik masuk) dan app/ (rute, logika, database)
 ├── page/               Halaman HTML
 ├── tampilan/           CSS dan JavaScript
 ├── image/              Logo
-├── data/               Bank skenario, file latihan, dan data hasil
+├── data/               Bank skenario, file latihan, dan database (dibuat otomatis)
 ├── tests/              Tes otomatis
 └── docs/               Dokumentasi teknis
 ```
+
+Penjelasan setiap file ada di [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Pengujian
 
@@ -126,16 +122,14 @@ Jangan pernah meng-commit file `.env`. Untuk pemasangan di server, lihat [pandua
 python -m unittest discover -s tests -v
 ```
 
-Tes memakai `unittest` bawaan Python dan folder sementara, sehingga data asli tidak berubah. Beberapa tes hanya berjalan di Linux dan otomatis dilewati di Windows. Untuk uji API manual dan uji keamanan, lihat [TESTING.md](docs/TESTING.md).
+Tes memakai `unittest` bawaan Python serta database dan folder sementara, sehingga data asli tidak berubah. Beberapa tes hanya berjalan di Linux dan otomatis dilewati di Windows. Untuk uji API manual dan uji keamanan, lihat [TESTING.md](docs/TESTING.md).
 
 ## Batasan saat ini
 
-FileMate masih dikembangkan. Hal-hal berikut belum selesai:
-
-- **Penilaian masih di browser.** Server memvalidasi format dan rentang skor, tetapi skor palsu yang masuk akal masih bisa lolos. Alur penilaian di server (`/api/session/*`) sudah tersedia, tetapi belum dipakai frontend.
-- **Utilitas Linux dan API admin belum terhubung ke frontend.** Endpoint-nya sudah tersedia di server.
-- **Bank skenario belum sinkron.** Server memiliki 10 skenario, sedangkan frontend memakai 4. File latihan untuk skenario baru juga belum dibuat.
-- **Sebagian tes belum lulus** karena bank skenario belum sinkron dan `core/linux_utils.py` belum sesuai dengan tes terbarunya.
+- **Utilitas Linux belum terhubung ke frontend.** Endpoint `/api/inspect` dan `/api/hash` sudah tersedia di server.
+- **Sesi simulasi disimpan di memori.** Server harus berjalan dengan satu worker, dan sesi yang sedang dimainkan hilang saat server di-restart.
+- **Batas kiriman per IP.** Saat user testing di Wi-Fi yang sama, naikkan `SUBMIT_BATAS_PER_IP` agar skor tidak ditolak.
+- **Belum ada Content-Security-Policy.**
 
 Daftar celah keamanan yang diketahui ada di [SECURITY.md](docs/SECURITY.md).
 
@@ -143,12 +137,14 @@ Daftar celah keamanan yang diketahui ada di [SECURITY.md](docs/SECURITY.md).
 
 | Dokumen | Isi |
 |---------|-----|
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Komponen, alur data, dan keputusan desain |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Komponen, kegunaan setiap file, alur data, status pekerjaan, dan riwayat perubahan |
 | [API_CONTRACT.md](docs/API_CONTRACT.md) | Daftar endpoint beserta format request dan respons |
-| [DATA_SCHEMA.md](docs/DATA_SCHEMA.md) | Struktur skenario, CSV, dan tabel SQLite |
+| [DATA_SCHEMA.md](docs/DATA_SCHEMA.md) | Struktur skenario, tabel SQLite, dan ekspor CSV |
 | [SECURITY.md](docs/SECURITY.md) | Model ancaman, kontrol keamanan, dan celah yang diketahui |
 | [TESTING.md](docs/TESTING.md) | Panduan pengujian |
-| [PANDUAN_TIM_BACKEND.md](PANDUAN_TIM_BACKEND.md) | Panduan kerja tim backend |
+| [PSEUDOCODE.md](docs/PSEUDOCODE.md) | Alur logika program dalam bentuk pseudocode |
+| [PANDUAN_TIM.md](docs/PANDUAN_TIM.md) | Pembagian tugas dan panduan tiap anggota tim |
+| [NGINX_KEAMANAN_ADMIN.md](docs/NGINX_KEAMANAN_ADMIN.md) | Pemasangan Nginx dan keamanan login admin |
 
 ## Tim
 

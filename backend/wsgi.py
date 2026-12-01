@@ -1,5 +1,5 @@
 # =====================================================================
-# TITIK MASUK SERVER FILEMATE
+# TITIK MASUK SERVER FILEMATE (satu-satunya cara menjalankan server)
 #   Pengembangan : python backend/wsgi.py   -> http://127.0.0.1:5000
 #   Produksi     : gunicorn --chdir backend -w 1 --threads 4 -b 127.0.0.1:5000 wsgi:app
 #                  (1 worker karena state sesi simulasi disimpan di memori)
@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from app import create_app  # noqa: E402  (backend/app/, bukan app.py di root)
+from app import create_app  # noqa: E402  (paket backend/app/)
 
 app = create_app()
 

@@ -10,7 +10,7 @@
 #   GET  /api/admin/export/<scores|feedback>   -> unduh CSV
 #   POST /api/admin/clear/<scores|feedback>    -> kosongkan leaderboard / feedback
 #   (feedback, export & clear WAJIB login: cookie sesi is_admin)
-# KEAMANAN (logika di core/admin_auth.py, dipakai bersama app.py):
+# KEAMANAN (logikanya di admin/auth.py, file ini hanya rute HTTP):
 #   - Frontend mengirim SHA-256(password); server menyimpan PBKDF2 dari hash itu
 #   - Perbandingan constant-time (hmac.compare_digest)
 #   - Per IP: password salah ke-5/15/25 -> tunda 30 dtk / 5 mnt / 1 jam;
@@ -18,23 +18,18 @@
 #     hitungan yang kedaluwarsa setelah 24 jam tanpa salah.
 #     Selama ditunda, SEMUA endpoint /api/admin/* menjawab 429.
 #   - Sesi admin berakhir setelah 30 menit tidak aktif (maks. 8 jam).
-#   - IP asli di balik proxy: ProxyFix (PROXY_COUNT di .env, core/proxy.py).
+#   - IP asli di balik proxy: ProxyFix (PROXY_COUNT di .env, lihat __init__.py).
 # =====================================================================
-import sys
 from functools import wraps
 
 from flask import Blueprint, Response, jsonify, request, session
 
 from ..common.responses import ambil_json, gagal, sukses
 from ..common.sanitize import ke_int
-from ..config import ROOT_DIR
 from ..feedback import repository as feedback_repo
 from ..leaderboard import repository as skor_repo
+from . import auth as admin_auth
 from . import export
-
-if ROOT_DIR not in sys.path:
-    sys.path.insert(0, ROOT_DIR)
-from core import admin_auth  # noqa: E402  (dipakai bersama app.py di root)
 
 bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 

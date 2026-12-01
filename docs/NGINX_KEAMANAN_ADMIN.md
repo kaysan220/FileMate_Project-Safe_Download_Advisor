@@ -2,7 +2,7 @@
 
 Untuk: Yazid (Linux & Infrastructure). Dari: Kaysan (backend).
 
-Backend sudah membatasi login admin **per IP**: salah ke-5/15/25 ditunda 30 detik / 5 menit / 1 jam, dan salah ke-35 wajib password cadangan. Ada juga batas global dan batas untuk password cadangan. Logikanya ada di `core/admin_auth.py`.
+Backend sudah membatasi login admin **per IP**: salah ke-5/15/25 ditunda 30 detik / 5 menit / 1 jam, dan salah ke-35 wajib password cadangan. Ada juga batas global dan batas untuk password cadangan. Logikanya ada di `backend/app/admin/auth.py`, dan ProxyFix dipasang di `backend/app/__init__.py` (`_pasang_proxy_fix()`).
 
 Batas per IP itu hanya benar kalau Flask tahu **IP asli** pengunjung. Panduan ini berisi tiga hal yang perlu diatur di server:
 
@@ -89,13 +89,13 @@ sudo nginx -t && sudo systemctl reload nginx    # atau: docker compose restart f
 ```env
 PROXY_COUNT=1
 COOKIE_SECURE=1          # situs diakses lewat HTTPS (Cloudflare)
-ADMIN_RECOVERY_HASH=...  # isi lewat: python -m core.atur_password_cadangan
+ADMIN_RECOVERY_HASH=...  # isi lewat: python backend/atur_password_cadangan.py
 SECRET_KEY=...           # dibuat otomatis oleh skrip yang sama
 ```
 
 Kenapa nilainya `1`? Nginx menimpa `X-Forwarded-For` dengan satu IP, jadi Flask cukup membaca satu nilai dari kanan. Kalau konfigurasi Nginx-nya berbeda, misalnya memakai `$proxy_add_x_forwarded_for`, angka ini harus dihitung ulang. Lihat bagian 5.
 
-Di laptop (`python app.py` langsung), `PROXY_COUNT` **harus kosong**. Kalau tidak, siapa pun bisa memalsukan IP lewat header.
+Di laptop (`python backend/wsgi.py` langsung), `PROXY_COUNT` **harus kosong**. Kalau tidak, siapa pun bisa memalsukan IP lewat header.
 
 ## 4. Wajib: Flask tidak boleh bisa diakses langsung
 

@@ -4,7 +4,7 @@ Tim Satgas Salah Download · Kelompok 6 RKS · Politeknik Negeri Batam
 
 Dokumen ini menjelaskan alur logika FileMate dalam bentuk pseudocode. Setiap bagian menyebutkan file kode yang menjadi sumbernya, sehingga pseudocode dapat dicocokkan langsung dengan implementasinya.
 
-## Daftar isi
+# Daftar isi
 
 1. [Konvensi penulisan](#1-konvensi-penulisan)
 2. [Alur utama program](#2-alur-utama-program)
@@ -54,12 +54,16 @@ KONSTANTA
 
 ## 2. Alur utama program
 
-Sumber: [app.py](app.py)
+Sumber: [backend/wsgi.py](../backend/wsgi.py), [backend/app/__init__.py](../backend/app/__init__.py) `create_app()`, [backend/app/config.py](../backend/app/config.py)
 
 ```text
-PROGRAM FileMate
-    MUAT konfigurasi dari .env (SECRET_KEY, batas kiriman, PROXY_COUNT)
+PROGRAM FileMate                                   // python backend/wsgi.py
+    MUAT konfigurasi dari .env (SECRET_KEY, batas kiriman, PROXY_COUNT, ...)   // config.py
     BUAT server Flask di http://127.0.0.1:5000
+    SIAPKAN database SQLite data/filemate.db       // buat tabel scores & feedback bila belum ada
+    JIKA PROXY_COUNT > 0 MAKA
+        PASANG ProxyFix                            // baca IP asli di balik Nginx/Cloudflare
+    AKHIR JIKA
     PASANG header keamanan pada setiap respons
         (X-Frame-Options = DENY, X-Content-Type-Options = nosniff, dll.)
 
@@ -69,13 +73,12 @@ PROGRAM FileMate
         "/tampilan/*"  -> file CSS & JavaScript
         "/image/*"     -> gambar
 
-    DAFTARKAN rute API
-        Sesi simulasi : /api/session/start, /inspect, /decide, /hint, /finish,
-                        /result, /save, /feedback
-        Data publik   : /api/leaderboard, /api/dashboard-stats
-        Utilitas Linux: /api/inspect, /api/hash
-        Admin         : /api/admin/status, /setup, /login, /recovery, /reset, /logout,
-                        /feedback, /export/<jenis>, /clear/<jenis>
+    DAFTARKAN rute API (blueprint)
+        simulation/  : /api/session/start, /inspect, /decide, /hint, /finish,
+                       /result, /save, /feedback, /api/inspect, /api/hash
+        leaderboard/ : /api/leaderboard, /api/dashboard-stats
+        admin/       : /api/admin/status, /setup, /login, /recovery, /reset, /logout,
+                       /feedback, /export/<jenis>, /clear/<jenis>
 
     JALANKAN server
 AKHIR PROGRAM
@@ -107,31 +110,31 @@ mengirim HASIL ("skor saya 100"). Kunci jawaban dan skor hanya ada di server.
 
 ## 3. Memilih dan mengacak skenario
 
-Sumber: [core/algorithms.py](core/algorithms.py) `baca_skenario()`, [backend/app/simulation/scenario.py](backend/app/simulation/scenario.py)
+Sumber: [backend/app/simulation/scenario.py](../backend/app/simulation/scenario.py) `muat_bank()`, `pilih_skenario()`, `versi_publik()`
 
 ```text
-FUNGSI baca_skenario() -> kamus
-    bank <- BACA JSON dari "data/skenario.json"
+FUNGSI muat_bank() -> kamus
+    KEMBALIKAN BACA JSON dari "data/skenario.json"
+AKHIR FUNGSI
+
+
+FUNGSI pilih_skenario() -> daftar
+    bank <- muat_bank()
 
     terpilih <- daftar kosong
     UNTUK SETIAP kategori DALAM KATEGORI_SKENARIO:
         JIKA bank[kategori] tidak kosong MAKA
             soal <- PILIH ACAK satu elemen dari bank[kategori]
-            TAMBAHKAN salinan(soal) ke terpilih
+            TAMBAHKAN salinan(soal) ke terpilih   // salinan: bank asli tidak ikut berubah
         AKHIR JIKA
     AKHIR UNTUK
 
     ACAK urutan terpilih                       // urutan kasus tidak selalu sama
-
-    sesi_skenario <- kamus kosong
-    nomor <- 1
     UNTUK SETIAP sken DALAM terpilih:
         ACAK urutan sken.files                 // urutan file juga diacak
-        sesi_skenario[nomor] <- sken
-        nomor <- nomor + 1
     AKHIR UNTUK
 
-    KEMBALIKAN sesi_skenario
+    KEMBALIKAN terpilih                        // 3 kasus: 1 SPOOFING, 1 HASH, 1 FATIGUE
 AKHIR FUNGSI
 ```
 
@@ -156,7 +159,7 @@ AKHIR FUNGSI
 
 ## 4. Menghitung skor dan kategori risiko
 
-Sumber: [core/algorithms.py](core/algorithms.py) `nilai()`, `kategori_risiko()`, [backend/app/scoring/calculator.py](backend/app/scoring/calculator.py)
+Sumber: [backend/app/scoring/calculator.py](../backend/app/scoring/calculator.py) `nilai()`, `kategori_risiko()`
 
 ```text
 FUNGSI nilai(jumlah_malware_dibuka, jumlah_salah_hapus, jumlah_hint) -> (bilangan, teks)
@@ -191,7 +194,7 @@ Contoh: membuka 1 malware, salah hapus 1 file aman, memakai 1 hint.
 
 ## 5. Sensor nama dan sanitasi teks
 
-Sumber: [core/algorithms.py](core/algorithms.py) `sensor_nama()`, `sanitasi_teks_csv()`, [backend/app/common/sanitize.py](backend/app/common/sanitize.py)
+Sumber: [backend/app/common/sanitize.py](../backend/app/common/sanitize.py) `sensor_nama()`, `sanitasi_teks_csv()`
 
 ```text
 FUNGSI sensor_nama(nama_input) -> teks
@@ -239,82 +242,80 @@ AKHIR FUNGSI
 
 ## 6. Menyimpan dan membaca leaderboard
 
-Sumber: [core/algorithms.py](core/algorithms.py) `tulis_log()`, `baca_leaderboard()`
+Sumber: [backend/app/leaderboard/repository.py](../backend/app/leaderboard/repository.py) `simpan_skor()`, `top_skor()`, [backend/app/leaderboard/routes.py](../backend/app/leaderboard/routes.py)
+
+Data disimpan di tabel `scores` pada database SQLite `data/filemate.db`. Semua query memakai
+parameter `?`, sehingga isi variabel tidak pernah dianggap sebagai perintah SQL.
 
 ```text
-FUNGSI tulis_log(nama_input, skor, waktu_str, kategori) -> teks
-    nama_aman  <- sensor_nama(nama_input)
-    skor_aman  <- BATASI skor ke rentang 0..100
-    waktu_aman <- sanitasi_teks_csv(waktu_str, 10)
+PROSEDUR simpan_skor(nama_anonim, skor, waktu, kategori)
+    // nama_anonim sudah disensor oleh simpan_hasil() di bagian 11
+    skor <- BATASI skor ke rentang 0..100
 
-    JIKA kategori ∈ KATEGORI_RISIKO MAKA
-        kategori_aman <- kategori
-    SELAIN ITU
-        kategori_aman <- kategori_risiko(skor_aman)   // hitung ulang di server
+    JIKA kategori ∉ KATEGORI_RISIKO MAKA
+        kategori <- kategori_risiko(skor)       // daftar putih: jangan percaya input
     AKHIR JIKA
 
-    KUNCI file CSV                                    // cegah tabrakan antar thread
-        JIKA "data/hasil.csv" belum ada MAKA
-            TULIS baris header [nama_anonim, skor, waktu, kategori_risiko]
-        AKHIR JIKA
-        TAMBAHKAN baris [nama_aman, skor_aman, waktu_aman, kategori_aman]
-    AKHIR KUNCI
-
-    KEMBALIKAN nama_aman
-AKHIR FUNGSI
+    SIMPAN ke tabel scores:
+        (nama_anonim, skor, waktu, kategori, cap_waktu())   // cap_waktu() = waktu WIB saat ini
+AKHIR PROSEDUR
 
 
-FUNGSI baca_leaderboard(limit = 6) -> daftar
-    JIKA "data/hasil.csv" tidak ada MAKA
-        KEMBALIKAN daftar kosong
-    AKHIR JIKA
+FUNGSI top_skor(limit = 6) -> daftar
+    limit <- BATASI limit ke rentang 1..100
 
-    baris_valid <- daftar kosong
-    UNTUK SETIAP r DALAM BACA CSV "data/hasil.csv":
-        COBA
-            TAMBAHKAN {name: r.nama_anonim, score: BILANGAN(r.skor),
-                       time: r.waktu, risk: r.kategori_risiko} ke baris_valid
-        JIKA GAGAL
-            LEWATI baris ini                          // baris rusak diabaikan
-        AKHIR COBA
+    baris <- AMBIL dari tabel scores
+             URUT skor MENURUN,                 // skor tertinggi di atas
+                  lalu waktu MENAIK,            // skor sama: yang lebih cepat lebih tinggi
+                  lalu id MENAIK                // waktu sama: yang lebih dulu masuk
+             BATAS limit baris
+
+    hasil <- daftar kosong
+    UNTUK SETIAP r DALAM baris:
+        TAMBAHKAN {name: r.nama_anonim, score: r.skor,
+                   time: r.waktu, risk: r.kategori_risiko} ke hasil
     AKHIR UNTUK
-
-    URUTKAN baris_valid berdasarkan skor MENURUN,
-        jika skor sama berdasarkan waktu MENAIK      // lebih cepat = lebih tinggi
-    KEMBALIKAN limit elemen pertama baris_valid
+    KEMBALIKAN hasil
 AKHIR FUNGSI
+
+
+// Rute GET /api/leaderboard?limit=n (leaderboard/routes.py)
+//     limit <- ke_int(n, bawaan 6, minimum 1, maksimum 50)   // "abc" -> 6
+//     KEMBALIKAN top_skor(limit)                             // array JSON langsung
 ```
 
 ---
 
 ## 7. Menyimpan feedback responden
 
-Sumber: [core/algorithms.py](core/algorithms.py) `tulis_feedback()`
+Sumber: [backend/app/feedback/repository.py](../backend/app/feedback/repository.py) `simpan_feedback()`, [backend/app/simulation/routes.py](../backend/app/simulation/routes.py) `feedback_sesi()`
 
 ```text
-FUNGSI tulis_feedback(inisial_user, skor, pesan_saran) -> teks atau KOSONG
-    pesan_aman <- sanitasi_teks_csv(pesan_saran, 300)
-    JIKA pesan_aman kosong MAKA
-        KEMBALIKAN KOSONG
+FUNGSI simpan_feedback(inisial, skor, pesan) -> teks
+    id_baru <- SIMPAN ke tabel feedback: (inisial, skor, pesan, cap_waktu())
+    KEMBALIKAN "P" + FORMAT_2_DIGIT(id_baru)          // P01, P02, ...
+AKHIR FUNGSI
+
+
+// Rute POST /api/session/<sid>/feedback  {message}
+FUNGSI feedback_sesi(sid, message) -> respons
+    pesan <- sanitasi_teks_csv(message, 300)          // bagian 5
+    JIKA pesan kosong MAKA
+        KEMBALIKAN 400 "Pesan masukan tidak boleh kosong."
     AKHIR JIKA
 
-    KUNCI file CSV
-        jumlah_baris <- 0
-        JIKA "data/feedback_user.csv" ada MAKA
-            jumlah_baris <- HITUNG jumlah baris data CSV (bukan baris teks)
-        AKHIR JIKA
+    ambil_hasil(sid)                     // sesi tidak ada -> 404, jatah kiriman tidak terpakai
+    cek_batas_kiriman("feedback")        // bagian 14 (anti-spam) -> 429
+    data <- ambil_data_feedback(sid)     // inisial & skor dari server; kedua kali -> 409
 
-        kode_resp  <- "P" + FORMAT_2_DIGIT(jumlah_baris + 1)   // P01, P02, ...
-        waktu_skrg <- WAKTU_SEKARANG("YYYY-MM-DD HH:MM:SS")
+    COBA
+        kode <- simpan_feedback(sanitasi_teks_csv(data.user, 10), data.score, pesan)
+    JIKA GAGAL
+        batalkan_feedback(sid)           // pemain boleh mencoba lagi
+        LEMPAR ulang error
+    AKHIR COBA
 
-        JIKA file belum ada MAKA
-            TULIS header [kode_responden, inisial_anonim, skor, waktu_input, saran_dan_masukan]
-        AKHIR JIKA
-        TAMBAHKAN baris [kode_resp, sanitasi_teks_csv(inisial_user, 10),
-                         skor, waktu_skrg, pesan_aman]
-    AKHIR KUNCI
-
-    KEMBALIKAN kode_resp
+    KEMBALIKAN 201 {saved: BENAR, kode_responden: kode}
 AKHIR FUNGSI
 ```
 
@@ -322,47 +323,53 @@ AKHIR FUNGSI
 
 ## 8. Ringkasan statistik dashboard
 
-Sumber: [core/algorithms.py](core/algorithms.py) `ringkasan_dashboard()`
+Sumber: [backend/app/leaderboard/routes.py](../backend/app/leaderboard/routes.py) `dashboard_stats()`, [backend/app/simulation/scenario.py](../backend/app/simulation/scenario.py) `ringkasan_bank()`, [backend/app/leaderboard/repository.py](../backend/app/leaderboard/repository.py) `statistik_skor()`
 
 ```text
-FUNGSI ringkasan_dashboard() -> kamus
+FUNGSI ringkasan_bank() -> (kategori, total)          // scenario.py
     kategori <- kamus kosong
-    total_skenario, total_file, total_malware <- 0, 0, 0
+    total    <- {skenario: 0, file: 0, malware: 0}
 
     COBA
-        bank <- BACA JSON "data/skenario.json"
-        UNTUK SETIAP (nama_kat, daftar_soal) DALAM bank:
-            jml_file    <- JUMLAH banyak file di setiap soal
-            jml_malware <- JUMLAH file yang isMalware = BENAR
-            kategori[nama_kat] <- {skenario: panjang(daftar_soal),
-                                   file: jml_file, malware: jml_malware}
-            total_skenario <- total_skenario + panjang(daftar_soal)
-            total_file     <- total_file + jml_file
-            total_malware  <- total_malware + jml_malware
-        AKHIR UNTUK
+        bank <- muat_bank()
     JIKA GAGAL
-        // file tidak ada / rusak -> semua nilai tetap 0
+        bank <- kamus kosong                          // file tidak ada / rusak -> semua 0
     AKHIR COBA
 
-    daftar_skor <- daftar kosong
-    sebaran     <- {RENDAH: 0, SEDANG: 0, TINGGI: 0}
-    UNTUK SETIAP r DALAM BACA CSV "data/hasil.csv" (jika ada):
-        TAMBAHKAN BILANGAN(r.skor) ke daftar_skor   (lewati jika tidak valid)
-        JIKA r.kategori_risiko ∈ sebaran MAKA
-            sebaran[r.kategori_risiko] <- sebaran[r.kategori_risiko] + 1
-        AKHIR JIKA
+    UNTUK SETIAP (nama_kat, daftar_soal) DALAM bank:
+        jml_file    <- JUMLAH banyak file di setiap soal
+        jml_malware <- JUMLAH file yang isMalware = BENAR
+        kategori[nama_kat] <- {skenario: panjang(daftar_soal),
+                               file: jml_file, malware: jml_malware}
+        total.skenario <- total.skenario + panjang(daftar_soal)
+        total.file     <- total.file + jml_file
+        total.malware  <- total.malware + jml_malware
     AKHIR UNTUK
 
-    JIKA daftar_skor tidak kosong MAKA
-        rata_rata <- BULATKAN(JUMLAH(daftar_skor) / panjang(daftar_skor))
-    SELAIN ITU
-        rata_rata <- 0
-    AKHIR JIKA
+    KEMBALIKAN (kategori, total)
+AKHIR FUNGSI
 
-    KEMBALIKAN {total_skenario, total_file, total_malware,
-                total_aman: total_file - total_malware, kategori,
-                total_sesi: panjang(daftar_skor), rata_rata_skor: rata_rata,
-                sebaran_risiko: sebaran}
+
+FUNGSI statistik_skor() -> kamus                      // leaderboard/repository.py
+    (jumlah, rata) <- HITUNG banyak baris dan rata-rata skor di tabel scores
+
+    sebaran <- {RENDAH: 0, SEDANG: 0, TINGGI: 0}
+    UNTUK SETIAP (kat, n) DALAM KELOMPOKKAN tabel scores per kategori_risiko:
+        JIKA kat ∈ sebaran MAKA sebaran[kat] <- n
+    AKHIR UNTUK
+
+    JIKA rata ada MAKA rata <- BULATKAN(rata) SELAIN ITU rata <- 0
+    KEMBALIKAN {total_sesi: jumlah, rata_rata_skor: rata, sebaran_risiko: sebaran}
+AKHIR FUNGSI
+
+
+// Rute GET /api/dashboard-stats (leaderboard/routes.py)
+FUNGSI dashboard_stats() -> kamus
+    (kategori, total) <- ringkasan_bank()
+    stat <- statistik_skor()
+    KEMBALIKAN {total_skenario: total.skenario, total_file: total.file,
+                total_malware: total.malware, total_aman: total.file - total.malware,
+                kategori} + stat
 AKHIR FUNGSI
 ```
 
@@ -370,7 +377,7 @@ AKHIR FUNGSI
 
 ## 9. Simulasi di browser (game.js)
 
-Sumber: [tampilan/js/game.js](tampilan/js/game.js)
+Sumber: [tampilan/js/game.js](../tampilan/js/game.js)
 
 Browser tidak tahu file mana yang berbahaya. Setiap aksi dikirim ke server (bagian 11), lalu browser hanya menampilkan jawabannya.
 
@@ -520,7 +527,7 @@ Jika server menjawab "sesi tidak ditemukan" (lebih dari 1 jam, atau server dinya
 
 ## 10. Halaman evaluasi akhir (result.js)
 
-Sumber: [tampilan/js/result.js](tampilan/js/result.js)
+Sumber: [tampilan/js/result.js](../tampilan/js/result.js)
 
 ```text
 PROSEDUR initResultPage()
@@ -588,7 +595,7 @@ AKHIR PROSEDUR
 
 ## 11. Sesi simulasi di server
 
-Sumber: [backend/app/simulation/service.py](backend/app/simulation/service.py)
+Sumber: [backend/app/simulation/service.py](../backend/app/simulation/service.py)
 
 Bagian ini dipanggil oleh game.js (bagian 9) dan result.js (bagian 10). Kunci jawaban dan skor hanya ada di server, sehingga tidak bisa dicontek atau diubah lewat DevTools.
 
@@ -721,24 +728,20 @@ FUNGSI simpan_hasil(sid, username) -> kamus
     KEMBALIKAN {masked_name: data.nama, score, time, risk_category}
 AKHIR FUNGSI
 
-// Rute POST /api/session/<sid>/save di app.py:
+// Rute POST /api/session/<sid>/save (simulation/routes.py):
 //     ambil_hasil(sid)                    // sesi tidak ada -> 404
 //     cek_batas_kiriman("skor")           // bagian 14 (anti-spam)
 //     hasil <- simpan_hasil(sid, username)
-//     tulis_log(username, hasil.score, hasil.time, hasil.risk_category)   // bagian 6
+//     simpan_skor(hasil.masked_name, hasil.score, hasil.time, hasil.risk_category)   // bagian 6
 //
-// Rute POST /api/session/<sid>/feedback:
-//     JIKA pesan kosong MAKA jawab 400
-//     cek_batas_kiriman("feedback")
-//     data <- ambil_data_feedback(sid)    // inisial & skor dari sesi, 1x per sesi (409)
-//     tulis_feedback(data.user, data.score, pesan)                         // bagian 7
+// Rute POST /api/session/<sid>/feedback: lihat feedback_sesi() di bagian 7.
 ```
 
 ---
 
 ## 12. Pemeriksa file lokal (inspector.js)
 
-Sumber: [tampilan/js/inspector.js](tampilan/js/inspector.js)
+Sumber: [tampilan/js/inspector.js](../tampilan/js/inspector.js)
 
 Semua pemeriksaan berjalan di browser. Isi file tidak diunggah ke server.
 
@@ -805,26 +808,35 @@ AKHIR PROSEDUR
 
 ## 13. Utilitas Linux: sha256sum, file, ls
 
-Sumber: [core/linux_utils.py](core/linux_utils.py)
+Sumber: [backend/app/simulation/linux_utils.py](../backend/app/simulation/linux_utils.py), rute `_utilitas_linux()` di [backend/app/simulation/routes.py](../backend/app/simulation/routes.py)
 
 ```text
 FUNGSI validasi_path_aman(nama_file) -> (path_lengkap, nama)
     // Tolak, jangan dibersihkan diam-diam (cegah path traversal)
     JIKA nama_file bukan teks
-       ATAU kosong ATAU panjang > 255
+       ATAU kosong ATAU panjang > 255 byte
        ATAU nama_file ∈ {".", ".."}
-       ATAU mengandung "/", "\" atau karakter NUL MAKA
-        CATAT peringatan di log
+       ATAU mengandung "/", "\", NUL, karakter kontrol (mis. \n, \r)
+            atau karakter Unicode pembalik arah (RLO) MAKA
+        CATAT peringatan di log (dengan repr, aman dari log palsu)
         LEMPAR ValueError("Nama file tidak valid")
     AKHIR JIKA
 
-    root <- PATH_ASLI("data/dummy_files")
-    full <- PATH_ASLI(root + nama_file)         // symlink ikut di-resolve
-    JIKA full tidak berada di dalam root MAKA
+    root     <- PATH_ASLI("data/dummy_files")
+    kandidat <- root + nama_file
+    JIKA kandidat tidak ada MAKA
+        LEMPAR FileNotFoundError("File tidak ditemukan")
+    AKHIR JIKA
+    JIKA kandidat adalah symlink ATAU bukan file biasa (folder, FIFO, device) MAKA
         LEMPAR ValueError("Nama file tidak valid")
     AKHIR JIKA
-    JIKA full bukan file MAKA
-        LEMPAR FileNotFoundError("File tidak ditemukan")
+
+    full <- PATH_ASLI(kandidat)
+    JIKA full tidak berada di dalam root MAKA       // cek ganda dengan commonpath
+        LEMPAR ValueError("Nama file tidak valid")
+    AKHIR JIKA
+    JIKA ukuran file > 50 MB MAKA                   // anti-DoS saat hashing
+        LEMPAR UtilitasLinuxError("Ukuran file melebihi batas yang diizinkan")
     AKHIR JIKA
 
     KEMBALIKAN (full, nama_file)
@@ -855,28 +867,36 @@ FUNGSI jalankan_inspeksi_linux(nama_file) -> kamus
     (path, nama) <- validasi_path_aman(nama_file)
 
     JIKA sistem operasi = Linux MAKA
-        mime <- JALANKAN ["file", "-b", "--mime-type", "--", path]
-        perm <- 10 karakter pertama dari JALANKAN ["ls", "-l", "--", path]
+        mime   <- JALANKAN ["file", "-b", "--mime-type", "--", path]
+        perm   <- 10 karakter pertama dari JALANKAN ["ls", "-l", "--", path]
+        ukuran <- JALANKAN ["stat", "-c", "%s", "--", path]
+        JIKA mime, perm, atau ukuran tidak sesuai pola yang diharapkan MAKA
+            LEMPAR UtilitasLinuxError("Keluaran inspeksi tidak valid")
+        AKHIR JIKA
     SELAIN ITU
-        perm <- mode file dari os.stat
-        mime <- KOSONG                          // tidak dikarang
+        perm   <- mode file dari os.stat
+        ukuran <- ukuran file dari os.stat
+        mime   <- KOSONG                        // tidak dikarang
     AKHIR JIKA
 
     // Bisa dieksekusi jika ada huruf x/s/t pada posisi izin eksekusi
     bisa_eksekusi <- perm[3] ∈ {x, s} ATAU perm[6] ∈ {x, s} ATAU perm[9] ∈ {x, t}
 
     KEMBALIKAN {file: nama, mime_linux: mime, permission_linux: perm,
-                bisa_dieksekusi: bisa_eksekusi, engine}
+                bisa_dieksekusi: bisa_eksekusi, ukuran_bytes: ukuran, engine}
 AKHIR FUNGSI
 ```
 
-Jika perintah Linux gagal, timeout, atau tidak tersedia, fungsi melempar `UtilitasLinuxError` dan API menjawab `503`. Nama file yang ditolak dijawab `400`.
+Setiap `JALANKAN` memakai `shell=False`, argumen `--`, environment bersih (tanpa `SECRET_KEY`),
+dan timeout 3 detik. Jika perintah Linux gagal, timeout, atau tidak tersedia, fungsi melempar
+`UtilitasLinuxError` dan API menjawab `503` dengan pesan umum. Nama file yang ditolak atau tidak
+ditemukan dijawab `400`.
 
 ---
 
 ## 14. Batas kiriman per IP
 
-Sumber: [backend/app/common/kiriman.py](backend/app/common/kiriman.py)
+Sumber: [backend/app/common/kiriman.py](../backend/app/common/kiriman.py)
 
 Skor tidak bisa dipalsukan karena dihitung server (bagian 11). Batas ini mencegah bot memainkan sesi berulang-ulang untuk membanjiri leaderboard atau feedback. Dipanggil oleh `POST /api/session/<sid>/save` (jenis `"skor"`) dan `POST /api/session/<sid>/feedback` (jenis `"feedback"`).
 
@@ -909,7 +929,7 @@ Endpoint lama `/api/submit-score` dan `/api/submit-feedback`, yang menerima skor
 
 ## 15. Login admin dan penundaan percobaan
 
-Sumber: [core/admin_auth.py](core/admin_auth.py)
+Sumber: [backend/app/admin/auth.py](../backend/app/admin/auth.py) (logika), [backend/app/admin/routes.py](../backend/app/admin/routes.py) (rute)
 
 Browser hanya mengirim `SHA-256(password)`. Server menyimpan hasil PBKDF2-SHA256 dari hash itu dengan salt acak, bukan password aslinya.
 

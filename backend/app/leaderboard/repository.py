@@ -9,7 +9,7 @@ from ..scoring.calculator import KATEGORI_VALID, kategori_risiko
 
 def simpan_skor(nama_anonim, skor, waktu, kategori):
     skor = max(0, min(100, int(skor)))
-    # Kategori tidak dikenal -> dihitung ulang dari skor (sama dengan core/algorithms.tulis_log)
+    # Kategori tidak dikenal -> dihitung ulang dari skor (daftar putih, bukan percaya input)
     kategori = kategori if kategori in KATEGORI_VALID else kategori_risiko(skor)
     db = get_db()
     db.execute(

@@ -1,7 +1,7 @@
 # =====================================================================
-# EKSPOR DATA -> CSV (untuk diunduh maintainer / bahan laporan)
-# Format kolom DIPAKAI BERSAMA kedua server: backend/ (SQLite, file ini) dan
-# app.py (CSV, lewat core/admin_data.py), sehingga hasil unduhannya sama.
+# EKSPOR DATA SQLITE -> CSV (diunduh maintainer lewat menu Satgas)
+#   GET /api/admin/export/<scores|feedback>  (admin/routes.py)
+# CSV hanya dibuat saat diunduh; data aslinya tetap di data/filemate.db.
 #
 #   scores   : nama_anonim, skor, durasi_main, kategori_risiko, jam_simpan, tanggal_simpan
 #   feedback : kode_responden, inisial_anonim, skor, jam_input, tanggal_input, saran_dan_masukan
@@ -12,7 +12,6 @@
 # =====================================================================
 import csv
 import io
-import os
 
 from ..common.sanitize import sanitasi_teks_csv
 from ..common.waktu import cap_waktu_nama_file, pisah_cap_waktu
@@ -74,13 +73,3 @@ def buat_csv(jenis):
     else:
         raise ValueError("Jenis ekspor tidak dikenal.")
     return nama_file_ekspor(jenis), tulis_csv(jenis, baris)
-
-
-def simpan_ke_folder(jenis, export_dir):
-    """Menulis CSV ekspor ke folder (mis. data/exports/)."""
-    nama, isi = buat_csv(jenis)
-    os.makedirs(export_dir, exist_ok=True)
-    path = os.path.join(export_dir, nama)
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        f.write(isi)
-    return path

@@ -22,10 +22,11 @@
 #   - Sesi admin berakhir setelah 30 menit tidak aktif (maks. 8 jam).
 #
 # IP diambil dari request.remote_addr. Di balik Nginx/Cloudflare, nilai itu
-# hanya benar jika ProxyFix dipasang (PROXY_COUNT di .env, lihat core/proxy.py).
+# hanya benar jika ProxyFix dipasang (PROXY_COUNT di .env, lihat
+# _pasang_proxy_fix() di backend/app/__init__.py).
 #
-# Dipakai oleh app.py (root) dan backend/app/admin/routes.py.
-# Modul ini murni Python standar (tanpa Flask).
+# Pembagian kerja: file ini = LOGIKA (murni Python, tanpa Flask, mudah diuji);
+# admin/routes.py = RUTE HTTP yang memanggil fungsi rute_*() di bawah.
 # =====================================================================
 import hashlib
 import hmac
@@ -37,19 +38,16 @@ import secrets
 import threading
 import time
 
-from core.env import muat_env
-
-muat_env()  # .env di root proyek (ADMIN_RECOVERY_HASH, SECRET_KEY, PROXY_COUNT, ...)
+from ..config import DATA_DIR  # config.py sekaligus memuat file .env
 
 log = logging.getLogger("filemate.admin")
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PASSWORD_PATH = os.environ.get("ADMIN_PASSWORD_PATH") or os.path.join(BASE_DIR, "data", "admin_password.json")
-LOCK_PATH = os.environ.get("ADMIN_LOCK_PATH") or os.path.join(BASE_DIR, "data", "admin_lock.json")
+PASSWORD_PATH = os.environ.get("ADMIN_PASSWORD_PATH") or os.path.join(DATA_DIR, "admin_password.json")
+LOCK_PATH = os.environ.get("ADMIN_LOCK_PATH") or os.path.join(DATA_DIR, "admin_lock.json")
 
 # Password cadangan tim: HANYA hash SHA-256-nya yang disimpan, dan hanya di .env
 # (ADMIN_RECOVERY_HASH=<sha256 hex>). Tidak ada nilai bawaan di kode / git.
-# Atur lewat: python -m core.atur_password_cadangan
+# Atur lewat: python backend/atur_password_cadangan.py
 # Jika belum diatur, fitur "Lupa password" ditolak (HTTP 503).
 
 PBKDF2_ITERASI = 200_000
@@ -365,8 +363,8 @@ def ganti_password(recovery_hash, client_hash_baru):
 
 
 # ---------------------------------------------------------------------
-# Sesi admin (dict-like: flask.session). Tanpa Flask agar bisa dipakai
-# app.py & backend/ sekaligus.
+# Sesi admin. Parameter `sesi` = objek mirip dict (flask.session), jadi
+# fungsi di bawah tidak bergantung pada Flask dan mudah diuji.
 # ---------------------------------------------------------------------
 def mulai_sesi_admin(sesi):
     sekarang = int(time.time())
@@ -397,13 +395,13 @@ def cek_sesi_admin(sesi):
 
 
 # ---------------------------------------------------------------------
-# Logika rute bersama (dipakai app.py & backend/app/admin/routes.py)
+# Logika tiap rute admin (dipanggil admin/routes.py)
 # Setiap fungsi mengembalikan (body_dict, http_status).
 # ---------------------------------------------------------------------
 _PESAN_DITUTUP = "Login password ditutup karena terlalu banyak percobaan salah. Gunakan password cadangan."
 _PESAN_CADANGAN_BELUM_DIATUR = (
     "Password cadangan belum diatur di server. Hubungi tim backend "
-    "(jalankan: python -m core.atur_password_cadangan)."
+    "(jalankan: python backend/atur_password_cadangan.py)."
 )
 
 
