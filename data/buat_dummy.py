@@ -47,7 +47,8 @@ def hitung_sha256_linux(filepath):
             timeout=5,
             shell=False
         )
-        return hasil.stdout.strip().split()[0], "Linux CLI (sha256sum)"
+        # sha256sum menambah "\" di depan hash bila path berisi "\" (mis. Git Bash di Windows)
+        return hasil.stdout.strip().split()[0].lstrip("\\"), "Linux CLI (sha256sum)"
     except Exception:
         with open(filepath, "rb") as f:
             return hashlib.sha256(f.read()).hexdigest(), "Python hashlib (Fallback)"

@@ -30,7 +30,7 @@ FEEDBACK_CSV_PATH = os.path.join(BASE_DIR, "data", "feedback_user.csv")
 
 KATEGORI_VALID = ("RENDAH", "SEDANG", "TINGGI")
 _AWALAN_FORMULA = ("=", "+", "-", "@", "\t", "\r")
-# Inisial yang SUDAH disensor (R****T / A****) — dikirim result.js ke /api/submit-feedback
+# Inisial yang SUDAH disensor (R****T / A****) — dipakai feedback sesi, jangan disensor 2x
 _POLA_SUDAH_DISENSOR = re.compile(r"[^*]\*{4}[^*]?")
 # Server Flask berjalan multi-thread: penulisan CSV dikunci agar baris & kode
 # responden (P01, P02, ...) tidak bertabrakan.

@@ -1,5 +1,19 @@
 /* =========================================================
    ADMIN.JS — Menu Maintainer Tim Satgas (Ctrl + Shift + L) — 0% Emoji
+
+   Semua data & pengecekan password ada di SERVER (/api/admin/*):
+     GET  /api/admin/status                 -> sudah ada password? sedang ditunda?
+     POST /api/admin/setup    {password_hash}                      (pertama kali)
+     POST /api/admin/login    {password_hash}
+     POST /api/admin/reset    {recovery_hash, new_password_hash}   (lupa password)
+     POST /api/admin/logout
+     GET  /api/admin/feedback?limit=        -> daftar masukan responden
+     GET  /api/admin/export/<scores|feedback> -> unduh CSV
+     POST /api/admin/clear/<scores|feedback>  -> kosongkan data di server
+
+   Browser hanya mengirim SHA-256(password), tidak pernah password asli.
+   Login berhasil -> server memberi cookie sesi (HttpOnly, tidak bisa dibaca JS).
+   Sesi habis (401) -> otomatis kembali ke form login.
    ========================================================= */
 
 const ADMIN_SVGS = {
@@ -7,9 +21,155 @@ const ADMIN_SVGS = {
     tool: `<svg class="svg-inline" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
     trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
     download: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+    logout: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
     alert: `<svg class="svg-inline" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
 };
 
+const ADMIN_MIN_PANJANG_PASSWORD = 8;
+const ADMIN_LIMIT_FEEDBACK = 200;
+const ADMIN_JENIS_DATA = {
+    scores: { label: 'Papan Peringkat (Leaderboard)', pendek: 'Leaderboard', csv: 'CSV Skor' },
+    feedback: { label: 'Saran & Masukan Responden', pendek: 'Masukan', csv: 'CSV Masukan' }
+};
+
+// ---------------------------------------------------------
+// Utilitas: SHA-256 & request ke server
+// ---------------------------------------------------------
+async function adminSha256Hex(teks) {
+    const data = new TextEncoder().encode(String(teks));
+    // crypto.subtle hanya ada di HTTPS / localhost. Server HTTP biasa -> pakai versi JS.
+    if (window.crypto && window.crypto.subtle) {
+        const buf = await window.crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    return adminSha256Fallback(data);
+}
+
+function adminSha256Fallback(bytes) {
+    const K = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const panjangBit = bytes.length * 8;
+    const totalByte = Math.ceil((bytes.length + 9) / 64) * 64;
+    const pesan = new Uint8Array(totalByte);
+    pesan.set(bytes);
+    pesan[bytes.length] = 0x80;
+    const view = new DataView(pesan.buffer);
+    view.setUint32(totalByte - 8, Math.floor(panjangBit / 0x100000000));
+    view.setUint32(totalByte - 4, panjangBit >>> 0);
+
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    const W = new Uint32Array(64);
+    for (let blok = 0; blok < totalByte; blok += 64) {
+        for (let i = 0; i < 16; i++) W[i] = view.getUint32(blok + i * 4);
+        for (let i = 16; i < 64; i++) {
+            const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+            const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+            W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+        }
+        let [a, b, c, d, e, f, g, h] = H;
+        for (let i = 0; i < 64; i++) {
+            const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            const ch = (e & f) ^ (~e & g);
+            const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+            const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const t2 = (S0 + maj) >>> 0;
+            h = g; g = f; f = e; e = (d + t1) >>> 0;
+            d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+        }
+        H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+        H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    return H.map(x => x.toString(16).padStart(8, '0')).join('');
+}
+
+/** Mengembalikan {ok, status, body}. body = JSON dari server (atau {} jika bukan JSON). */
+async function adminRequest(method, url, data) {
+    const opsi = { method, credentials: 'same-origin', headers: {} };
+    if (data !== undefined) {
+        opsi.headers['Content-Type'] = 'application/json';
+        opsi.body = JSON.stringify(data);
+    }
+    try {
+        const res = await fetch(url, opsi);
+        let body = {};
+        try { body = await res.json(); } catch (e) { body = {}; }
+        return { ok: res.ok, status: res.status, body: body || {} };
+    } catch (err) {
+        return { ok: false, status: 0, body: { message: 'Server tidak dapat dihubungi. Pastikan server Python berjalan.' } };
+    }
+}
+
+function adminPesanError(hasil, cadangan) {
+    return (hasil && hasil.body && hasil.body.message) || cadangan || `Terjadi kesalahan (HTTP ${hasil ? hasil.status : '?'}).`;
+}
+
+// ---------------------------------------------------------
+// Utilitas tampilan modal
+// ---------------------------------------------------------
+function adminBukaModal(judulHtml, isiHtml) {
+    const backdrop = document.getElementById('modalBackdrop');
+    if (!backdrop) return false;
+    document.getElementById('modalTitle').innerHTML = judulHtml;
+    document.getElementById('modalContent').innerHTML = isiHtml;
+    backdrop.classList.add('open');
+    return true;
+}
+
+function adminFokus(id) {
+    setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) el.focus();
+    }, 60);
+}
+
+function adminTampilkanError(pesan) {
+    const err = document.getElementById('adminErrorMsg');
+    if (err) err.textContent = pesan;
+    const card = document.getElementById('modalCard');
+    if (card) {
+        card.classList.remove('shake-error');
+        void card.offsetWidth;
+        card.classList.add('shake-error');
+    }
+}
+
+function adminSetSibuk(sibuk) {
+    document.querySelectorAll('#modalContent button, #modalContent input').forEach(el => { el.disabled = sibuk; });
+}
+
+function adminInputPassword(id, placeholder, onEnter) {
+    return `<input type="password" id="${id}" class="pin-input-clean" placeholder="${placeholder}" autocomplete="off" style="margin-bottom: 8px;"${onEnter ? ` onkeydown="if(event.key==='Enter') ${onEnter}"` : ''}>`;
+}
+
+function adminFooter(tombolHtml) {
+    return `
+        <div id="adminErrorMsg" style="color: var(--danger); font-size: 0.78rem; margin-top: 2px; min-height: 18px; font-weight: 500;"></div>
+        <div style="display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+            ${tombolHtml}
+        </div>
+    `;
+}
+
+function adminFormatDurasi(detik) {
+    detik = Number(detik) || 0;
+    if (detik >= 3600) return `${Math.ceil(detik / 3600)} jam`;
+    if (detik >= 60) return `${Math.ceil(detik / 60)} menit`;
+    return `${detik} detik`;
+}
+
+// ---------------------------------------------------------
+// 1. Pintu masuk: Ctrl + Shift + L
+// ---------------------------------------------------------
 function initSecretMaintainerTrigger() {
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey && e.shiftKey && (e.key === 'L' || e.key === 'l')) {
@@ -19,153 +179,315 @@ function initSecretMaintainerTrigger() {
     });
 }
 
-function promptMaintainerAccess() {
-    const backdrop = document.getElementById('modalBackdrop');
-    if (!backdrop) return;
+async function promptMaintainerAccess() {
+    // Setiap kali menu dibuka, sesi lama ditutup -> password selalu diminta ulang.
+    await adminRequest('POST', '/api/admin/logout');
 
-    document.getElementById('modalTitle').innerHTML = `${ADMIN_SVGS.lock} Akses Maintainer Tim Satgas`;
-    document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
-            Masukkan PIN Maintainer untuk melihat rekapitulasi masukan pengguna dan manajemen data demo.
-        </p>
-        <div>
-            <input type="password" id="maintainerPinField" class="pin-input-clean" placeholder="Masukkan PIN Maintainer..." autocomplete="off" onkeydown="if(event.key==='Enter') verifyMaintainerPin()">
-            <div id="pinErrorMsg" style="color: var(--danger); font-size: 0.78rem; margin-top: 6px; min-height: 18px; font-weight: 500;"></div>
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color);">
-            <button class="btn btn-ghost btn-sm" onclick="closeModal()">Batal</button>
-            <button class="btn btn-primary btn-sm" onclick="verifyMaintainerPin()">Verifikasi</button>
-        </div>
-    `;
-    backdrop.classList.add('open');
-    setTimeout(() => {
-        const input = document.getElementById('maintainerPinField');
-        if (input) input.focus();
-    }, 60);
-}
+    const hasil = await adminRequest('GET', '/api/admin/status');
+    const info = hasil.body.data || hasil.body;
 
-function verifyMaintainerPin() {
-    const input = document.getElementById('maintainerPinField');
-    const err = document.getElementById('pinErrorMsg');
-    const card = document.getElementById('modalCard');
-    if (!input) return;
-
-    if (input.value === "katakbijer") {
-        openFeedbackViewer();
-    } else {
-        if (err) err.textContent = "PIN tidak sesuai. Akses ditolak.";
-        if (card) {
-            card.classList.remove('shake-error');
-            void card.offsetWidth;
-            card.classList.add('shake-error');
-        }
-        input.value = '';
-        input.focus();
+    if (!hasil.ok) {
+        // 429 = sedang ditunda karena terlalu banyak password salah
+        if (hasil.status === 429) return adminTampilkanTerkunci(hasil.body);
+        return adminBukaModal(`${ADMIN_SVGS.alert} Menu Satgas`, `
+            <p style="font-size: 0.86rem; color: var(--text-secondary);">${escapeHTML(adminPesanError(hasil))}</p>
+            ${adminFooter(`<button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>`)}
+        `);
     }
+
+    if (!info.has_password) return adminTampilkanSetup();
+    if (info.require_recovery) return adminTampilkanTerkunci(info);
+    return adminTampilkanLogin(info);
 }
 
-function openFeedbackViewer() {
-    const backdrop = document.getElementById('modalBackdrop');
-    if (!backdrop) return;
+// ---------------------------------------------------------
+// 2. Buat password pertama kali
+// ---------------------------------------------------------
+function adminTampilkanSetup() {
+    adminBukaModal(`${ADMIN_SVGS.lock} Buat Password Maintainer`, `
+        <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
+            Server ini belum punya password maintainer. Buat password baru (minimal ${ADMIN_MIN_PANJANG_PASSWORD} karakter).
+            Password disimpan di server dalam bentuk hash, bukan teks asli.
+        </p>
+        ${adminInputPassword('adminPwBaru', 'Password baru...')}
+        ${adminInputPassword('adminPwUlang', 'Ulangi password baru...', 'adminKirimSetup()')}
+        ${adminFooter(`
+            <button class="btn btn-ghost btn-sm" onclick="closeModal()">Batal</button>
+            <button class="btn btn-primary btn-sm" onclick="adminKirimSetup()">Simpan Password</button>
+        `)}
+    `);
+    adminFokus('adminPwBaru');
+}
 
-    const feedbacks = JSON.parse(localStorage.getItem('filemate_feedbacks') || '[]');
-    document.getElementById('modalTitle').innerHTML = `${ADMIN_SVGS.tool} Menu Satgas — Rekap Masukan (${feedbacks.length})`;
+function adminCekPasswordBaru(baru, ulang) {
+    if (baru.length < ADMIN_MIN_PANJANG_PASSWORD) return `Password minimal ${ADMIN_MIN_PANJANG_PASSWORD} karakter.`;
+    if (baru !== ulang) return 'Kedua password tidak sama.';
+    return '';
+}
 
+async function adminKirimSetup() {
+    const baru = document.getElementById('adminPwBaru').value;
+    const ulang = document.getElementById('adminPwUlang').value;
+    const salah = adminCekPasswordBaru(baru, ulang);
+    if (salah) return adminTampilkanError(salah);
+
+    adminSetSibuk(true);
+    const hasil = await adminRequest('POST', '/api/admin/setup', { password_hash: await adminSha256Hex(baru) });
+    if (hasil.ok) {
+        showToastNotification(`<strong style="color: var(--safe);">Password maintainer berhasil dibuat.</strong>`);
+        return openFeedbackViewer();
+    }
+    adminSetSibuk(false);
+    if (hasil.status === 409) return promptMaintainerAccess(); // sudah dibuat orang lain -> ke form login
+    adminTampilkanError(adminPesanError(hasil));
+}
+
+// ---------------------------------------------------------
+// 3. Login
+// ---------------------------------------------------------
+function adminTampilkanLogin(info) {
+    const tombolLupa = info && info.has_recovery
+        ? `<button class="btn btn-ghost btn-sm" style="margin-right: auto;" onclick="adminTampilkanReset()">Lupa password?</button>`
+        : '';
+    adminBukaModal(`${ADMIN_SVGS.lock} Akses Maintainer Tim Satgas`, `
+        <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
+            Masukkan password maintainer untuk melihat rekap masukan responden dan mengelola data di server.
+        </p>
+        ${adminInputPassword('adminPwLogin', 'Password maintainer...', 'adminKirimLogin()')}
+        ${adminFooter(`
+            ${tombolLupa}
+            <button class="btn btn-ghost btn-sm" onclick="closeModal()">Batal</button>
+            <button class="btn btn-primary btn-sm" onclick="adminKirimLogin()">Masuk</button>
+        `)}
+    `);
+    adminFokus('adminPwLogin');
+}
+
+async function adminKirimLogin() {
+    const input = document.getElementById('adminPwLogin');
+    if (!input || !input.value) return adminTampilkanError('Password belum diisi.');
+
+    adminSetSibuk(true);
+    const hasil = await adminRequest('POST', '/api/admin/login', { password_hash: await adminSha256Hex(input.value) });
+    if (hasil.ok) return openFeedbackViewer();
+
+    adminSetSibuk(false);
+    // 423 = wajib password cadangan, 429 = ditunda sementara
+    if (hasil.status === 423 || hasil.status === 429) return adminTampilkanTerkunci(hasil.body);
+    if (hasil.status === 409) return adminTampilkanSetup(); // password belum pernah dibuat
+    input.value = '';
+    input.focus();
+    adminTampilkanError(adminPesanError(hasil));
+}
+
+// ---------------------------------------------------------
+// 4. Ditunda / wajib password cadangan
+// ---------------------------------------------------------
+function adminTampilkanTerkunci(info) {
+    info = info || {};
+    const wajibCadangan = !!info.require_recovery;
+    const pesan = info.message || (wajibCadangan
+        ? 'Login password ditutup karena terlalu banyak percobaan salah. Gunakan password cadangan.'
+        : `Terlalu banyak password salah. Coba lagi dalam ${adminFormatDurasi(info.retry_after)}.`);
+
+    adminBukaModal(`${ADMIN_SVGS.alert} Akses Maintainer Ditunda`, `
+        <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">${escapeHTML(pesan)}</p>
+        ${adminFooter(`
+            ${wajibCadangan ? `<button class="btn btn-primary btn-sm" onclick="adminTampilkanReset()">Pakai Password Cadangan</button>` : ''}
+            <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
+        `)}
+    `);
+}
+
+// ---------------------------------------------------------
+// 5. Lupa password -> password cadangan tim + password baru
+// ---------------------------------------------------------
+function adminTampilkanReset() {
+    adminBukaModal(`${ADMIN_SVGS.lock} Atur Ulang Password Maintainer`, `
+        <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
+            Masukkan password cadangan tim, lalu buat password maintainer baru (minimal ${ADMIN_MIN_PANJANG_PASSWORD} karakter).
+        </p>
+        ${adminInputPassword('adminPwCadangan', 'Password cadangan tim...')}
+        ${adminInputPassword('adminPwBaru', 'Password baru...')}
+        ${adminInputPassword('adminPwUlang', 'Ulangi password baru...', 'adminKirimReset()')}
+        ${adminFooter(`
+            <button class="btn btn-ghost btn-sm" onclick="promptMaintainerAccess()">Kembali</button>
+            <button class="btn btn-primary btn-sm" onclick="adminKirimReset()">Simpan Password Baru</button>
+        `)}
+    `);
+    adminFokus('adminPwCadangan');
+}
+
+async function adminKirimReset() {
+    const cadangan = document.getElementById('adminPwCadangan').value;
+    const baru = document.getElementById('adminPwBaru').value;
+    const ulang = document.getElementById('adminPwUlang').value;
+    if (!cadangan) return adminTampilkanError('Password cadangan belum diisi.');
+    const salah = adminCekPasswordBaru(baru, ulang);
+    if (salah) return adminTampilkanError(salah);
+
+    adminSetSibuk(true);
+    const hasil = await adminRequest('POST', '/api/admin/reset', {
+        recovery_hash: await adminSha256Hex(cadangan),
+        new_password_hash: await adminSha256Hex(baru)
+    });
+    if (hasil.ok) {
+        showToastNotification(`<strong style="color: var(--safe);">Password maintainer berhasil diganti.</strong>`);
+        return openFeedbackViewer();
+    }
+    adminSetSibuk(false);
+    document.getElementById('adminPwCadangan').value = '';
+    adminTampilkanError(adminPesanError(hasil));
+}
+
+// ---------------------------------------------------------
+// 6. Menu Satgas (WAJIB login) — data diambil dari server
+// ---------------------------------------------------------
+async function adminSesiHabis(hasil) {
+    // 401 = sesi berakhir / belum login, 429 = ditunda -> sesi dicabut server
+    if (hasil.status === 401 || hasil.status === 429) {
+        showToastNotification(`<strong style="color: var(--warning);">${escapeHTML(adminPesanError(hasil))}</strong>`);
+        await promptMaintainerAccess();
+        return true;
+    }
+    return false;
+}
+
+async function openFeedbackViewer() {
+    adminBukaModal(`${ADMIN_SVGS.tool} Menu Satgas — Rekap Masukan`, `
+        <p style="font-size: 0.86rem; color: var(--text-muted); padding: 12px 0;">Memuat data dari server...</p>
+    `);
+
+    const hasil = await adminRequest('GET', `/api/admin/feedback?limit=${ADMIN_LIMIT_FEEDBACK}`);
+    if (await adminSesiHabis(hasil)) return;
+    if (!hasil.ok) {
+        return adminBukaModal(`${ADMIN_SVGS.alert} Menu Satgas`, `
+            <p style="font-size: 0.86rem; color: var(--text-secondary);">${escapeHTML(adminPesanError(hasil))}</p>
+            ${adminFooter(`
+                <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
+                <button class="btn btn-primary btn-sm" onclick="openFeedbackViewer()">Coba Lagi</button>
+            `)}
+        `);
+    }
+
+    const feedbacks = Array.isArray(hasil.body.data) ? hasil.body.data : [];
     let listHtml = '';
     if (feedbacks.length === 0) {
         listHtml = `<p style="font-size: 0.88rem; color: var(--text-muted); padding: 12px 0;">Belum ada saran/masukan dari pengguna.</p>`;
     } else {
-        feedbacks.forEach((fb, i) => {
+        feedbacks.forEach((fb) => {
             listHtml += `
                 <div style="padding: 10px 12px; background: var(--bg-subtle); border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 8px; font-size: 0.85rem;">
                     <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; color: var(--text-muted); font-size: 0.76rem; margin-bottom: 4px;">
-                        <span>Responden #${i + 1} (<strong class="mono" style="color: var(--accent);">${escapeHTML(fb.user)}</strong> — Skor: ${Number(fb.score) || 0})</span>
-                        <span>${escapeHTML(fb.date)}</span>
+                        <span>Responden ${escapeHTML(fb.kode_responden)} (<strong class="mono" style="color: var(--accent);">${escapeHTML(fb.inisial_anonim)}</strong> — Skor: ${Number(fb.skor) || 0})</span>
+                        <span>${escapeHTML(fb.waktu_input)}</span>
                     </div>
-                    <div style="color: var(--text-primary); word-break: break-word;">"${escapeHTML(fb.message)}"</div>
+                    <div style="color: var(--text-primary); word-break: break-word;">"${escapeHTML(fb.pesan)}"</div>
                 </div>
             `;
         });
     }
+    const catatanBatas = feedbacks.length >= ADMIN_LIMIT_FEEDBACK
+        ? ` Ditampilkan ${ADMIN_LIMIT_FEEDBACK} masukan terbaru; unduh CSV untuk data lengkap.`
+        : '';
 
-    document.getElementById('modalContent').innerHTML = `
+    adminBukaModal(`${ADMIN_SVGS.tool} Menu Satgas — Rekap Masukan (${feedbacks.length})`, `
         <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 12px;">
-            Saat Backend Python aktif, seluruh data ini disimpan langsung di server Linux (<code>chmod 600 data/feedback_user.csv</code>).
+            Data diambil langsung dari server.${catatanBatas}
         </p>
         <div style="max-height: 240px; overflow-y: auto; margin-bottom: 14px; padding-right: 4px;">
             ${listHtml}
         </div>
         <div class="maintainer-footer-actions">
             <div class="maintainer-reset-group">
-                <button type="button" class="btn btn-danger btn-sm" onclick="confirmResetLeaderboardOnly()">${ADMIN_SVGS.trash} Reset Leaderboard</button>
-                <button type="button" class="btn btn-danger btn-sm" onclick="confirmResetFeedbackOnly()">${ADMIN_SVGS.trash} Reset Masukan</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="adminKonfirmasiKosongkan('scores')">${ADMIN_SVGS.trash} Reset Leaderboard</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="adminKonfirmasiKosongkan('feedback')">${ADMIN_SVGS.trash} Reset Masukan</button>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="exportFeedbackCSV()">${ADMIN_SVGS.download} Unduh CSV Feedback</button>
+            <div class="maintainer-reset-group">
+                <button type="button" class="btn btn-primary btn-sm" onclick="adminUnduhCSV('scores')">${ADMIN_SVGS.download} Unduh CSV Skor</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="adminUnduhCSV('feedback')">${ADMIN_SVGS.download} Unduh CSV Masukan</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="adminKeluar()">${ADMIN_SVGS.logout} Keluar</button>
+            </div>
         </div>
-    `;
-    backdrop.classList.add('open');
+    `);
 }
 
-function confirmResetLeaderboardOnly() {
-    document.getElementById('modalTitle').innerHTML = `${ADMIN_SVGS.alert} Konfirmasi Reset Leaderboard`;
-    document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">
-            Apakah kamu yakin ingin mengembalikan <strong>Papan Peringkat (Leaderboard)</strong> ke 4 data awal demo?<br>
-            <span style="font-size: 0.8rem; color: var(--text-muted);">(Catatan: Data saran &amp; masukan responden tidak akan ikut terhapus).</span>
-        </p>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-color);">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="openFeedbackViewer()">Batal</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="executeResetLeaderboardOnly()">Ya, Reset Leaderboard</button>
-        </div>
-    `;
-}
-
-function executeResetLeaderboardOnly() {
-    localStorage.removeItem('filemate_leaderboard');
-    if (typeof renderHomeLeaderboard === 'function') renderHomeLeaderboard();
-    openFeedbackViewer();
-    showToastNotification(`<strong style="color: var(--safe);">Papan Peringkat berhasil di-reset ke data awal.</strong>`);
-}
-
-function confirmResetFeedbackOnly() {
-    document.getElementById('modalTitle').innerHTML = `${ADMIN_SVGS.alert} Konfirmasi Reset Masukan`;
-    document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">
-            Apakah kamu yakin ingin menghapus seluruh daftar <strong>Saran &amp; Masukan Responden</strong> di browser ini?<br>
-            <span style="font-size: 0.8rem; color: var(--text-muted);">(Catatan: Data skor di Papan Peringkat tidak akan berubah).</span>
-        </p>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-color);">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="openFeedbackViewer()">Batal</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="executeResetFeedbackOnly()">Ya, Reset Masukan</button>
-        </div>
-    `;
-}
-
-function executeResetFeedbackOnly() {
-    localStorage.removeItem('filemate_feedbacks');
-    openFeedbackViewer();
-    showToastNotification(`<strong style="color: var(--safe);">Daftar saran &amp; masukan berhasil dikosongkan.</strong>`);
-}
-
-function exportFeedbackCSV() {
-    const feedbacks = JSON.parse(localStorage.getItem('filemate_feedbacks') || '[]');
-    if (!feedbacks.length) {
-        showToastNotification(`<strong style="color: var(--warning);">Belum ada data masukan responden untuk diunduh.</strong>`);
-        return;
+// ---------------------------------------------------------
+// 7. Unduh CSV dari server
+// ---------------------------------------------------------
+async function adminUnduhCSV(jenis) {
+    let res;
+    try {
+        res = await fetch(`/api/admin/export/${encodeURIComponent(jenis)}`, { credentials: 'same-origin' });
+    } catch (err) {
+        return showToastNotification(`<strong style="color: var(--danger);">Server tidak dapat dihubungi.</strong>`);
     }
-    let csvContent = "Kode_Responden,Inisial_Anonim,Skor,Waktu_Input,Saran_dan_Masukan\n";
-    feedbacks.forEach((f, idx) => {
-        const code = `P${String(idx + 1).padStart(2, '0')}`;
-        let cleanMsg = String(f.message || '').replace(/"/g, '""');
-        if (/^[=+\-@]/.test(cleanMsg)) cleanMsg = "'" + cleanMsg;
-        csvContent += `${code},${f.user},${f.score},"${f.date}","${cleanMsg}"\n`;
-    });
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    if (!res.ok) {
+        let body = {};
+        try { body = await res.json(); } catch (e) { body = {}; }
+        const hasil = { ok: false, status: res.status, body };
+        if (await adminSesiHabis(hasil)) return;
+        return showToastNotification(`<strong style="color: var(--danger);">${escapeHTML(adminPesanError(hasil))}</strong>`);
+    }
+
+    const cocok = /filename="?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') || '');
+    const namaFile = cocok ? cocok[1] : (jenis === 'scores' ? 'hasil.csv' : 'feedback_user.csv');
+    const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = "feedback_user.csv";
+    a.download = namaFile;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToastNotification(`<strong style="color: var(--safe);">${escapeHTML(ADMIN_JENIS_DATA[jenis].csv)} berhasil diunduh.</strong>`);
+}
+
+// ---------------------------------------------------------
+// 8. Kosongkan data di server (Reset Leaderboard / Reset Masukan)
+// ---------------------------------------------------------
+function adminKonfirmasiKosongkan(jenis) {
+    const info = ADMIN_JENIS_DATA[jenis];
+    if (!info) return;
+    const lainnya = jenis === 'scores' ? ADMIN_JENIS_DATA.feedback.label : ADMIN_JENIS_DATA.scores.label;
+    adminBukaModal(`${ADMIN_SVGS.alert} Konfirmasi Reset ${info.pendek}`, `
+        <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">
+            Apakah kamu yakin ingin menghapus seluruh data <strong>${escapeHTML(info.label)}</strong> di server?
+            Data yang sudah dihapus tidak bisa dikembalikan, jadi unduh CSV-nya dulu jika masih dibutuhkan.<br>
+            <span style="font-size: 0.8rem; color: var(--text-muted);">(Catatan: data ${escapeHTML(lainnya)} tidak ikut terhapus).</span>
+        </p>
+        ${adminFooter(`
+            <button type="button" class="btn btn-ghost btn-sm" onclick="openFeedbackViewer()">Batal</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="adminKosongkan('${jenis}')">Ya, Hapus ${escapeHTML(info.pendek)}</button>
+        `)}
+    `);
+}
+
+async function adminKosongkan(jenis) {
+    const info = ADMIN_JENIS_DATA[jenis];
+    if (!info) return;
+    adminSetSibuk(true);
+    const hasil = await adminRequest('POST', `/api/admin/clear/${encodeURIComponent(jenis)}`);
+    if (await adminSesiHabis(hasil)) return;
+    if (!hasil.ok) {
+        adminSetSibuk(false);
+        return adminTampilkanError(adminPesanError(hasil));
+    }
+
+    if (jenis === 'scores' && typeof renderHomeLeaderboard === 'function') renderHomeLeaderboard();
+    const jumlah = Number(hasil.body.data && hasil.body.data.deleted) || 0;
+    showToastNotification(`<strong style="color: var(--safe);">${escapeHTML(info.pendek)} di server berhasil dikosongkan (${jumlah} data dihapus).</strong>`);
+    openFeedbackViewer();
+}
+
+// ---------------------------------------------------------
+// 9. Keluar
+// ---------------------------------------------------------
+async function adminKeluar() {
+    await adminRequest('POST', '/api/admin/logout');
+    if (typeof closeModal === 'function') closeModal();
+    showToastNotification(`<strong style="color: var(--safe);">Kamu sudah keluar dari Menu Satgas.</strong>`);
 }
 
 document.addEventListener('DOMContentLoaded', () => {

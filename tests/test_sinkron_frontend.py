@@ -4,11 +4,19 @@
 # Jalankan dari folder root proyek:
 #     python -m unittest tests.test_sinkron_frontend -v
 #
-# Frontend saat ini (tampilan/js/) hanya memanggil 4 endpoint:
-#     GET  /api/dashboard-stats   (common.js)
-#     GET  /api/leaderboard       (leaderboard.js)
-#     POST /api/submit-score      (result.js)  {username, score, time}
-#     POST /api/submit-feedback   (result.js)  {user, score, message}
+# Endpoint yang dipanggil frontend (tampilan/js/):
+#     GET  /api/dashboard-stats             (common.js)
+#     GET  /api/leaderboard                 (leaderboard.js)
+#     POST /api/session/start               (game.js)  -> skenario TANPA kunci jawaban
+#     POST /api/session/<sid>/inspect       (game.js)  {file_id, tool}
+#     POST /api/session/<sid>/decide        (game.js)  {file_id, action}
+#     POST /api/session/<sid>/hint          (game.js)  {scenario_id}
+#     POST /api/session/<sid>/finish        (game.js)
+#     GET  /api/session/<sid>/result        (result.js)
+#     POST /api/session/<sid>/save          (result.js) {username}
+#     POST /api/session/<sid>/feedback      (result.js) {message}
+# /api/submit-score & /api/submit-feedback (skor dari browser) sudah DIHAPUS —
+# dites bahwa keduanya menjawab 404.
 # Tes di bawah mengirim request PERSIS seperti frontend ke KEDUA server
 # (app.py versi CSV dan backend/ versi SQLite) dan memastikan jawabannya sama.
 # Data yang dipakai disalin ke folder sementara, jadi data asli tidak tersentuh.
@@ -32,6 +40,8 @@ from backend.app import create_app  # noqa: E402
 from backend.app.common import kiriman  # noqa: E402
 from backend.app.common.sanitize import sanitasi_teks_csv as sanitasi_backend  # noqa: E402
 from backend.app.common.sanitize import sensor_nama as sensor_backend  # noqa: E402
+from backend.app.leaderboard import repository as skor_repo  # noqa: E402
+from backend.app.scoring.calculator import kategori_risiko as kategori_backend  # noqa: E402
 from backend.app.scoring.calculator import nilai as nilai_backend  # noqa: E402
 from core import algorithms as alg  # noqa: E402
 
@@ -63,65 +73,66 @@ class _KontrakFrontend:
         self.app = self.buat_app()
         self.client = self.app.test_client()
 
-    # result.js: autoRecordAgentScore()
-    def kirim_skor(self, username="Rohit", score=85, time="01:45"):
-        return self.client.post("/api/submit-score",
-                                json={"username": username, "score": score, "time": time})
+    # Mengisi papan peringkat langsung lewat lapisan penyimpanan masing-masing server
+    # (CSV untuk app.py, SQLite untuk backend/) — untuk tes urutan/limit/statistik.
+    def isi_skor(self, nama, skor, waktu):
+        raise NotImplementedError
 
-    # result.js: submitUserFeedback()
-    def kirim_feedback(self, user="R****T", score=85, message="Simulasinya membantu!"):
-        return self.client.post("/api/submit-feedback",
-                                json={"user": user, "score": score, "message": message})
+    # Sesi singkat: start -> finish (tanpa keputusan) -> opsional simpan skor
+    def sesi_selesai(self, username=None):
+        sid = self.client.post("/api/session/start", json={}).get_json()["data"]["session_id"]
+        hasil = self.client.post(f"/api/session/{sid}/finish", json={}).get_json()["data"]
+        if username is not None:
+            r = self.client.post(f"/api/session/{sid}/save", json={"username": username})
+            self.assertEqual(r.status_code, 201)
+        return sid, hasil
 
-    # ---------------- /api/submit-score ----------------
-    def test_submit_score_seperti_result_js(self):
-        r = self.kirim_skor()
-        self.assertEqual(r.status_code, 201)
-        self.assertEqual(r.get_json(), {"status": "ok", "data": {
-            "masked_name": "R****T", "score": 85, "time": "01:45", "risk_category": "RENDAH"}})
+    def kirim_feedback_sesi(self, sid, message="Simulasinya membantu!"):
+        return self.client.post(f"/api/session/{sid}/feedback", json={"message": message})
 
-    def test_kategori_risiko_dihitung_server(self):
-        for skor, kategori in ((100, "RENDAH"), (85, "RENDAH"), (80, "SEDANG"), (55, "SEDANG"),
-                               (50, "TINGGI"), (0, "TINGGI")):
-            with self.subTest(skor=skor):
-                kiriman.reset_batas_kiriman()
-                r = self.kirim_skor(score=skor)
-                self.assertEqual(r.status_code, 201)
-                self.assertEqual(r.get_json()["data"]["risk_category"], kategori)
-
-    def test_skor_tidak_valid_ditolak(self):
-        for skor in (101, -5, 87, "85", 85.0, True, None):
-            with self.subTest(skor=skor):
-                r = self.kirim_skor(score=skor)
-                self.assertEqual(r.status_code, 400)
-                self.assertEqual(r.get_json(), {"status": "error", "message": "Skor tidak valid."})
-        for waktu in ("", "1:2:3", "01:60", "abc", None):
-            with self.subTest(waktu=waktu):
-                self.assertEqual(self.kirim_skor(time=waktu).status_code, 400)
+    # ---------------- endpoint lama (Langkah 4) ----------------
+    def test_endpoint_lama_sudah_dihapus(self):
+        # Dulu menerima skor dari browser -> bisa dipalsukan (SECURITY.md K-03)
+        r = self.client.post("/api/submit-score", json={"username": "Hacker", "score": 100, "time": "00:10"})
+        self.assertEqual(r.status_code, 404)
+        r = self.client.post("/api/submit-feedback", json={"user": "H****R", "score": 100, "message": "x"})
+        self.assertEqual(r.status_code, 404)
         self.assertEqual(self.client.get("/api/leaderboard").get_json(), [])
+        self.assertEqual(self.baca_feedback(), [])
 
+    # ---------------- simpan skor lewat sesi ----------------
     def test_nama_disensor_dan_dibersihkan(self):
-        self.kirim_skor(username="")
-        self.kirim_skor(username="<script>alert(1)</script>")
+        self.sesi_selesai(username="")
+        self.sesi_selesai(username="<script>alert(1)</script>")
         nama = sorted(x["name"] for x in self.client.get("/api/leaderboard").get_json())
         # "<script>alert(1)</script>" -> "scriptalert(1)/script" -> dipotong 20 huruf -> "...scrip"
         self.assertEqual(nama, ["A****M", "S****P"])
 
-    def test_batas_kiriman_per_ip(self):
+    def test_batas_simpan_skor_per_ip(self):
         with mock.patch.dict(self.app.config, {"SUBMIT_BATAS_PER_IP": 2}):
-            self.assertEqual(self.kirim_skor().status_code, 201)
-            self.assertEqual(self.kirim_skor().status_code, 201)
-            r = self.kirim_skor()
+            self.sesi_selesai(username="Agen1")
+            self.sesi_selesai(username="Agen2")
+            sid, _ = self.sesi_selesai()
+            r = self.client.post(f"/api/session/{sid}/save", json={"username": "Agen3"})
             self.assertEqual(r.status_code, 429)
             self.assertEqual(r.get_json()["message"], "Terlalu banyak kiriman skor. Coba lagi nanti.")
+            # skor yang ditolak tidak ditandai tersimpan
+            self.assertFalse(self.client.get(f"/api/session/{sid}/result").get_json()["data"]["saved"])
             # batas skor & feedback dihitung terpisah
-            self.assertEqual(self.kirim_feedback().status_code, 201)
+            self.assertEqual(self.kirim_feedback_sesi(sid).status_code, 201)
+        self.assertEqual(len(self.client.get("/api/leaderboard").get_json()), 2)
+
+    def test_sesi_palsu_tidak_memakai_jatah_kiriman(self):
+        with mock.patch.dict(self.app.config, {"SUBMIT_BATAS_PER_IP": 1}):
+            for _ in range(3):
+                self.assertEqual(self.client.post("/api/session/palsu/save", json={"username": "x"}).status_code, 404)
+            self.sesi_selesai(username="Asli")
 
     # ---------------- /api/leaderboard ----------------
     def test_leaderboard_sesuai_leaderboard_js(self):
-        self.kirim_skor("Fardan", 90, "01:28")
-        self.kirim_skor("Rohit", 90, "01:12")
-        self.kirim_skor("Yazid", 45, "02:05")
+        self.isi_skor("Fardan", 90, "01:28")
+        self.isi_skor("Rohit", 90, "01:12")
+        self.isi_skor("Yazid", 45, "02:05")
         lb = self.client.get("/api/leaderboard").get_json()
         self.assertIsInstance(lb, list)   # leaderboard.js memakai Array.isArray()
         self.assertEqual([x["name"] for x in lb], ["R****T", "F****N", "Y****D"])
@@ -131,46 +142,129 @@ class _KontrakFrontend:
 
     def test_leaderboard_maksimal_6_dan_limit(self):
         for i in range(8):
-            kiriman.reset_batas_kiriman()
-            self.kirim_skor(f"Agen{i}", 100 - i * 5, "01:00")
+            self.isi_skor(f"Agen{i}", 100 - i * 5, "01:00")
         self.assertEqual(len(self.client.get("/api/leaderboard").get_json()), 6)
         self.assertEqual(len(self.client.get("/api/leaderboard?limit=3").get_json()), 3)
         self.assertEqual(len(self.client.get("/api/leaderboard?limit=abc").get_json()), 6)
 
-    # ---------------- /api/submit-feedback ----------------
-    def test_submit_feedback_seperti_result_js(self):
-        r = self.kirim_feedback()
+    # ---------------- feedback lewat sesi ----------------
+    def test_feedback_sesi_kode_responden(self):
+        sid1, _ = self.sesi_selesai(username="Rohit")
+        sid2, _ = self.sesi_selesai()                     # tidak menyimpan skor -> inisial bawaan
+        r = self.kirim_feedback_sesi(sid1)
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.get_json(), {"status": "ok", "data": {"saved": True, "kode_responden": "P01"}})
-        self.assertEqual(self.kirim_feedback(user="A****").get_json()["data"]["kode_responden"], "P02")
-        tersimpan = self.baca_feedback()
-        self.assertEqual([f["inisial"] for f in tersimpan], ["R****T", "A****"])  # tidak disensor 2x
+        self.assertEqual(self.kirim_feedback_sesi(sid2).get_json()["data"]["kode_responden"], "P02")
+        self.assertEqual([f["inisial"] for f in self.baca_feedback()], ["R****T", "A****M"])
 
     def test_feedback_disanitasi(self):
-        self.kirim_feedback(message='=HYPERLINK("http://jahat") <b>tebal</b>')
+        sid, _ = self.sesi_selesai()
+        self.kirim_feedback_sesi(sid, '=HYPERLINK("http://jahat") <b>tebal</b>')
         self.assertEqual(self.baca_feedback()[0]["pesan"], '\'=HYPERLINK("http://jahat") btebal/b')
 
-    def test_feedback_tidak_valid_ditolak(self):
-        for body in ({"user": "R****T", "score": 85, "message": "  <> "},
-                     {"user": "R****T", "score": 85},
-                     {"user": "R****T", "score": 999, "message": "ok"}):
-            with self.subTest(body=body):
-                self.assertEqual(self.client.post("/api/submit-feedback", json=body).status_code, 400)
+    def test_feedback_kosong_ditolak_dan_bisa_dicoba_lagi(self):
+        sid, _ = self.sesi_selesai()
+        for pesan in ("", "   ", "  <> "):
+            with self.subTest(pesan=pesan):
+                self.assertEqual(self.kirim_feedback_sesi(sid, pesan).status_code, 400)
         self.assertEqual(self.baca_feedback(), [])
+        self.assertEqual(self.kirim_feedback_sesi(sid, "Pesan yang benar").status_code, 201)
 
     # ---------------- /api/dashboard-stats ----------------
     def test_dashboard_stats_sesuai_common_js(self):
-        self.kirim_skor(score=90)
-        self.kirim_skor(score=45)
+        self.isi_skor("Rohit", 90, "01:00")
+        self.isi_skor("Yazid", 45, "02:00")
         st = self.client.get("/api/dashboard-stats").get_json()
+        with open(SKENARIO_JSON, encoding="utf-8") as f:
+            bank = json.load(f)
+        semua_file = [fl for daftar in bank.values() for s in daftar for fl in s["files"]]
+        malware = sum(1 for fl in semua_file if fl["isMalware"])
         # field yang dibaca tampilkanStatistik() di common.js
         self.assertEqual(
             {k: st[k] for k in ("total_skenario", "total_file", "total_malware", "total_aman",
                                 "total_sesi", "rata_rata_skor")},
-            {"total_skenario": 4, "total_file": 19, "total_malware": 9, "total_aman": 10,
+            {"total_skenario": sum(len(d) for d in bank.values()), "total_file": len(semua_file),
+             "total_malware": malware, "total_aman": len(semua_file) - malware,
              "total_sesi": 2, "rata_rata_skor": 68},
         )
         self.assertEqual(st["sebaran_risiko"], {"RENDAH": 1, "SEDANG": 0, "TINGGI": 1})
+
+    # ---------------- /api/session/* (game.js & result.js) ----------------
+    def mulai_sesi(self):
+        r = self.client.post("/api/session/start", json={"username": "Rohit"})
+        self.assertEqual(r.status_code, 201)
+        return r.get_json()["data"]
+
+    def sesi(self, sid, aksi, body=None):
+        return self.client.post(f"/api/session/{sid}/{aksi}", json=body or {})
+
+    def test_start_tidak_mengirim_kunci_jawaban(self):
+        data = self.mulai_sesi()
+        self.assertEqual(len(data["scenarios"]), 3)
+        self.assertEqual(data["current_score"], 100)
+        teks = json.dumps(data)
+        for rahasia in ("isMalware", "payloadStatus", "hintText", "goodEnding", "badEnding",
+                        "lessonTitle", "lessonBody", "realLifeTip"):
+            self.assertNotIn(rahasia, teks)
+        # field yang dibutuhkan tampilan game.js tetap ada
+        for s in data["scenarios"]:
+            self.assertTrue({"id", "type", "title", "story", "path", "hintAuthor", "files"} <= set(s))
+            for f in s["files"]:
+                self.assertTrue({"id", "shownName", "realName", "fakeExt", "realExt", "mime",
+                                 "magicBytes", "perm", "size", "hash", "expectedHash"} <= set(f))
+
+    def test_inspect_xray_hanya_untuk_file_yang_diperiksa(self):
+        data = self.mulai_sesi()
+        sid, f = data["session_id"], data["scenarios"][0]["files"][0]
+        r = self.sesi(sid, "inspect", {"file_id": f["id"], "tool": "xray"}).get_json()["data"]
+        self.assertEqual(set(r), {"file_id", "tool", "inspected", "is_threat", "payload_status"})
+        r = self.sesi(sid, "inspect", {"file_id": f["id"], "tool": "hash"}).get_json()["data"]
+        self.assertNotIn("is_threat", r)   # Cek SHA-256 tidak membocorkan status ancaman
+        self.assertEqual(self.sesi(sid, "inspect", {"file_id": f["id"], "tool": "x"}).status_code, 400)
+        self.assertEqual(self.sesi(sid, "inspect", {"file_id": "palsu", "tool": "xray"}).status_code, 404)
+        self.assertEqual(self.sesi("sesi-palsu", "inspect", {"file_id": f["id"], "tool": "xray"}).status_code, 404)
+
+    def test_alur_main_sampai_simpan_dan_feedback(self):
+        data = self.mulai_sesi()
+        sid = data["session_id"]
+        # Kasus 1: hint 2x (penalti 1x), semua file diperiksa lalu dihapus
+        s1 = data["scenarios"][0]
+        self.assertEqual(self.sesi(sid, "hint", {"scenario_id": s1["id"]}).get_json()["data"]["current_score"], 95)
+        self.assertEqual(self.sesi(sid, "hint", {"scenario_id": s1["id"]}).get_json()["data"]["current_score"], 95)
+        terakhir = None
+        for f in s1["files"]:
+            self.sesi(sid, "inspect", {"file_id": f["id"], "tool": "xray"})
+            r = self.sesi(sid, "decide", {"file_id": f["id"], "action": "delete"})
+            self.assertEqual(r.status_code, 200)
+            terakhir = r.get_json()["data"]
+            self.assertIn(terakhir["outcome"], ("safe", "false_alarm"))
+        self.assertTrue(terakhir["scenario_done"])
+        self.assertEqual(terakhir["ending_type"], "good")   # tidak ada malware yang dibuka
+        self.assertTrue(terakhir["ending"] and terakhir["lesson_title"])
+        # keputusan tidak bisa diubah
+        self.assertEqual(self.sesi(sid, "decide", {"file_id": s1["files"][0]["id"], "action": "open"}).status_code, 409)
+        # Kasus 2 & 3: semua file dibuka TANPA diperiksa (impulsif)
+        for s in data["scenarios"][1:]:
+            for f in s["files"]:
+                self.sesi(sid, "decide", {"file_id": f["id"], "action": "open"})
+
+        hasil = self.sesi(sid, "finish").get_json()["data"]
+        jumlah_impulsif = sum(len(s["files"]) for s in data["scenarios"][1:])
+        self.assertEqual(hasil["mistakes"]["IMPULSIVE"], jumlah_impulsif)
+        self.assertEqual(hasil["hints_used"], 1)
+        self.assertEqual(hasil["score"], max(0, 100 - 5 - hasil["malware_opened"] * 15 - hasil["false_alarm"] * 5))
+        self.assertEqual(self.sesi(sid, "decide", {"file_id": "x", "action": "open"}).status_code, 404)
+
+        r = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        self.assertEqual((r["score"], r["saved"], r["feedback_sent"]), (hasil["score"], False, False))
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 201)
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 409)   # refresh -> tidak dobel
+        lb = self.client.get("/api/leaderboard").get_json()
+        self.assertEqual(lb, [{"name": "R****T", "score": hasil["score"], "time": hasil["time"],
+                               "risk": hasil["risk_category"]}])
+        self.assertEqual(self.sesi(sid, "feedback", {"message": "Seru!"}).status_code, 201)
+        self.assertEqual(self.sesi(sid, "feedback", {"message": "Lagi"}).status_code, 409)
+        self.assertEqual(self.baca_feedback()[0]["inisial"], "R****T")
 
 
 class TesServerCSV(_KontrakFrontend, unittest.TestCase):
@@ -184,6 +278,9 @@ class TesServerCSV(_KontrakFrontend, unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         return SERVER_CSV.app
+
+    def isi_skor(self, nama, skor, waktu):
+        alg.tulis_log(nama, skor, waktu, alg.kategori_risiko(skor))
 
     def baca_feedback(self):
         if not os.path.exists(self.feedback_csv):
@@ -199,6 +296,10 @@ class TesServerSQLite(_KontrakFrontend, unittest.TestCase):
         self.db = os.path.join(self.tmp, "test.db")
         return create_app({"TESTING": True, "DB_PATH": self.db,
                            "LEGACY_HASIL_CSV": "", "LEGACY_FEEDBACK_CSV": ""})
+
+    def isi_skor(self, nama, skor, waktu):
+        with self.app.app_context():
+            skor_repo.simpan_skor(sensor_backend(nama), skor, waktu, kategori_backend(skor))
 
     def baca_feedback(self):
         with sqlite3.connect(self.db) as conn:
@@ -240,17 +341,44 @@ class TesDataSinkron(unittest.TestCase):
         with open(SKENARIO_JSON, encoding="utf-8") as f:
             self.bank = json.load(f)
 
+    def test_kunci_jawaban_tidak_ada_di_frontend(self):
+        # Bank soal hanya di server (data/skenario.json). Isi kunci jawaban, hint &
+        # pembahasan tidak boleh muncul di file JS / HTML yang dikirim ke browser.
+        rahasia = set()
+        for daftar in self.bank.values():
+            for s in daftar:
+                rahasia.update(s[k] for k in ("hintText", "goodEnding", "badEnding", "lessonBody") if s.get(k))
+                rahasia.update(f["payloadStatus"] for f in s["files"] if f.get("payloadStatus"))
+        folder = [os.path.join(ROOT, "tampilan", "js"), os.path.join(ROOT, "page")]
+        for path in [os.path.join(d, n) for d in folder for n in os.listdir(d) if n.endswith((".js", ".html"))]:
+            with open(path, encoding="utf-8") as f:
+                isi = f.read()
+            with self.subTest(file=os.path.relpath(path, ROOT)):
+                self.assertNotIn("SCENARIO_BANK =", isi)
+                self.assertNotRegex(isi, r"isMalware\s*:")
+                # >= 20 karakter: kata umum seperti "Bersih" boleh muncul di halaman panduan
+                bocor = [t[:40] for t in rahasia if len(t) >= 20 and t in isi]
+                self.assertEqual(bocor, [], "Teks kunci jawaban ditemukan di frontend")
+
     @unittest.skipUnless(shutil.which("node"), "Butuh Node.js untuk membaca scenario_data.js")
-    def test_skenario_json_sama_dengan_scenario_bank_frontend(self):
-        # game.js masih memakai SCENARIO_BANK di browser; skor yang dikirim ke
-        # server & statistik dashboard hanya benar jika kedua bank soal identik.
+    def test_scenario_data_js_hanya_profil_tim(self):
         skrip = ("const fs=require('fs');"
                  "const s=fs.readFileSync(process.argv[1],'utf8');"
-                 "process.stdout.write(JSON.stringify(new Function(s+'\\n;return SCENARIO_BANK;')()));")
+                 "process.stdout.write(JSON.stringify(new Function(s+'\\n;return [typeof SATGAS_TEAM, "
+                 "typeof SCENARIO_BANK];')()));")
         hasil = subprocess.run(["node", "-e", skrip, SCENARIO_DATA_JS], capture_output=True,
                                text=True, encoding="utf-8", timeout=30, check=True)
-        self.assertEqual(json.loads(hasil.stdout), self.bank,
-                         "data/skenario.json berbeda dengan SCENARIO_BANK di tampilan/js/scenario_data.js")
+        self.assertEqual(json.loads(hasil.stdout), ["object", "undefined"])
+
+    def test_skenario_hash_punya_kode_resmi(self):
+        # Skenario HASH meminta pemain mencocokkan kode SHA-256 resmi: file aman = cocok,
+        # malware = tidak cocok. Hash dibuat oleh data/buat_dummy.py dari file dummy asli.
+        for s in self.bank["HASH"]:
+            for f in s["files"]:
+                with self.subTest(file=f["realName"]):
+                    self.assertRegex(f["hash"], r"^[0-9a-f]{64}$")
+                    self.assertRegex(f["expectedHash"] or "", r"^[0-9a-f]{64}$")
+                    self.assertEqual(f["hash"] == f["expectedHash"], not f["isMalware"])
 
     def test_semua_file_skenario_ada_di_dummy_files(self):
         nama = [f["realName"] for daftar in self.bank.values() for s in daftar for f in s["files"]]

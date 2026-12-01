@@ -29,12 +29,12 @@ permission, dan hash SHA-256. Skor masuk ke papan peringkat anonim.
 ```
 ┌──────────────────────────────── Browser ────────────────────────────────┐
 │ page/*.html + tampilan/js/*.js + tampilan/css/*.css                     │
-│  game.js        → menilai jawaban dari SCENARIO_BANK (scenario_data.js) │
-│  result.js      → POST /api/submit-score, /api/submit-feedback          │
+│  game.js        → /api/session/* (soal & penilaian di server)           │
+│  result.js      → /api/session/<sid>/result, /save, /feedback           │
 │  leaderboard.js → GET /api/leaderboard                                  │
 │  common.js      → GET /api/dashboard-stats                              │
 │  inspector.js   → scanner lokal (file TIDAK diunggah)                   │
-│  admin.js       → menu Satgas lokal (PIN + localStorage)                │
+│  admin.js       → menu Satgas: /api/admin/* (login + cookie sesi)       │
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │ fetch JSON (api.js → apiFetchJSON, null bila gagal)
                 ┌───────────────▼──────────────┐
@@ -66,49 +66,38 @@ Folder `data/` **tidak pernah disajikan langsung ke browser**. Semua akses ke da
 
 ## 3. Alur Utama
 
-### 3.1 Alur bermain — yang dipakai frontend saat ini
+### 3.1 Alur bermain (dipakai game.js & result.js)
+
+Kunci jawaban dan skor hanya ada di server. Browser menampilkan soal, mengirim pilihan pemain,
+lalu menampilkan jawaban server. Yang disimpan browser hanya ID sesi dan nama panggilan.
 
 ```
-play.html (game.js)                           result.html (result.js)         Server
-  │ nama agen → localStorage                    │
-  │ 3 skenario acak dari SCENARIO_BANK          │
-  │ X-Ray / SHA-256 / hint / buka-hapus         │
-  │   → dinilai & dihitung di browser           │
-  │ skor, waktu, kesalahan → localStorage ─────►│ tampilkan hasil
-                                                │ POST /api/submit-score ───────► kiriman.validasi_skor()
-                                                │   {username, score, time}        cek_batas_kiriman("skor")
-                                                │                                  → hasil.csv / tabel scores
-                                                │ POST /api/submit-feedback ────► kiriman.validasi_feedback()
-                                                │   {user, score, message}         → feedback_user.csv / tabel feedback
-index.html (leaderboard.js) ── GET /api/leaderboard ─────────────────────────────► top 6 (skor ↓, waktu ↑)
-dashboard.html (common.js) ─── GET /api/dashboard-stats ─────────────────────────► statistik skenario + sesi
-```
-
-Server tidak percaya skor dari browser begitu saja: skor wajib int 0–100 kelipatan 5, waktu `MM:SS`,
-kategori risiko dihitung server, nama disensor ulang, jumlah kiriman dibatasi per IP
-(SECURITY.md S-16). Skor palsu yang masuk akal tetap bisa lolos (K-03).
-
-### 3.2 Alur bermain — versi aman (siap di server, belum dipakai frontend)
-
-```
-POST /api/session/start          → 3 skenario TANPA kunci jawaban
-POST /api/session/<sid>/decide   → nilai 1 keputusan (dikunci), ending & pelajaran saat skenario selesai
+play.html (game.js)
+POST /api/session/start          → 3 skenario TANPA kunci jawaban (setelah pemain mengisi nama)
+POST /api/session/<sid>/inspect  → X-Ray: bukti forensik 1 file (status ancaman + payload);
+                                   SHA-256: hanya dicatat. Server mencatat file "sudah diperiksa".
+POST /api/session/<sid>/decide   → nilai 1 keputusan (dikunci), skor terbaru, ending & pelajaran saat kasus selesai
 POST /api/session/<sid>/hint     → teks hint (−5, sekali per skenario)
 POST /api/session/<sid>/finish   → skor akhir, kesalahan per jenis, riwayat
+
+result.html (result.js)
 GET  /api/session/<sid>/result   → hasil untuk result.html
 POST /api/session/<sid>/save     → simpan 1x ke leaderboard (skor dari server)
 POST /api/session/<sid>/feedback → feedback 1x (inisial & skor dari sesi)
+
+index.html (leaderboard.js) → GET /api/leaderboard · dashboard.html (common.js) → GET /api/dashboard-stats
 ```
-Setelah `game.js` & `result.js` memakai alur ini, `SCENARIO_BANK` dan `/api/submit-*` bisa dihapus.
+`/api/submit-*` (skor dikirim browser) sudah dihapus; skor hanya lewat `/save` (SECURITY.md K-03).
+`/save` dan `/feedback` dibatasi per IP (`common/kiriman.py`, SECURITY.md S-16).
 
 ### 3.3 Alur lain
 - **Scanner beranda**: `inspector.js` memindai file milik pengguna di browser (File API + Web Crypto).
 - **Admin (server)**: `GET /api/admin/status` → `setup`/`login` (SHA-256 password) → cookie `is_admin`
-  → `feedback` / `export` / `clear`. Saat ini `admin.js` belum memakainya (K-01).
+  → `feedback` / `export` / `clear` / `logout`. Dipakai `admin.js` (menu Satgas, Ctrl+Shift+L).
 
 ### 3.4 Fallback tanpa backend
-Jika halaman dibuka langsung dari file, `apiFetchJSON` mengembalikan `null`, dan frontend memakai data
-lokal (`SCENARIO_BANK` + `localStorage`). Mode ini hanya untuk demo UI.
+Tidak ada. Game wajib dijalankan lewat server (`python app.py`): tanpa server, sesi tidak bisa dimulai,
+papan peringkat menampilkan pesan "tidak dapat dimuat", dan statistik dashboard tampil "–".
 
 ---
 
@@ -132,9 +121,9 @@ FileMate/
 │       ├── db.py                     SQLite + init skema + impor CSV lama (sekali)
 │       ├── common/                   responses.py, sanitize.py, kiriman.py
 │       ├── simulation/               routes.py, service.py, scenario.py, linux_utils.py
-│       ├── scoring/calculator.py     nilai(), kategori_risiko(), KELIPATAN_SKOR
-│       ├── leaderboard/              routes.py (+ /submit-score), repository.py
-│       ├── feedback/                 routes.py (/submit-feedback), repository.py
+│       ├── scoring/calculator.py     nilai(), kategori_risiko()
+│       ├── leaderboard/              routes.py (leaderboard, dashboard-stats), repository.py
+│       ├── feedback/                 repository.py (dipakai simulation & admin)
 │       └── admin/                    routes.py, export.py
 ├── data/                             🟡  skenario.json & CSV langsung di data/
 │   ├── skenario.json  hasil.csv  feedback_user.csv  filemate.db
@@ -167,8 +156,8 @@ folder bisa dipindahkan bertahap tanpa mengubah kode.
 | Keputusan | Alasan | Konsekuensi |
 |-----------|--------|-------------|
 | Dua server dengan API identik | `app.py`+CSV mudah dijelaskan di sidang Alpro; `backend/` terstruktur untuk deploy | Data CSV & SQLite tidak sinkron — pilih satu saat deploy |
-| Logika kiriman, sesi, skor, auth dipakai bersama | Satu sumber aturan → kedua server menjawab sama | `app.py` mengimpor `backend.app.*`; `backend/` mengimpor `core.*` |
-| Frontend tidak diubah dari sisi backend | Pembagian tugas tim | `/api/submit-*` dipertahankan & diperketat, bukan dihapus |
+| Logika batas kiriman, sesi, skor, auth dipakai bersama | Satu sumber aturan → kedua server menjawab sama | `app.py` mengimpor `backend.app.*`; `backend/` mengimpor `core.*` |
+| Skor hanya dihitung server | Skor dari browser bisa dipalsukan | `/api/submit-*` dihapus; game wajib dijalankan lewat server |
 | State sesi & batas kiriman di memori proses | Sederhana, tanpa Redis | Gunicorn **wajib 1 worker** (boleh banyak thread); hilang saat restart |
 | SQLite, bukan MySQL/PostgreSQL | Cukup untuk skala kelas, nol konfigurasi | Penulisan bersamaan dibatasi; tidak masalah untuk beban demo |
 | Fallback Python untuk perintah Linux | Tim mengembangkan di Windows | Kolom `engine` menunjukkan mesin yang dipakai |

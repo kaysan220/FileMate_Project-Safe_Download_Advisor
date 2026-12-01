@@ -56,15 +56,14 @@ Kolom **Frontend** = dipanggil oleh `tampilan/js/` versi saat ini.
 |--------|------|--------------------|------|----------|
 | GET    | `/api/dashboard-stats` | leaderboard | – | ✅ `common.js` |
 | GET    | `/api/leaderboard?limit=<n>` | leaderboard | – | ✅ `leaderboard.js` |
-| POST   | `/api/submit-score` | leaderboard | – | ✅ `result.js` |
-| POST   | `/api/submit-feedback` | feedback | – | ✅ `result.js` |
-| POST   | `/api/session/start` | simulation | – | – |
-| POST   | `/api/session/<sid>/decide` | simulation | sid | – |
-| POST   | `/api/session/<sid>/hint` | simulation | sid | – |
-| POST   | `/api/session/<sid>/finish` | simulation | sid | – |
-| GET    | `/api/session/<sid>/result` | simulation | sid | – |
-| POST   | `/api/session/<sid>/save` | simulation | sid | – |
-| POST   | `/api/session/<sid>/feedback` | simulation | sid | – |
+| POST   | `/api/session/start` | simulation | – | ✅ `game.js` |
+| POST   | `/api/session/<sid>/inspect` | simulation | sid | ✅ `game.js` |
+| POST   | `/api/session/<sid>/decide` | simulation | sid | ✅ `game.js` |
+| POST   | `/api/session/<sid>/hint` | simulation | sid | ✅ `game.js` |
+| POST   | `/api/session/<sid>/finish` | simulation | sid | ✅ `game.js` |
+| GET    | `/api/session/<sid>/result` | simulation | sid | ✅ `result.js` |
+| POST   | `/api/session/<sid>/save` | simulation | sid | ✅ `result.js` |
+| POST   | `/api/session/<sid>/feedback` | simulation | sid | ✅ `result.js` |
 | GET    | `/api/inspect?file=<nama>` | simulation | – | – |
 | GET    | `/api/hash?file=<nama>` | simulation | – | – |
 | GET    | `/api/admin/status` | admin | – | – |
@@ -77,12 +76,12 @@ Kolom **Frontend** = dipanggil oleh `tampilan/js/` versi saat ini.
 | GET    | `/api/admin/export/<scores\|feedback>` | admin | admin | – |
 | POST   | `/api/admin/clear/<scores\|feedback>` | admin | admin | – |
 
-> Frontend saat ini menghitung skor di browser (`game.js` + `SCENARIO_BANK`) lalu mengirimnya lewat
-> `/api/submit-*`. Endpoint `/api/session/*` (skor dihitung server) dan `/api/admin/*` sudah siap,
-> tetapi belum dipakai frontend. Menu Satgas di `admin.js` masih memakai PIN & `localStorage`
-> (lihat SECURITY.md K-01).
+> Frontend memakai `/api/session/*`: soal, penilaian, skor, ending, dan hint semuanya dari server.
+> Browser hanya menyimpan ID sesi (`filemate_session_id`) dan nama panggilan. Menu Satgas di `admin.js`
+> memakai `/api/admin/*`.
 >
-> Endpoint lama yang **sudah dihapus**: `GET /api/start-session` (mengirim kunci jawaban) dan
+> Endpoint lama yang **sudah dihapus**: `POST /api/submit-score` & `POST /api/submit-feedback` (menerima
+> skor dari browser, bisa dipalsukan), `GET /api/start-session` (mengirim kunci jawaban) dan
 > `POST /api/feedback`.
 
 ---
@@ -123,58 +122,16 @@ Urut skor tertinggi, lalu waktu tercepat, lalu yang lebih dulu masuk.
   { "name": "F****N", "score": 90, "time": "01:28", "risk": "RENDAH" }
 ]
 ```
-Array kosong → frontend menampilkan data cadangan lokal.
+Array kosong → frontend menampilkan "Belum ada skor".
 
-### 3.3 `POST /api/submit-score`
-Dikirim otomatis oleh `autoRecordAgentScore()` di `result.js` setelah simulasi selesai.
+### 3.3 Menyimpan skor & masukan
+Skor dan masukan hanya disimpan lewat sesi: `POST /api/session/<sid>/save` dan
+`POST /api/session/<sid>/feedback` (bagian 4). Keduanya dibatasi per IP:
+`429 "Terlalu banyak kiriman skor. Coba lagi nanti."` / `"... masukan ..."` setelah
+`SUBMIT_BATAS_PER_IP` kiriman per `SUBMIT_JENDELA_DETIK` (bawaan 5 / 10 menit).
 
-**Request** (persis seperti `result.js`)
-```json
-{ "username": "Rohit", "score": 85, "time": "01:45" }
-```
-| Field | Aturan (validasi di `backend/app/common/kiriman.py`) |
-|-------|--------|
-| `username` | nama asli; disensor server → `R****T` (kosong → `A****M`). Nama asli tidak disimpan |
-| `score` | **int** 0–100 dan kelipatan 5 (semua penalti −15/−5/−5). `"85"`, `85.0`, `true` ditolak |
-| `time` | `MM:SS` (menit 1–3 digit, detik 00–59) |
-
-Kategori risiko **dihitung server** dari skor (≤50 TINGGI, 51–80 SEDANG, >80 RENDAH).
-
-**Respons `201`**
-```json
-{ "status": "ok", "data": { "masked_name": "R****T", "score": 85, "time": "01:45", "risk_category": "RENDAH" } }
-```
-**Error**
-```json
-// 400
-{ "status": "error", "message": "Skor tidak valid." }
-{ "status": "error", "message": "Format waktu harus MM:SS." }
-// 429 — melewati SUBMIT_BATAS_PER_IP kiriman per SUBMIT_JENDELA_DETIK (bawaan 5 / 10 menit)
-{ "status": "error", "message": "Terlalu banyak kiriman skor. Coba lagi nanti." }
-```
-
-### 3.4 `POST /api/submit-feedback`
-Dikirim oleh `submitUserFeedback()` di `result.js`.
-
-**Request** (persis seperti `result.js`)
-```json
-{ "user": "R****T", "score": 85, "message": "Simulasinya membantu!" }
-```
-| Field | Aturan |
-|-------|--------|
-| `user` | inisial dari browser; disensor ulang (idempoten: `R****T` / `A****` tidak berubah) |
-| `score` | aturan sama dengan `/submit-score` |
-| `message` | wajib; `< >` dibuang; maks 300 karakter; diberi `'` bila diawali `= + - @ TAB CR` |
-
-**Respons `201`**
-```json
-{ "status": "ok", "data": { "saved": true, "kode_responden": "P01" } }
-```
-**Error:** `400` (`"Skor tidak valid."`, `"Pesan masukan tidak boleh kosong."`),
-`429` (`"Terlalu banyak kiriman masukan. Coba lagi nanti."`). Batas skor & feedback dihitung terpisah.
-
-> Kedua endpoint menerima skor dari browser, jadi masih bisa dipalsukan dalam batas validasi
-> (SECURITY.md K-03). Ganti ke `/api/session/*` setelah frontend dimigrasikan.
+`POST /api/submit-score` dan `POST /api/submit-feedback` (skor dikirim browser) **sudah dihapus**
+dan menjawab `404` (SECURITY.md K-03).
 
 ---
 
@@ -213,9 +170,21 @@ Field yang **dihapus** dari versi publik: `isMalware`, `payloadStatus` (file); `
 `goodEnding`, `badEnding`, `lessonTitle`, `lessonBody`, `realLifeTip` (skenario).
 **Error:** `503` jika sesi aktif mencapai 500.
 
+### 4.1b `POST /api/session/<sid>/inspect`
+**Request** `{ "file_id": "ft6", "tool": "xray" }` — `tool` ∈ `xray` | `hash`. Dipanggil saat pemain
+menekan **X-Ray Inspect** / **Cek SHA-256**. Server mencatat file sebagai "sudah diperiksa".
+
+**Respons `200`** (`tool: xray`)
+```json
+{ "status": "ok", "data": { "file_id": "ft6", "tool": "xray", "inspected": true,
+  "is_threat": true, "payload_status": "Malicious System Deleter" } }
+```
+`tool: hash` hanya mengembalikan `{file_id, tool, inspected}` (kode hash sudah ada di data file).
+**Error:** `400` tool tidak valid, `404` sesi / file tidak ditemukan.
+
 ### 4.2 `POST /api/session/<sid>/decide`
-**Request** `{ "file_id": "ft6", "action": "delete", "inspected": true }` — `action` ∈ `open` | `delete`.
-`inspected: false` dihitung sebagai keputusan impulsif.
+**Request** `{ "file_id": "ft6", "action": "delete" }` — `action` ∈ `open` | `delete`.
+Keputusan untuk file yang belum pernah di-`/inspect` dihitung sebagai keputusan impulsif.
 
 **Respons `200`**
 ```json
@@ -333,11 +302,15 @@ Tanpa login, `feedback` / `export` / `clear` → `401 "Sesi admin berakhir atau 
 ## 7. Contoh Pemakaian di Frontend (versi saat ini)
 
 ```js
-// tampilan/js/api.js -> apiFetchJSON(url, options) mengembalikan null bila gagal
-await apiFetchJSON('/api/submit-score', {
-    method: 'POST',
-    body: JSON.stringify({ username: 'Rohit', score: 85, time: '01:45' })
-});
+// tampilan/js/api.js
+//   apiFetchJSON(url)        -> GET, mengembalikan JSON atau null bila gagal
+//   apiKirimJSON(url, data)  -> POST JSON, mengembalikan {ok, status, body}
+const mulai = await apiKirimJSON('/api/session/start', { username: 'Rohit' });
+const sid = mulai.body.data.session_id;
+await apiKirimJSON(`/api/session/${sid}/inspect`, { file_id: 'aw1_f1', tool: 'xray' });
+await apiKirimJSON(`/api/session/${sid}/decide`, { file_id: 'aw1_f1', action: 'delete' });
+await apiKirimJSON(`/api/session/${sid}/finish`, {});
+await apiKirimJSON(`/api/session/${sid}/save`, { username: 'Rohit' });
 const lb = await apiFetchJSON('/api/leaderboard');      // array
 const st = await apiFetchJSON('/api/dashboard-stats');  // objek
 ```

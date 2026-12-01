@@ -19,7 +19,7 @@ Dokumen ini menjelaskan alur logika FileMate dalam bentuk pseudocode. Setiap bag
 11. [Sesi simulasi di server](#11-sesi-simulasi-di-server)
 12. [Pemeriksa file lokal (inspector.js)](#12-pemeriksa-file-lokal-inspectorjs)
 13. [Utilitas Linux: sha256sum, file, ls](#13-utilitas-linux-sha256sum-file-ls)
-14. [Validasi kiriman dan batas per IP](#14-validasi-kiriman-dan-batas-per-ip)
+14. [Batas kiriman per IP](#14-batas-kiriman-per-ip)
 15. [Login admin dan penundaan percobaan](#15-login-admin-dan-penundaan-percobaan)
 
 ---
@@ -70,10 +70,10 @@ PROGRAM FileMate
         "/image/*"     -> gambar
 
     DAFTARKAN rute API
-        Sesi simulasi : /api/session/start, /decide, /hint, /finish, /result, /save, /feedback
+        Sesi simulasi : /api/session/start, /inspect, /decide, /hint, /finish,
+                        /result, /save, /feedback
         Data publik   : /api/leaderboard, /api/dashboard-stats
         Utilitas Linux: /api/inspect, /api/hash
-        Kiriman       : /api/submit-score, /api/submit-feedback
         Admin         : /api/admin/status, /setup, /login, /recovery, /reset, /logout,
                         /feedback, /export/<jenis>, /clear/<jenis>
 
@@ -86,17 +86,21 @@ Alur pengguna dari awal sampai akhir:
 ```text
 1. Pengguna membuka dashboard dan memilih "Mulai Simulasi".
 2. Pengguna mengisi nama agen (nama langsung ditampilkan dalam bentuk tersensor).
-3. Sistem memilih 3 kasus acak: 1 SPOOFING, 1 HASH, 1 FATIGUE.
+3. Server memilih 3 kasus acak: 1 SPOOFING, 1 HASH, 1 FATIGUE, dan mengirimnya
+   ke browser TANPA kunci jawaban.
 4. UNTUK SETIAP kasus:
        Tampilkan cerita, folder, dan daftar file.
        UNTUK SETIAP file:
            Pengguna memeriksa file (X-Ray Inspect / Cek SHA-256), opsional memakai hint.
            Pengguna memutuskan: BUKA atau HAPUS.
-           Sistem menilai keputusan dan memperbarui skor.
-       Tampilkan ending (baik/buruk) dan pembahasan kasus.
-5. Tampilkan evaluasi akhir: skor, kategori risiko, diagnosis, riwayat keputusan.
-6. Simpan skor ke leaderboard dengan nama tersensor.
-7. Pengguna boleh mengirim saran/masukan.
+           Server menilai keputusan dan mengirim skor terbaru.
+       Tampilkan ending (baik/buruk) dan pembahasan kasus dari server.
+5. Server menghitung skor akhir. Tampilkan evaluasi: skor, kategori risiko, diagnosis, riwayat.
+6. Simpan skor hitungan server ke leaderboard dengan nama tersensor (1x per sesi).
+7. Pengguna boleh mengirim saran/masukan (1x per sesi).
+
+Prinsipnya: browser hanya mengirim PILIHAN pemain ("file X dihapus"), tidak pernah
+mengirim HASIL ("skor saya 100"). Kunci jawaban dan skor hanya ada di server.
 ```
 
 ---
@@ -368,30 +372,39 @@ AKHIR FUNGSI
 
 Sumber: [tampilan/js/game.js](tampilan/js/game.js)
 
+Browser tidak tahu file mana yang berbahaya. Setiap aksi dikirim ke server (bagian 11), lalu browser hanya menampilkan jawabannya.
+
 ### 9.1 Memulai sesi
 
 ```text
 PROSEDUR initSandboxSession()
-    terpilih <- [ACAK_SATU(SPOOFING), ACAK_SATU(HASH), ACAK_SATU(FATIGUE)]
-    ACAK urutan terpilih
-    UNTUK SETIAP (indeks, sken) DALAM terpilih:
-        ACAK urutan sken.files
-        sessionScenarios[indeks + 1] <- sken
-    AKHIR UNTUK
-
     // Cegah sesi hilang tanpa sengaja
     SAAT pengguna menekan F5 / Ctrl+R ATAU mengklik menu navbar:
         TAMPILKAN konfirmasi "Mulai ulang simulasi?"
     SAAT pengguna menutup tab tanpa menyelesaikan simulasi:
         TAMPILKAN peringatan browser
 
-    currentScore   <- 100
-    mistakeTracker <- {SPOOFING: 0, HASH: 0, FATIGUE: 0, IMPULSIVE: 0}
-    actionHistoryLog <- daftar kosong
+    MINTA nama agen (pratinjau nama tersensor ditampilkan langsung)
+AKHIR PROSEDUR
 
+
+PROSEDUR confirmStartAgentSession()
+    nama <- isi input nama, atau "Anonim"
+    SIMPAN nama di localStorage              // hanya untuk mengisi form & menyimpan skor
+
+    respons <- KIRIM POST /api/session/start {username: nama}
+    JIKA gagal MAKA
+        TAMPILKAN pesan error di form ; KELUAR
+    AKHIR JIKA
+
+    sessionId <- respons.session_id
+    SIMPAN sessionId di localStorage "filemate_session_id"
+    UNTUK SETIAP (indeks, sken) DALAM respons.scenarios:   // tanpa isMalware, hint, ending
+        sessionScenarios[indeks + 1] <- sken
+    AKHIR UNTUK
+    setScore(respons.current_score)                       // 100
     switchScenario(1)
-    MINTA nama agen -> simpan nama asli & nama tersensor
-    MULAI timer (secondsElapsed bertambah 1 tiap detik)
+    MULAI timer tampilan
 AKHIR PROSEDUR
 ```
 
@@ -400,15 +413,22 @@ AKHIR PROSEDUR
 ```text
 PROSEDUR openXrayAnimated(idx)
     f <- file ke-idx pada kasus aktif
-    TAMPILKAN nama asli (realName), isi sebenarnya, magic bytes, dan permission
+    JIKA bukti X-Ray file ini belum pernah diterima MAKA
+        respons <- KIRIM POST /api/session/<sid>/inspect {file_id: f.id, tool: "xray"}
+        f.isMalware     <- respons.is_threat
+        f.payloadStatus <- respons.payload_status
+    AKHIR JIKA
     f.inspected <- BENAR
+    TAMPILKAN nama asli (realName), magic bytes, MIME, permission, dan cap
+        "THREAT DETECTED" / "VERIFIED AUTHENTIC" sesuai bukti dari server
 AKHIR PROSEDUR
 
 PROSEDUR openHashAnimated(idx)
     f <- file ke-idx pada kasus aktif
-    TAMPILKAN animasi menghitung SHA-256
-    TAMPILKAN hash file (actualHash) di samping hash resmi (expectedHash)
+    KIRIM POST /api/session/<sid>/inspect {file_id: f.id, tool: "hash"}   // hanya dicatat
     f.inspected <- BENAR
+    TAMPILKAN hash file (f.hash) di samping hash resmi (f.expectedHash)
+    JIKA ada hash resmi MAKA TAMPILKAN animasi segel cocok / tidak cocok
 AKHIR PROSEDUR
 ```
 
@@ -418,41 +438,39 @@ AKHIR PROSEDUR
 PROSEDUR takeAction(idx, aksi)        // aksi ∈ {"OPEN", "QUARANTINE"}
     c <- kasus aktif
     f <- c.files[idx]
+    JIKA f sudah diputuskan MAKA KELUAR
 
     // Prinsip Zero Trust: tidak boleh memutuskan tanpa memeriksa
     JIKA f.inspected = SALAH MAKA
-        mistakeTracker.IMPULSIVE <- mistakeTracker.IMPULSIVE + 1
         GOYANGKAN panel & TAMPILKAN pesan "Wajib inspeksi file dulu!"
-        KELUAR dari prosedur              // keputusan tidak dicatat
+        KELUAR dari prosedur              // keputusan tidak dikirim
     AKHIR JIKA
 
-    JIKA aksi = "OPEN" DAN f.isMalware MAKA
-        f.status <- "INFECTED"
-        mistakeTracker[c.type] <- mistakeTracker[c.type] + 1
-        updateScore(-15)
-        CATAT riwayat (Dibuka, salah, "Malware Terpicu (-15 Pts)")
-        TAMPILKAN efek layar terinfeksi
+    respons <- KIRIM POST /api/session/<sid>/decide
+                   {file_id: f.id, action: "open" jika OPEN, "delete" jika QUARANTINE}
+    JIKA gagal MAKA TAMPILKAN pesan error ; KELUAR
 
-    SELAIN JIKA aksi = "OPEN" DAN BUKAN f.isMalware MAKA
+    f.isMalware <- respons.is_malware
+    setScore(respons.current_score)
+    JIKA respons.scenario_done MAKA
+        c.ending <- {teks ending, judul & isi pembahasan, tips} dari respons
+    AKHIR JIKA
+
+    JIKA respons.outcome = "malware_opened" MAKA
+        f.status <- "INFECTED"            ; TAMPILKAN efek layar terinfeksi (-15 Pts)
+    SELAIN JIKA respons.outcome = "false_alarm" MAKA
+        f.status <- "FALSE_ALARM"         ; TAMPILKAN peringatan (-5 Pts)
+    SELAIN JIKA aksi = "OPEN" MAKA
         f.status <- "OPENED_SAFE"
-        CATAT riwayat (Dibuka, benar, "Tepat (File Aman)")
-
-    SELAIN JIKA aksi = "QUARANTINE" DAN f.isMalware MAKA
+    SELAIN ITU
         f.status <- "QUARANTINED_CORRECT"
-        CATAT riwayat (Hapus, benar, "Tepat (Ancaman Dihapus)")
-
-    SELAIN JIKA aksi = "QUARANTINE" DAN BUKAN f.isMalware MAKA
-        f.status <- "FALSE_ALARM"
-        mistakeTracker[c.type] <- mistakeTracker[c.type] + 1
-        updateScore(-5)
-        CATAT riwayat (Hapus, salah, "Salah Hapus File Aman (-5 Pts)")
     AKHIR JIKA
 
-    renderFiles()                         // tombol file ini dikunci
+    renderFiles()      // tombol file ini dikunci; jika semua file selesai -> tampilkan ending
 AKHIR PROSEDUR
 ```
 
-Tabel keputusan dari prosedur di atas:
+Tabel keputusan (dinilai server, lihat `hasil_keputusan()` di bagian 11):
 
 | File sebenarnya | Aksi pengguna | Status | Penalti |
 |-----------------|---------------|--------|---------|
@@ -461,16 +479,23 @@ Tabel keputusan dari prosedur di atas:
 | Malware | Hapus | `QUARANTINED_CORRECT` | 0 |
 | Aman | Hapus | `FALSE_ALARM` | −5 |
 
+Jenis ending yang ditampilkan: **buruk** jika ada malware dibuka, **peringatan** jika tidak ada malware dibuka tetapi ada file aman terhapus, **baik** jika semua keputusan benar.
+
 ### 9.4 Hint, skor, dan pindah kasus
 
 ```text
 PROSEDUR showHint()
-    updateScore(-5)
-    TAMPILKAN pesan hint dari hintAuthor pada kasus aktif
+    c <- kasus aktif
+    JIKA hint kasus ini belum pernah diminta MAKA
+        respons <- KIRIM POST /api/session/<sid>/hint {scenario_id: c.id}
+        c.hint  <- {author: respons.hint_author, text: respons.hint_text}
+        setScore(respons.current_score)    // penalti -5 dihitung server, 1x per kasus
+    AKHIR JIKA
+    TAMPILKAN pesan hint dari c.hint.author
 AKHIR PROSEDUR
 
-PROSEDUR updateScore(delta)
-    currentScore <- MAKS(0, currentScore + delta)
+PROSEDUR setScore(nilai)
+    currentScore <- nilai                  // selalu dari server
     TAMPILKAN currentScore di indikator skor
 AKHIR PROSEDUR
 
@@ -483,11 +508,13 @@ PROSEDUR nextScenario()
     JIKA activeStage < 3 MAKA
         switchScenario(activeStage + 1)
     SELAIN ITU
-        SIMPAN ke localStorage: skor akhir, durasi, mistakeTracker, riwayat
+        KIRIM POST /api/session/<sid>/finish     // server menghitung skor akhir
         ARAHKAN ke result.html
     AKHIR JIKA
 AKHIR PROSEDUR
 ```
+
+Jika server menjawab "sesi tidak ditemukan" (lebih dari 1 jam, atau server dinyalakan ulang), game menampilkan pesan dan tombol untuk memulai sesi baru.
 
 ---
 
@@ -497,49 +524,63 @@ Sumber: [tampilan/js/result.js](tampilan/js/result.js)
 
 ```text
 PROSEDUR initResultPage()
-    skor      <- BACA localStorage "filemate_final_score"   (bawaan 100)
-    detik     <- BACA localStorage "filemate_seconds"
-    kesalahan <- BACA localStorage "filemate_mistakes"
-    riwayat   <- BACA localStorage "filemate_history"
+    sid <- BACA localStorage "filemate_session_id"
+    JIKA sid kosong MAKA
+        TAMPILKAN "Belum ada hasil simulasi" ; KELUAR
+    AKHIR JIKA
 
-    TAMPILKAN skor + " / 100"
-    kategori <- kategori_risiko(skor)
-    TAMPILKAN kategori dengan warna (TINGGI = merah, SEDANG = kuning, RENDAH = hijau)
+    r <- KIRIM GET /api/session/<sid>/result         // dihitung server saat /finish
+    JIKA gagal MAKA
+        TAMPILKAN "Hasil tidak ditemukan atau kedaluwarsa, silakan main lagi" ; KELUAR
+    AKHIR JIKA
+
+    TAMPILKAN r.score + " / 100", r.risk_category (berwarna), dan r.time
 
     // Diagnosis: kelemahan yang paling utama ditampilkan
-    JIKA kesalahan.SPOOFING > 0 MAKA
+    JIKA r.mistakes.SPOOFING > 0 MAKA
         diagnosis <- "Masih rentan terkecoh penyamaran ekstensi ganda / header program."
-    SELAIN JIKA kesalahan.HASH > 0 MAKA
+    SELAIN JIKA r.mistakes.HASH > 0 MAKA
         diagnosis <- "Kurang teliti mencocokkan SHA-256 dengan checksum resmi."
-    SELAIN JIKA kesalahan.FATIGUE > 0 MAKA
+    SELAIN JIKA r.mistakes.FATIGUE > 0 MAKA
         diagnosis <- "Ketelitian menurun saat memeriksa banyak file (Awareness Fatigue)."
     SELAIN ITU
         diagnosis <- "Luar biasa! Selalu memeriksa ekstensi, magic bytes, dan SHA-256."
     AKHIR JIKA
     TAMPILKAN diagnosis
 
-    UNTUK SETIAP h DALAM riwayat:
+    UNTUK SETIAP h DALAM r.history:
         TAMPILKAN "Kasus h.stage: h.file — h.note" (hijau jika benar, merah jika salah)
     AKHIR UNTUK
 
-    autoRecordAgentScore()
+    JIKA r.saved MAKA
+        TAMPILKAN "Skor telah tercatat di Papan Peringkat"
+    SELAIN ITU
+        saveScoreToLeaderboard()
+    AKHIR JIKA
 AKHIR PROSEDUR
 
 
-PROSEDUR autoRecordAgentScore()
-    JIKA sesi ini sudah disimpan MAKA KELUAR AKHIR JIKA
-    waktu <- FORMAT "MM:SS" dari detik
-    KIRIM POST /api/submit-score {username, score, time}
-    TANDAI sesi sudah disimpan
+PROSEDUR saveScoreToLeaderboard()
+    respons <- KIRIM POST /api/session/<sid>/save {username: nama dari localStorage}
+    JIKA berhasil ATAU kode 409 (sudah tersimpan) MAKA
+        TAMPILKAN "Skor Agen <nama tersensor> telah tercatat"
+    SELAIN ITU
+        TAMPILKAN pesan error dari server (mis. batas kiriman per IP)
+    AKHIR JIKA
 AKHIR PROSEDUR
 
 
 PROSEDUR submitUserFeedback()
     pesan <- isi textarea, buang < dan >
-    JIKA pesan tidak kosong MAKA
-        KIRIM POST /api/submit-feedback {user: nama tersensor, score, message: pesan}
+    JIKA pesan kosong MAKA ARAHKAN ke index.html ; KELUAR
+
+    respons <- KIRIM POST /api/session/<sid>/feedback {message: pesan}
+    // inisial & skor TIDAK dikirim browser: server mengambilnya dari sesi
+    JIKA berhasil MAKA
+        ARAHKAN ke index.html
+    SELAIN ITU
+        TAMPILKAN pesan error, form tetap terbuka agar pesan tidak hilang
     AKHIR JIKA
-    ARAHKAN ke index.html
 AKHIR PROSEDUR
 ```
 
@@ -549,7 +590,7 @@ AKHIR PROSEDUR
 
 Sumber: [backend/app/simulation/service.py](backend/app/simulation/service.py)
 
-Alur ini adalah versi yang lebih aman dari bagian 9: kunci jawaban dan skor hanya ada di server, sehingga tidak bisa dicontek atau diubah lewat DevTools.
+Bagian ini dipanggil oleh game.js (bagian 9) dan result.js (bagian 10). Kunci jawaban dan skor hanya ada di server, sehingga tidak bisa dicontek atau diubah lewat DevTools.
 
 ```text
 FUNGSI hasil_keputusan(is_malware, aksi) -> teks
@@ -570,7 +611,8 @@ FUNGSI mulai_sesi() -> kamus
         AKHIR JIKA
         _sesi[sid] <- {mulai: WAKTU_SEKARANG, skenario, urutan,
                        file: kunci jawaban tiap file, keputusan: {},
-                       urutan_keputusan: [], impulsif: 0, hint: himpunan kosong}
+                       urutan_keputusan: [], diperiksa: himpunan kosong,
+                       impulsif: 0, hint: himpunan kosong}
     AKHIR KUNCI
 
     KEMBALIKAN {session_id: sid, current_score: 100,
@@ -578,7 +620,24 @@ FUNGSI mulai_sesi() -> kamus
 AKHIR FUNGSI
 
 
-FUNGSI putuskan(sid, file_id, aksi, diperiksa) -> kamus
+FUNGSI periksa(sid, file_id, alat) -> kamus      // alat ∈ {"xray", "hash"}
+    JIKA alat ∉ {"xray", "hash"} MAKA LEMPAR Error("Alat tidak valid", 400)
+    KUNCI sesi
+        data <- _sesi[sid]          (LEMPAR Error 404 jika tidak ada)
+        info <- data.file[file_id]  (LEMPAR Error 404 jika tidak ada)
+        TAMBAHKAN file_id ke data.diperiksa      // dicatat server, bukan kata browser
+    AKHIR KUNCI
+
+    hasil <- {file_id, tool: alat, inspected: BENAR}
+    JIKA alat = "xray" MAKA
+        // bukti forensik hanya untuk file YANG DIPERIKSA, bukan semua file di awal
+        TAMBAHKAN {is_threat: info.isMalware, payload_status: info.payloadStatus} ke hasil
+    AKHIR JIKA
+    KEMBALIKAN hasil
+AKHIR FUNGSI
+
+
+FUNGSI putuskan(sid, file_id, aksi) -> kamus
     JIKA aksi ∉ {"open", "delete"} MAKA LEMPAR Error("Aksi tidak valid", 400)
 
     KUNCI sesi
@@ -590,7 +649,7 @@ FUNGSI putuskan(sid, file_id, aksi, diperiksa) -> kamus
 
         data.keputusan[file_id] <- aksi
         TAMBAHKAN file_id ke data.urutan_keputusan
-        JIKA BUKAN diperiksa MAKA data.impulsif <- data.impulsif + 1
+        JIKA file_id ∉ data.diperiksa MAKA data.impulsif <- data.impulsif + 1
 
         sken    <- skenario milik file ini
         selesai <- SEMUA file di sken sudah diputuskan
@@ -663,8 +722,16 @@ FUNGSI simpan_hasil(sid, username) -> kamus
 AKHIR FUNGSI
 
 // Rute POST /api/session/<sid>/save di app.py:
+//     ambil_hasil(sid)                    // sesi tidak ada -> 404
+//     cek_batas_kiriman("skor")           // bagian 14 (anti-spam)
 //     hasil <- simpan_hasil(sid, username)
 //     tulis_log(username, hasil.score, hasil.time, hasil.risk_category)   // bagian 6
+//
+// Rute POST /api/session/<sid>/feedback:
+//     JIKA pesan kosong MAKA jawab 400
+//     cek_batas_kiriman("feedback")
+//     data <- ambil_data_feedback(sid)    // inisial & skor dari sesi, 1x per sesi (409)
+//     tulis_feedback(data.user, data.score, pesan)                         // bagian 7
 ```
 
 ---
@@ -807,39 +874,13 @@ Jika perintah Linux gagal, timeout, atau tidak tersedia, fungsi melempar `Utilit
 
 ---
 
-## 14. Validasi kiriman dan batas per IP
+## 14. Batas kiriman per IP
 
 Sumber: [backend/app/common/kiriman.py](backend/app/common/kiriman.py)
 
-Skor dari `/api/submit-score` berasal dari browser, jadi server tidak langsung mempercayainya.
+Skor tidak bisa dipalsukan karena dihitung server (bagian 11). Batas ini mencegah bot memainkan sesi berulang-ulang untuk membanjiri leaderboard atau feedback. Dipanggil oleh `POST /api/session/<sid>/save` (jenis `"skor"`) dan `POST /api/session/<sid>/feedback` (jenis `"feedback"`).
 
 ```text
-FUNGSI validasi_skor(body) -> kamus
-    skor <- body.score
-    JIKA skor bukan bilangan bulat
-       ATAU skor < 0 ATAU skor > 100
-       ATAU skor MOD 5 ≠ 0 MAKA                // semua penalti kelipatan 5
-        LEMPAR KirimanError("Skor tidak valid", 400)
-    AKHIR JIKA
-
-    waktu <- body.time
-    JIKA waktu tidak berpola "M:SS" sampai "MMM:SS" MAKA
-        LEMPAR KirimanError("Format waktu harus MM:SS", 400)
-    AKHIR JIKA
-
-    KEMBALIKAN {masked_name: sensor_nama(body.username), score: skor,
-                time: waktu, risk_category: kategori_risiko(skor)}
-AKHIR FUNGSI
-
-
-FUNGSI validasi_feedback(body) -> kamus
-    skor  <- validasi angka skor seperti di atas
-    pesan <- sanitasi_teks_csv(body.message, 300)
-    JIKA pesan kosong MAKA LEMPAR KirimanError("Pesan tidak boleh kosong", 400)
-    KEMBALIKAN {user: sensor_nama(body.user), score: skor, message: pesan}
-AKHIR FUNGSI
-
-
 PROSEDUR cek_batas_kiriman(jenis)          // jenis ∈ {"skor", "feedback"}
     batas   <- SUBMIT_BATAS_PER_IP    (bawaan 5)
     jendela <- SUBMIT_JENDELA_DETIK   (bawaan 600 detik)
@@ -861,6 +902,8 @@ PROSEDUR cek_batas_kiriman(jenis)          // jenis ∈ {"skor", "feedback"}
     AKHIR JIKA
 AKHIR PROSEDUR
 ```
+
+Endpoint lama `/api/submit-score` dan `/api/submit-feedback`, yang menerima skor dari browser, sudah dihapus.
 
 ---
 

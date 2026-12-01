@@ -7,6 +7,8 @@
 #
 # Alur:
 #   mulai_sesi()     -> 3 skenario versi publik (tanpa kunci jawaban)
+#   periksa()        -> catat file diperiksa (X-Ray / SHA-256); X-Ray mengirim bukti
+#                       forensik file ITU saja (status ancaman + payload)
 #   putuskan()       -> nilai 1 keputusan; jika 1 skenario selesai, kirim ending + pembahasan
 #   minta_hint()     -> teks hint (penalti dihitung 1x per skenario)
 #   selesaikan()     -> skor akhir, diagnosis per jenis, riwayat; hasil disimpan sementara
@@ -29,6 +31,7 @@ from ..scoring.calculator import kategori_risiko, nilai
 from . import scenario as scenario_mod
 
 AKSI_VALID = ("open", "delete")
+ALAT_PERIKSA = ("xray", "hash")
 JENIS_KESALAHAN = ("SPOOFING", "HASH", "FATIGUE", "IMPULSIVE")
 
 _sesi = {}   # sid -> state sesi yang sedang dimainkan
@@ -136,6 +139,7 @@ def mulai_sesi(username=""):
             },
             "keputusan": {},      # file_id -> "open"/"delete"
             "urutan_keputusan": [],  # file_id sesuai urutan diputuskan (untuk riwayat)
+            "diperiksa": set(),   # file_id yang sudah diperiksa (dicatat server, bukan kata browser)
             "impulsif": 0,        # keputusan tanpa memeriksa file lebih dulu
             "hint": set(),        # scenario_id yang hint-nya sudah dibuka
         }
@@ -147,7 +151,26 @@ def mulai_sesi(username=""):
     }
 
 
-def putuskan(sid, file_id, aksi, diperiksa=False):
+def periksa(sid, file_id, alat):
+    """Mencatat bahwa file diperiksa. Bukti X-Ray hanya dikirim untuk file yang diperiksa,
+    jadi kunci jawaban tidak pernah terkirim sekaligus di awal sesi."""
+    if alat not in ALAT_PERIKSA:
+        raise SesiError("Alat pemeriksa harus 'xray' atau 'hash'.")
+    file_id = str(file_id or "")
+    with _kunci:
+        data = _ambil(sid)
+        info = data["file"].get(file_id)
+        if info is None:
+            raise SesiError("File tidak ada di sesi ini.", 404)
+        data["diperiksa"].add(file_id)
+
+    hasil = {"file_id": file_id, "tool": alat, "inspected": True}
+    if alat == "xray":
+        hasil.update({"is_threat": info["isMalware"], "payload_status": info["payloadStatus"]})
+    return hasil
+
+
+def putuskan(sid, file_id, aksi):
     if aksi not in AKSI_VALID:
         raise SesiError("Aksi harus 'open' atau 'delete'.")
     file_id = str(file_id or "")
@@ -160,7 +183,7 @@ def putuskan(sid, file_id, aksi, diperiksa=False):
             raise SesiError("Keputusan untuk file ini sudah dikunci.", 409)
         data["keputusan"][file_id] = aksi
         data["urutan_keputusan"].append(file_id)
-        if not diperiksa:
+        if file_id not in data["diperiksa"]:
             data["impulsif"] += 1
 
         sken = data["skenario"][info["scenario_id"]]

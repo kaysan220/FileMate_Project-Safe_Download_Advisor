@@ -43,11 +43,11 @@
                 <div>
                     <div style="font-size: 0.86rem; font-weight: 700; color: var(--safe); display: flex; align-items: center; gap: 6px;">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="20 6 9 17 4 12"/></svg>
-                        Skor Agen <span id="savedAgentDisplay" class="mono">A****M</span> Telah Tercatat di Papan Peringkat!
+                        <span id="saveStatusText">Memuat hasil dari server...</span>
                     </div>
                     <span style="font-size: 0.78rem; color: var(--text-secondary);">Bantu Tim Satgas mengembangkan aplikasi ini dengan memberikan masukan singkatmu.</span>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" onclick="openFeedbackModalManual()">
+                <button type="button" id="btnOpenFeedback" class="btn btn-primary btn-sm" onclick="openFeedbackModalManual()">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                     Beri Saran &amp; Masukan
                 </button>
@@ -103,10 +103,10 @@
         <a href="javascript:void(0)" onclick="openTeamCredits()" style="color: var(--accent); text-decoration: none; font-weight: 600;">Lihat Profil Tim Pengembang</a>
     </footer>
 
-    <script src="../tampilan/js/scenario_data.js?v=6"></script>
-    <script src="../tampilan/js/api.js?v=6"></script>
-    <script src="../tampilan/js/common.js?v=6"></script>
-    <script src="../tampilan/js/result.js?v=6"></script>
-    <script src="../tampilan/js/admin.js?v=6"></script>
+    <script src="../tampilan/js/scenario_data.js?v=9"></script>
+    <script src="../tampilan/js/api.js?v=9"></script>
+    <script src="../tampilan/js/common.js?v=9"></script>
+    <script src="../tampilan/js/result.js?v=9"></script>
+    <script src="../tampilan/js/admin.js?v=8"></script>
 </body>
 </html>

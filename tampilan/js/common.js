@@ -951,26 +951,14 @@ function closeModal() {
 }
 
 function hitungStatistikLokal() {
-    let totalSkenario = 0, totalFile = 0, totalMalware = 0;
-    if (typeof SCENARIO_BANK !== 'undefined') {
-        Object.values(SCENARIO_BANK).forEach(daftar => {
-            totalSkenario += daftar.length;
-            daftar.forEach(s => {
-                totalFile += s.files.length;
-                totalMalware += s.files.filter(f => f.isMalware).length;
-            });
-        });
-    }
-    let lb = [];
-    try { lb = JSON.parse(localStorage.getItem('filemate_leaderboard') || '[]'); } catch (e) { lb = []; }
-    const skor = lb.map(r => Number(r.score)).filter(n => !isNaN(n));
+    // Bank soal & skor hanya ada di server -> semua angka tampil "–" jika server mati
     return {
-        total_skenario: totalSkenario,
-        total_file: totalFile,
-        total_malware: totalMalware,
-        total_aman: totalFile - totalMalware,
-        total_sesi: skor.length,
-        rata_rata_skor: skor.length ? Math.round(skor.reduce((a, b) => a + b, 0) / skor.length) : 0
+        total_skenario: '–',
+        total_file: '–',
+        total_malware: '–',
+        total_aman: '–',
+        total_sesi: '–',
+        rata_rata_skor: '–'
     };
 }
 

@@ -66,7 +66,7 @@ Fitur utama:
 │  Flask + security headers + ProxyFix (core/proxy.py)                       │
 │  Menyajikan /page, /tampilan, /image                                       │
 │  /api/session/*  ──► backend/app/simulation/service.py  (dipakai bersama)  │
-│  /api/submit-*   ──► backend/app/common/kiriman.py (validasi, bersama)     │
+│  /api/session/<sid>/save, /feedback ──► batas per IP (common/kiriman.py)   │
 │                      → core/algorithms.py (tulis CSV)                      │
 │  /api/leaderboard, /api/dashboard-stats ──► core/algorithms.py             │
 │  /api/inspect, /api/hash  ──► core/linux_utils.py                          │
@@ -80,8 +80,8 @@ Fitur utama:
 
 ┌──────────────── SERVER B: backend/ (Flask + SQLite) ───────────────────────┐
 │  backend/wsgi.py → create_app()                                            │
-│  blueprint: simulation/ · leaderboard/ (+/submit-score)                    │
-│             feedback/ (/submit-feedback) · admin/                          │
+│  blueprint: simulation/ · leaderboard/ · admin/                            │
+│             (feedback/repository.py dipakai simulation & admin)            │
 │  logika: scoring/ · common/ (kiriman, sanitize, responses) · db.py · config│
 │  data: data/filemate.db (tabel scores, feedback, meta)                     │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -147,7 +147,7 @@ FileMate - Save Download Advisor/
 ├── tampilan/                      ← aset frontend
 │   ├── css/  base.css, components.css, pages.css, style.css
 │   └── js/   api.js, common.js, scenario_data.js, inspector.js, leaderboard.js,
-│             game.js, result.js, admin.js, main.js
+│             game.js, result.js, admin.js
 │
 ├── image/                         ← logo & gambar
 │   └── filemate-light.png, filemate_dark.png, logo-transparency.png, logo-white.png
@@ -165,7 +165,7 @@ FileMate - Save Download Advisor/
 
 | File | Kegunaan |
 |------|----------|
-| `app.py` | **Server utama yang dipakai sekarang.** Flask di `127.0.0.1:5000`. Menyajikan halaman statis (`/page`, `/tampilan`, `/image`, `/` → `dashboard.html`), menambahkan security header, memasang ProxyFix, dan menyediakan semua endpoint API (sesi simulasi, leaderboard, dashboard, inspect/hash, submit skor/feedback, admin). Data disimpan ke CSV. Validasi `/api/submit-*` memakai `backend/app/common/kiriman.py` (sama dengan server B). Konfigurasi: TTL sesi 1 jam, maks 500 sesi, cookie admin HttpOnly + SameSite=Strict, body maks 16 KB, batas kiriman `SUBMIT_BATAS_PER_IP`. |
+| `app.py` | **Server utama yang dipakai sekarang.** Flask di `127.0.0.1:5000`. Menyajikan halaman statis (`/page`, `/tampilan`, `/image`, `/` → `dashboard.html`), menambahkan security header, memasang ProxyFix, dan menyediakan semua endpoint API (sesi simulasi, leaderboard, dashboard, inspect/hash, admin). Data disimpan ke CSV. Batas simpan skor/feedback per IP memakai `backend/app/common/kiriman.py` (sama dengan server B). Konfigurasi: TTL sesi 1 jam, maks 500 sesi, cookie admin HttpOnly + SameSite=Strict, body maks 16 KB, batas kiriman `SUBMIT_BATAS_PER_IP`. |
 | `.env.example` | Contoh isi `.env`: `ADMIN_RECOVERY_HASH`, `SECRET_KEY`, `COOKIE_SECURE`, `PROXY_COUNT`, `SUBMIT_BATAS_PER_IP`, `SUBMIT_JENDELA_DETIK`. |
 | `.gitignore` | Mengabaikan `.env`, `data/admin_*.json`, `__pycache__/`, `*.pyc`, `*.db`. |
 | `Arsitektur_File_Folder.md` | Rencana struktur folder dengan penanda status (OK/BELUM), catatan migrasi JS → server [1]–[5], perbaikan keamanan login admin, dan progres backend. |
@@ -183,16 +183,15 @@ FileMate - Save Download Advisor/
 | `app/db.py` | Koneksi SQLite per request (`get_db` via `flask.g`), `init_db()` membuat tabel `scores`, `feedback`, `meta` (dari `SKEMA_BAWAAN` bila `database/schema.sql` belum ada) dan mengimpor CSV lama **sekali saja** (penanda di tabel `meta`). |
 | `app/common/responses.py` | Format respons JSON seragam: `sukses()` → `{status:"ok", data}`, `gagal()` → `{status:"error", message}`, `ambil_json()` membaca body dengan aman. |
 | `app/common/sanitize.py` | `sensor_nama()` (Rohit → `R****T`, kosong → `A****M`, idempoten untuk inisial yang sudah tersensor), `sanitasi_teks_csv()` (anti-XSS & anti-CSV Injection), `sanitasi_waktu()` (format mm:ss), `ke_int()` (konversi angka aman dengan batas). |
-| `app/common/kiriman.py` | **Dipakai kedua server.** Validasi body `/api/submit-score` & `/api/submit-feedback` dari `result.js` (skor int 0–100 kelipatan 5, waktu `MM:SS`, kategori dihitung server, nama disensor, pesan disanitasi) + batas kiriman per IP (`cek_batas_kiriman`, `429`). `KirimanError` untuk error 4xx. |
+| `app/common/kiriman.py` | **Dipakai kedua server.** Batas simpan skor (`/api/session/<sid>/save`) & feedback (`/feedback`) per IP (`cek_batas_kiriman`, `429`), konstanta `MAKS_PANJANG_PESAN = 300`, `KirimanError`. |
 | `app/simulation/service.py` | **Inti logika simulasi** (dipakai juga oleh `app.py`). State sesi di memori (`_sesi`, `_hasil`, dengan lock): `mulai_sesi`, `putuskan` (nilai keputusan buka/hapus, kirim ending & pembahasan bila skenario selesai), `minta_hint` (penalti 1x per skenario), `selesaikan` (skor akhir, kesalahan per jenis SPOOFING/HASH/FATIGUE/IMPULSIVE, riwayat), `ambil_hasil`, `simpan_hasil` (1x), `ambil_data_feedback` (1x), `batalkan_feedback`. `SesiError` untuk error 4xx. |
 | `app/simulation/scenario.py` | Membaca `skenario.json`, memilih 1 skenario acak per kategori + mengacak urutan, `versi_publik()` membuang kunci jawaban (`isMalware`, `payloadStatus`, hint, ending, pembahasan), `ringkasan_bank()` untuk statistik dashboard. |
-| `app/simulation/routes.py` | Blueprint `/api`: `/session/start`, `/decide`, `/hint`, `/finish`, `/result`, `/save`, `/feedback`, serta `/inspect` dan `/hash`. |
+| `app/simulation/routes.py` | Blueprint `/api`: `/session/start`, `/inspect` (sesi), `/decide`, `/hint`, `/finish`, `/result`, `/save`, `/feedback`, serta `/inspect` dan `/hash`. |
 | `app/simulation/linux_utils.py` | `sha256sum`, `file --mime-type`, `ls -l` terhadap `data/dummy_files/`. Anti path traversal (`basename` + `commonpath`), `shell=False`, timeout 3 detik, fallback `hashlib`/`os.stat` bila perintah gagal. (Belum mengikuti kontrol tambahan di `core/linux_utils.py` — SECURITY.md K-10.) |
 | `app/scoring/calculator.py` | Skor awal 100; penalti −15 buka malware, −5 hapus file aman, −5 hint; skor minimal 0. Kategori: ≤50 TINGGI, 51–80 SEDANG, >80 RENDAH. `KELIPATAN_SKOR` (= 5) untuk validasi skor kiriman frontend. |
 | `app/leaderboard/repository.py` | Query SQL tabel `scores` (parameter `?`, aman SQL Injection): simpan (kategori tak dikenal dihitung ulang dari skor), top skor, statistik (total sesi, rata-rata, sebaran risiko), semua skor, hapus semua. |
-| `app/leaderboard/routes.py` | `GET /api/leaderboard?limit=`, `GET /api/dashboard-stats`, dan `POST /api/submit-score` (dipakai `result.js`). |
+| `app/leaderboard/routes.py` | `GET /api/leaderboard?limit=` dan `GET /api/dashboard-stats`. |
 | `app/feedback/repository.py` | Query SQL tabel `feedback`: simpan (kode responden `P01`, `P02`, …), daftar, hapus semua, konversi ke dict. |
-| `app/feedback/routes.py` | `POST /api/submit-feedback` (dipakai `result.js`) + konstanta `MAKS_PANJANG_PESAN = 300`. |
 | `app/admin/routes.py` | Blueprint `/api/admin`: status, setup, login, recovery, reset, logout, feedback, export CSV, clear data. Penundaan login & sesi admin memakai `core/admin_auth.py`. |
 | `app/admin/export.py` | SQL → CSV (`hasil.csv`, `feedback_user.csv`), tiap sel disanitasi ulang; `simpan_ke_folder()` untuk ekspor ke `data/exports/`. |
 | `app/*/__init__.py` | Penanda paket Python (berisi komentar saja). |
@@ -266,13 +265,12 @@ Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `scena
 |------|----------|
 | `api.js` | `apiFetchJSON()` — wrapper `fetch` JSON; mengembalikan `null` bila server mati/error (agar halaman tetap jalan). |
 | `common.js` | Utilitas bersama: `escapeHTML`, tema terang/gelap, toast, scroll reveal, animasi hero dashboard, visual forensik 2D di panduan, generator perintah panduan, modal profil tim, statistik dashboard (server, dengan cadangan lokal). |
-| `scenario_data.js` | `SATGAS_TEAM` (profil tim untuk pop-up) **dan** `SCENARIO_BANK` (bank soal lengkap dengan kunci jawaban — lihat §9). |
+| `scenario_data.js` | `SATGAS_TEAM` (profil tim untuk pop-up). Bank soal sudah dipindah ke server (`data/skenario.json`). |
 | `inspector.js` | Scanner beranda: drag & drop file, baca magic bytes & hitung SHA-256 di browser (Web Crypto), tampilkan 3 status yang mudah dipahami. File tidak dikirim ke server. |
-| `leaderboard.js` | Render papan peringkat dari `GET /api/leaderboard`, cadangan `localStorage`/data contoh bila server mati. |
-| `game.js` | Engine lab simulasi: input nama agen, timer, pilih skenario dari `SCENARIO_BANK`, X-Ray Inspect, Cek SHA-256, keputusan buka/hapus, hint, skor, 3 variasi ending, lalu simpan hasil ke `localStorage` dan pindah ke `result.html`. |
-| `result.js` | Membaca hasil dari `localStorage`, menghitung kategori risiko, menyimpan skor (`POST /api/submit-score`) & masukan (`POST /api/submit-feedback`). |
-| `admin.js` | Menu Satgas (`Ctrl + Shift + L`): input PIN, lihat masukan, reset leaderboard/masukan, unduh CSV — versi saat ini memakai `localStorage`. |
-| `main.js` | Versi monolit lama (UI, scanner + VirusTotal, sandbox). **Tidak dimuat halaman mana pun** (sisa/legacy). |
+| `leaderboard.js` | Render papan peringkat dari `GET /api/leaderboard` (hanya server; tampil pesan bila server mati atau belum ada skor). |
+| `game.js` | Engine lab simulasi: input nama agen, timer, lalu semua lewat server — soal dari `/api/session/start`, X-Ray/Cek SHA-256 lewat `/inspect`, keputusan buka/hapus lewat `/decide` (skor & ending dari server), hint lewat `/hint`, selesai lewat `/finish`, lalu pindah ke `result.html`. |
+| `result.js` | Mengambil hasil dari `GET /api/session/<sid>/result`, menyimpan skor 1x (`/save`) & masukan 1x (`/feedback`) — skor & inisial berasal dari sesi di server. |
+| `admin.js` | Menu Satgas (`Ctrl + Shift + L`): buat password / login / lupa password lewat `/api/admin/*`, lihat masukan, reset leaderboard/masukan, unduh CSV skor & masukan dari server, keluar. |
 
 ### 5.9 `image/` dan `tests/`
 
@@ -281,43 +279,37 @@ Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `scena
 | `image/filemate-light.png`, `filemate_dark.png` | Logo untuk tema terang & gelap (dipakai di header halaman). |
 | `image/logo-transparency.png`, `logo-white.png` | Varian logo (transparan / putih). |
 | `tests/test_linux_utils.py` | Unit test keamanan `core/linux_utils.py` (path traversal, command injection, fallback) dengan mock — 18 tes. |
-| `tests/test_sinkron_frontend.py` | Mengirim request persis seperti `result.js`/`leaderboard.js`/`common.js` ke **kedua** server dan memastikan jawabannya identik; juga mengecek `skenario.json` == `SCENARIO_BANK` dan kelengkapan `dummy_files/` — 30 tes. |
+| `tests/test_sinkron_frontend.py` | Mengirim request persis seperti frontend (`game.js`, `result.js`, `leaderboard.js`, `common.js`) ke **kedua** server dan memastikan jawabannya identik; juga memastikan kunci jawaban tidak ada di file frontend, skenario HASH punya kode resmi, dan file dummy lengkap. |
 
 ---
 
 ## 6. Alur Data
 
-### 6.1 Alur bermain — yang dijalankan frontend saat ini
+### 6.1 Alur bermain (dipakai game.js & result.js)
+
+Kunci jawaban dan skor hanya ada di server. Browser mengirim pilihan pemain, server menilai.
+Dilayani **identik** oleh `app.py` (CSV) dan `backend/` (SQLite).
 
 ```
-play.html (game.js)                                result.html (result.js)          Server (app.py)
-  │ input nama → localStorage filemate_agent_*       │
-  │ ambil 3 skenario dari SCENARIO_BANK (browser)    │
-  │ X-Ray / SHA-256 / hint / keputusan → dinilai     │
-  │   di browser, skor dihitung di browser           │
-  │ simpan filemate_final_score, _seconds,           │
-  │   _mistakes, _history ke localStorage ──────────►│ baca localStorage
-  │                                                  │ POST /api/submit-score ─────────► common/kiriman.py:
-  │                                                  │   {username, score, time}          skor 0–100 kelipatan 5,
-  │                                                  │                                    kategori dihitung server,
-  │                                                  │                                    batas per IP
-  │                                                  │                                    → hasil.csv | tabel scores
-  │                                                  │ POST /api/submit-feedback ──────► → feedback_user.csv | tabel feedback
-```
-Alur ini dilayani **identik** oleh `app.py` (CSV) dan `backend/` (SQLite).
-
-### 6.2 Alur bermain — versi aman yang sudah tersedia di server (belum dipakai frontend)
-
-```
+play.html (game.js)
 POST /api/session/start           → session_id + 3 skenario TANPA kunci jawaban
-POST /api/session/<sid>/decide    {file_id, action: open|delete, inspected}
+POST /api/session/<sid>/inspect   {file_id, tool: xray|hash} → X-Ray: bukti forensik 1 file
+POST /api/session/<sid>/decide    {file_id, action: open|delete}
                                   → benar/salah, skor berjalan; ending & pembahasan saat 1 skenario selesai
 POST /api/session/<sid>/hint      {scenario_id} → teks hint (−5, sekali per skenario)
 POST /api/session/<sid>/finish    → skor akhir, kesalahan per jenis, riwayat
+
+result.html (result.js)
 GET  /api/session/<sid>/result    → hasil untuk result.html
-POST /api/session/<sid>/save      {username} → simpan 1x ke leaderboard (skor dari server)
-POST /api/session/<sid>/feedback  {message}  → masukan 1x (inisial & skor dari sesi)
+POST /api/session/<sid>/save      {username} → simpan 1x ke leaderboard (skor dari server, batas per IP)
+POST /api/session/<sid>/feedback  {message}  → masukan 1x (inisial & skor dari sesi, batas per IP)
 ```
+
+### 6.2 Endpoint lama yang dihapus
+
+`POST /api/submit-score` dan `POST /api/submit-feedback` dulu menerima skor yang dihitung browser,
+sehingga skor palsu (mis. 100) bisa masuk leaderboard. Keduanya sudah dihapus dari kedua server
+(SECURITY.md K-03).
 
 ### 6.3 Alur lain
 
@@ -340,6 +332,7 @@ POST /api/session/<sid>/feedback  {message}  → masukan 1x (inisial & skor dari
 | Metode | Endpoint | `app.py` | `backend/` | Keterangan |
 |--------|----------|:--------:|:----------:|------------|
 | POST | `/api/session/start` | ✅ | ✅ | Mulai sesi simulasi |
+| POST | `/api/session/<sid>/inspect` | ✅ | ✅ | Catat pemeriksaan file; X-Ray mengirim bukti forensik 1 file |
 | POST | `/api/session/<sid>/decide` | ✅ | ✅ | Nilai keputusan buka/hapus |
 | POST | `/api/session/<sid>/hint` | ✅ | ✅ | Ambil hint (penalti) |
 | POST | `/api/session/<sid>/finish` | ✅ | ✅ | Hitung skor akhir |
@@ -350,8 +343,6 @@ POST /api/session/<sid>/feedback  {message}  → masukan 1x (inisial & skor dari
 | GET | `/api/dashboard-stats` | ✅ | ✅ | Statistik dashboard |
 | GET | `/api/inspect?file=` | ✅ | ✅ | `file --mime-type` + `ls -l` |
 | GET | `/api/hash?file=` | ✅ | ✅ | `sha256sum` |
-| POST | `/api/submit-score` | ✅ | ✅ | Skor dari browser (dipakai `result.js` sekarang) |
-| POST | `/api/submit-feedback` | ✅ | ✅ | Masukan dari browser (dipakai `result.js` sekarang) |
 | GET | `/api/admin/status` | ✅ | ✅ | Status password & penundaan |
 | POST | `/api/admin/setup` | ✅ | ✅ | Buat password pertama |
 | POST | `/api/admin/login` | ✅ | ✅ | Login admin |
@@ -415,13 +406,13 @@ Detail lengkap tiap endpoint: [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
 | # | Temuan | Status | Keterangan |
 |---|--------|--------|------------|
 | 1 | `backend/app/__init__.py`, `backend/app/admin/__init__.py`, `.gitignore`, `.env.example` terhapus di commit `10d0d16`. | ✅ Selesai | Dipulihkan (commit `3ecbf15`). Baris `.gitignore` yang rusak (UTF-16) ditulis ulang: `__pycache__/`, `*.pyc`, `*.db` kini benar-benar diabaikan. |
-| 2 | Frontend di `tampilan/js/` versi 14/11, belum versi migrasi 16/11. | ⏳ Frontend | Backend disesuaikan dengan frontend yang ada: `backend/` kini juga melayani `/api/submit-score` & `/api/submit-feedback`. Migrasi frontend ke `/api/session/*` tetap disarankan. |
-| 3 | `scenario_data.js` berisi `SCENARIO_BANK` lengkap dengan kunci jawaban. | ⏳ Frontend | SECURITY.md K-02. `data/skenario.json` dipastikan **identik** dengan `SCENARIO_BANK` (diuji otomatis). |
-| 4 | `admin.js` memeriksa PIN admin di JavaScript. | ⏳ Frontend | SECURITY.md K-01. Endpoint server `/api/admin/*` sudah siap. |
+| 2 | Frontend di `tampilan/js/` versi 14/11, belum versi migrasi 16/11. | ✅ Selesai | `game.js` & `result.js` memakai `/api/session/*`; `/api/submit-*` sudah dihapus. |
+| 3 | `scenario_data.js` berisi `SCENARIO_BANK` lengkap dengan kunci jawaban. | ✅ Selesai | `SCENARIO_BANK` dihapus; `game.js` memakai `/api/session/*` (SECURITY.md K-02). |
+| 4 | `admin.js` memeriksa PIN admin di JavaScript. | ✅ Selesai | `admin.js` kini memakai `/api/admin/*` (SECURITY.md K-01). |
 | 5 | `tests/test_linux_utils.py` gagal (fungsi `_is_linux` tidak ada). | ✅ Selesai | `core/linux_utils.py` ditulis ulang mengikuti tes (tes tidak diubah) → 18 tes lulus. |
 | 6 | `core/linux_utils.py` memakai `startswith()` untuk cek path. | ✅ Selesai | Kini `realpath` + `commonpath`, nama ber-`/`/`\`/NUL ditolak, argumen `--`. `backend/app/simulation/linux_utils.py` sengaja tidak diubah (K-10). |
-| 7 | `__pycache__/`, `data/admin_password.json`, `data/filemate.db` ter-commit. | ⏳ Terbuka | `.gitignore` sudah benar; tinggal `git rm --cached` (SECURITY.md K-11). |
-| 8 | `main.js` & `style.css` tidak dimuat halaman mana pun. | ⏳ Frontend | – |
+| 7 | `__pycache__/`, `data/admin_password.json`, `data/filemate.db` ter-commit. | ✅ Selesai | `git rm --cached` (juga `data/hasil.csv`); `.gitignore` ditambah (SECURITY.md K-11). |
+| 8 | `main.js` & `style.css` tidak dimuat halaman mana pun. | ⏳ Sebagian | `main.js` dihapus; `style.css` belum. |
 | 9 | Dua server berjalan paralel, datanya tidak sinkron. | ⏳ Keputusan tim | API kini identik, jadi frontend bisa dipakai dengan server mana pun; data CSV & SQLite tetap terpisah. |
 | 10 | Belum ada README, CHANGELOG, `database/schema.sql`, `deployment/`, tes alur sesi & admin. | ⏳ Terbuka | Tes sinkronisasi frontend sudah ditambahkan. |
 
