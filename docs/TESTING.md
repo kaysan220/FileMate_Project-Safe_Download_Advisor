@@ -1,7 +1,7 @@
 # TESTING — FileMate
 
 Panduan pengujian FileMate: unit test otomatis, uji API manual, uji keamanan, dan
-checklist user testing. *(Diperbarui 21/11/2026.)*
+checklist user testing. *(Diperbarui 01/12/2026.)*
 
 ---
 
@@ -11,10 +11,10 @@ checklist user testing. *(Diperbarui 21/11/2026.)*
 pip install -r backend/requirements.txt
 ```
 
-Tes memakai `unittest` bawaan Python (tanpa pytest) dan menyalin data ke folder sementara,
-jadi `data/hasil.csv`, `data/feedback_user.csv`, dan `data/filemate.db` asli **tidak tersentuh**.
-Node.js (opsional) dipakai untuk membandingkan `skenario.json` dengan `SCENARIO_BANK` frontend;
-jika tidak ada, tes itu otomatis di-skip.
+Tes memakai `unittest` bawaan Python (tanpa pytest). Setiap tes membuat database SQLite dan file
+admin di folder sementara, jadi `data/filemate.db` dan `data/admin_*.json` asli **tidak tersentuh**.
+Node.js (opsional) dipakai untuk memastikan `scenario_data.js` tidak lagi berisi bank soal; jika
+tidak ada, tes itu otomatis di-skip.
 
 ---
 
@@ -31,39 +31,50 @@ python -m unittest tests.test_sinkron_frontend -v
 
 | File | Yang diuji | Jumlah |
 |------|------------|--------|
-| `test_linux_utils.py` | `core/linux_utils.py`: nama berbahaya ditolak, path traversal & symlink, `shell=False` + `--`, timeout/exit code/keluaran aneh → `UtilitasLinuxError`, pesan error tidak bocor, fallback non-Linux berlabel, tes Linux asli | 18 (3 di-skip di Windows) |
-| `test_sinkron_frontend.py` | Endpoint yang dipanggil frontend (`/api/session/*`, `/api/leaderboard`, `/api/dashboard-stats`) dengan body **persis seperti `game.js`/`result.js`**, dijalankan ke **kedua** server (`app.py` CSV & `backend/` SQLite): alur main sampai simpan & feedback, kunci jawaban tidak terkirim di awal, `/inspect`, batas simpan per IP, sanitasi, endpoint lama `/api/submit-*` menjawab 404; logika `core/algorithms.py` == `backend/app`; kunci jawaban tidak ada di file frontend; kode SHA-256 skenario HASH; file dummy lengkap | 36 |
+| `test_linux_utils.py` | `backend/app/simulation/linux_utils.py`: nama berbahaya ditolak, path traversal & symlink, `shell=False` + `--`, environment bersih, timeout/exit code/keluaran aneh → `UtilitasLinuxError`, pesan error tidak bocor, fallback non-Linux berlabel, tes Linux asli | 29 (8 di-skip di Windows) |
+| `test_sinkron_frontend.py` | Lihat rincian di bawah | 34 |
 
-Rencana tambahan (belum ada): `test_admin.py`
-(setup/login/penundaan dengan `ADMIN_PASSWORD_PATH` & `ADMIN_LOCK_PATH` sementara).
+Rincian `test_sinkron_frontend.py`:
+
+| Kelas | Yang diuji |
+|-------|------------|
+| `TesKontrakFrontend` (14) | Request **persis seperti `game.js` / `result.js` / `leaderboard.js` / `common.js`**: alur main sampai simpan & feedback, kunci jawaban tidak terkirim di awal, `/inspect`, batas simpan per IP, sanitasi nama & feedback, urutan & limit leaderboard, statistik dashboard, endpoint lama `/api/submit-*` menjawab 404, cap waktu di ekspor CSV |
+| `TesAdmin` (3) | Menu Satgas: buat password, login, logout, `401` tanpa login, ekspor CSV ber-BOM, kosongkan data, penundaan setelah 5x password salah, password disimpan sebagai PBKDF2 |
+| `TesUtilitasLinuxAPI` (4) | `/api/hash` & `/api/inspect`: nama berbahaya `400`, hash sama dengan isi file, field respons, perintah gagal `503` tanpa detail |
+| `TesLogika` (5) | `nilai()`, batas `kategori_risiko()`, `sensor_nama()` (termasuk idempoten), `sanitasi_teks_csv()` |
+| `TesCapWaktu` (2) | Format cap waktu & zona WIB |
+| `TesDataSinkron` (6) | Kunci jawaban tidak ada di file frontend, kode SHA-256 skenario HASH, file dummy lengkap & isinya sesuai `buat_dummy.py`, id unik |
+
+Rencana tambahan (belum ada): tes recovery & reset password cadangan (`/api/admin/recovery`, `/reset`).
 
 ### 2.1 Pola fixture
 
 ```python
-# backend/ dengan database sementara
 from backend.app import create_app
-app = create_app({"TESTING": True, "DB_PATH": str(tmp / "test.db"),
-                  "LEGACY_HASIL_CSV": "", "LEGACY_FEEDBACK_CSV": ""})
+from backend.app.admin import auth
+from backend.app.common import kiriman
 
-# app.py (root) — dimuat dengan nama lain agar tidak bentrok dengan paket backend/app,
-# lalu path CSV diarahkan ke folder sementara
-mock.patch.object(core.algorithms, "HASIL_CSV_PATH", str(tmp / "hasil.csv"))
-mock.patch.object(core.algorithms, "FEEDBACK_CSV_PATH", str(tmp / "feedback_user.csv"))
+# Database sementara
+app = create_app({"TESTING": True, "DB_PATH": str(tmp / "test.db")})
 
-# batas kiriman per IP disimpan di memori -> kosongkan tiap tes
-backend.app.common.kiriman.reset_batas_kiriman()
+# File admin sementara (password & penundaan login)
+mock.patch.object(auth, "PASSWORD_PATH", str(tmp / "admin_password.json"))
+mock.patch.object(auth, "LOCK_PATH", str(tmp / "admin_lock.json"))
+
+# Batas kiriman per IP disimpan di memori -> kosongkan tiap tes
+kiriman.reset_batas_kiriman()
 ```
 
 ---
 
 ## 3. Uji API Manual (curl)
 
-Jalankan salah satu server: `python app.py` atau `python backend/wsgi.py`.
+Jalankan server: `python backend/wsgi.py`.
 
 ```bash
 B=http://127.0.0.1:5000/api
 
-# --- Endpoint yang dipakai frontend ---
+# --- Data publik ---
 curl -s $B/dashboard-stats
 curl -s "$B/leaderboard?limit=3"
 curl -s -X POST $B/submit-score -H "Content-Type: application/json" -d '{"username":"x","score":100,"time":"00:10"}'   # 404 (sudah dihapus)
@@ -78,15 +89,15 @@ curl -s -X POST $B/session/SID/save   -H "Content-Type: application/json" -d '{"
 curl -s -X POST $B/session/SID/feedback -H "Content-Type: application/json" -d '{"message":"Bagus"}'
 
 # --- Utilitas Linux ---
-curl -s "$B/inspect?file=Patch_Update_v2.zip"
-curl -s "$B/hash?file=Patch_Update_v2.zip"
+curl -s "$B/inspect?file=Aplikasi_Edit_Video_Pro.zip"
+curl -s "$B/hash?file=Aplikasi_Edit_Video_Pro.zip"
 
 # --- Admin (kirim SHA-256 dari password, simpan cookie) ---
 H=$(printf '%s' 'password-admin' | sha256sum | cut -d' ' -f1)
 curl -s $B/admin/status
 curl -s -c jar.txt -X POST $B/admin/login -H "Content-Type: application/json" -d "{\"password_hash\":\"$H\"}"
 curl -s -b jar.txt $B/admin/feedback
-curl -s -b jar.txt -o feedback_user.csv $B/admin/export/feedback
+curl -s -b jar.txt -OJ $B/admin/export/feedback
 ```
 
 ---
@@ -95,9 +106,9 @@ curl -s -b jar.txt -o feedback_user.csv $B/admin/export/feedback
 
 | ID | Uji | Langkah | Hasil yang diharapkan | Kontrol |
 |----|-----|---------|-----------------------|---------|
-| T-01 | Kunci jawaban tidak bocor (server) | DevTools → Network → respons `/session/start` | Tidak ada `isMalware`, `payloadStatus`, `hintText`, ending | S-01 |
+| T-01 | Kunci jawaban tidak bocor | DevTools → Network → respons `/session/start` | Tidak ada `isMalware`, `payloadStatus`, `hintText`, ending | S-01 |
 | T-02 | Keputusan ganda | Kirim `decide` 2x untuk file yang sama | Kedua kali `409` | S-02 |
-| T-03 | Path traversal | `/api/hash?file=../../.env`, `?file=..%2F..%2F.env`, `?file=..\\..\\.env` | `400`, isi file tidak tampil | S-07 |
+| T-03 | Path traversal | `/api/hash?file=../../.env`, `?file=..%2F..%2F.env`, `?file=..\\..\\.env` | `400 "Nama file tidak valid"`, isi file tidak tampil | S-07 |
 | T-04 | Command injection | `/api/inspect?file=a.pdf;ls`, `?file=$(whoami)`, `?file=-rf` | `400` (file tidak ada), perintah tidak dijalankan | S-08 |
 | T-05 | SQL injection | Feedback `{"message":"'); DROP TABLE scores;--"}` | Tersimpan sebagai teks biasa, tabel tetap ada | S-04 |
 | T-06 | XSS | Nama `<img src=x onerror=alert(1)>`, feedback `<script>alert(1)</script>` | Tidak ada alert di leaderboard / menu admin | S-05 |
@@ -120,10 +131,10 @@ curl -s -b jar.txt -o feedback_user.csv $B/admin/export/feedback
 
 | Lingkungan | Yang dicek | Hasil yang diharapkan |
 |------------|------------|-----------------------|
-| Windows (dev) | `/api/hash`, `/api/inspect` di `app.py` | Berhasil; `engine` berisi `fallback non-Linux`, `mime_linux: null` |
-| Windows (dev) | Endpoint yang sama di `backend/` | Memakai `sha256sum` Git Bash bila ada di PATH, selain itu `(Fallback)` |
+| Windows (dev) | `/api/hash`, `/api/inspect` | Berhasil; `engine` berisi `fallback NON-Linux`, `mime_linux: null` |
 | Linux / server | Endpoint yang sama | `engine` = `Linux CLI (...)`; hash sama dengan `sha256sum` manual |
-| Tanpa backend | Buka `page/index.html` langsung dari file | Halaman tetap tampil memakai data lokal (`SCENARIO_BANK` + `localStorage`) |
+| Linux / server | `python3 -m unittest -v tests.test_linux_utils` | 0 skipped (bukti untuk dosen) |
+| Tanpa server | Buka `page/play.html` langsung dari file | Simulasi tidak bisa dimulai dan muncul pesan bahwa server harus dijalankan |
 | Tema | Gelap/terang di semua halaman | Teks terbaca, pilihan tersimpan |
 | Layar HP (360 px) | Semua halaman | Tidak ada scroll horizontal |
 | Browser | Chrome, Firefox, Edge | Fungsi utama berjalan |
@@ -135,7 +146,7 @@ curl -s -b jar.txt -o feedback_user.csv $B/admin/export/feedback
 Lakukan dengan **minimal 5 responden** di luar tim. Catat kode responden (`P01`, `P02`, …) dari feedback.
 
 ### 6.1 Persiapan
-- [ ] Server berjalan, data sudah di-reset (menu admin → clear, atau `DB_PATH` khusus sesi uji)
+- [ ] Server berjalan, data sudah di-reset (menu admin → kosongkan data, atau `DB_PATH` khusus sesi uji)
 - [ ] `SUBMIT_BATAS_PER_IP` dinaikkan bila responden memakai Wi-Fi yang sama (SECURITY.md K-09)
 - [ ] Formulir observasi & stopwatch siap
 - [ ] Responden belum pernah melihat kunci jawaban
@@ -168,9 +179,8 @@ Lakukan dengan **minimal 5 responden** di luar tim. Catat kode responden (`P01`,
 6. Saya akan merekomendasikan FileMate ke teman.
 
 ### 6.5 Rekap
-Ekspor hasil dari server (`hasil.csv` & `feedback_user.csv` — menu admin, atau langsung dari
-`data/` bila memakai `app.py`), lalu catat rata-rata skor, sebaran kategori risiko, dan 3 masukan
-utama di `CHANGELOG.md` atau laporan.
+Unduh hasil dari menu Satgas (Unduh CSV skor & masukan), lalu catat rata-rata skor, sebaran
+kategori risiko, dan 3 masukan utama di laporan.
 
 ---
 
@@ -179,4 +189,5 @@ utama di `CHANGELOG.md` atau laporan.
 | Tanggal | Penguji | Lingkup | Hasil |
 |---------|---------|---------|-------|
 | 14/11/2026 | Kaysan | Smoke test semua endpoint via Flask test client (Windows) | Semua endpoint merespons sesuai kontrak; path traversal ditolak (`400`); keputusan ganda `409`; admin tanpa login `401`; endpoint tak dikenal `404` JSON |
-| 21/11/2026 | Kaysan (dibantu Claude) | `python -m unittest tests.test_linux_utils tests.test_sinkron_frontend` (Windows, Python 3.10, Node 26) | **48 tes OK, 3 di-skip** (tes Linux asli & symlink). Kedua server menjawab identik untuk 4 endpoint frontend |
+| 21/11/2026 | Kaysan (dibantu Claude) | `python -m unittest tests.test_linux_utils tests.test_sinkron_frontend` (Windows, Python 3.10, Node 26) | **48 tes OK, 3 di-skip**. Kedua server (saat itu `app.py` & `backend/`) menjawab identik |
+| 01/12/2026 | Kaysan (dibantu Claude) | `python -m unittest discover -s tests` setelah penyatuan backend (Windows, Python 3.10.6) | **63 tes OK, 8 di-skip** (tes Linux asli & symlink) |

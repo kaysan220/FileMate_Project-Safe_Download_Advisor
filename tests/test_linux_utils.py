@@ -1,10 +1,9 @@
 # =====================================================================
-# TES FUNGSIONAL & SECURITY UNTUK linux_utils.py (Tugas Yazid)
+# TES FUNGSIONAL & SECURITY UNTUK backend/app/simulation/linux_utils.py
+# (Tugas Yazid)
 #
-# Jalankan dari folder utama proyek (yang berisi folder core/ dan tests/):
+# Jalankan dari folder utama proyek:
 #     python3 -m unittest -v tests.test_linux_utils
-# atau jika file ditaruh sejajar dalam satu folder:
-#     python3 -m unittest -v test_linux_utils.py
 #
 # Semua tes memakai folder sementara (TemporaryDirectory), jadi TIDAK
 # menyentuh data/dummy_files asli.
@@ -21,16 +20,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-_DIR_TEST = os.path.dirname(os.path.abspath(__file__))
-_DIR_PROYEK = os.path.dirname(_DIR_TEST)
-if os.path.isfile(os.path.join(_DIR_PROYEK, "core", "linux_utils.py")):
-    sys.path.insert(0, _DIR_PROYEK)
-    from core import linux_utils as lu
-else:
-    # Struktur datar: pastikan mengimpor linux_utils.py di folder yang sama,
-    # bukan file lama yang kebetulan ada di folder induk (mis. ~/Downloads/).
-    sys.path.insert(0, _DIR_TEST)
-    import linux_utils as lu
+_DIR_PROYEK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _DIR_PROYEK)
+from backend.app.simulation import linux_utils as lu  # noqa: E402
 
 ADA_LINUX = sys.platform.startswith("linux")
 ADA_CLI_LINUX = (
@@ -252,7 +244,7 @@ class TestKeamananSubprocess(DasarTes):
                 self.assertEqual(env_dipakai.get("LC_ALL"), "C")
 
     def test_error_tidak_membocorkan_path_server_atau_stderr(self):
-        """Pesan error dikirim langsung ke klien oleh app.py -> tidak boleh bocor info internal."""
+        """Pesan error dikirim langsung ke klien oleh API (simulation/routes.py) -> tidak boleh bocor info internal."""
         with mock.patch.object(lu, "_is_linux", return_value=True), \
              mock.patch.object(lu.shutil, "which", return_value="/usr/bin/file"), \
              mock.patch.object(

@@ -15,13 +15,15 @@
 #     GET  /api/session/<sid>/result        (result.js)
 #     POST /api/session/<sid>/save          (result.js) {username}
 #     POST /api/session/<sid>/feedback      (result.js) {message}
+#     /api/admin/*                          (admin.js, menu Satgas)
 # /api/submit-score & /api/submit-feedback (skor dari browser) sudah DIHAPUS —
 # dites bahwa keduanya menjawab 404.
-# Tes di bawah mengirim request PERSIS seperti frontend ke KEDUA server
-# (app.py versi CSV dan backend/ versi SQLite) dan memastikan jawabannya sama.
-# Data yang dipakai disalin ke folder sementara, jadi data asli tidak tersentuh.
+#
+# Setiap tes memakai database SQLite & file admin di folder sementara,
+# jadi data/filemate.db dan data/admin_*.json asli tidak tersentuh.
 # =====================================================================
 import csv
+import hashlib
 import importlib.util
 import json
 import os
@@ -38,48 +40,50 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from backend.app import create_app  # noqa: E402
+from backend.app.admin import auth  # noqa: E402
+from backend.app.admin import export  # noqa: E402
 from backend.app.common import kiriman, waktu  # noqa: E402
-from backend.app.admin import export as ekspor_backend  # noqa: E402
-from backend.app.common.sanitize import sanitasi_teks_csv as sanitasi_backend  # noqa: E402
-from backend.app.common.sanitize import sensor_nama as sensor_backend  # noqa: E402
+from backend.app.common.sanitize import sanitasi_teks_csv, sensor_nama  # noqa: E402
+from backend.app.feedback import repository as feedback_repo  # noqa: E402
 from backend.app.leaderboard import repository as skor_repo  # noqa: E402
-from backend.app.scoring.calculator import kategori_risiko as kategori_backend  # noqa: E402
-from backend.app.scoring.calculator import nilai as nilai_backend  # noqa: E402
-from core import admin_data  # noqa: E402
-from core import algorithms as alg  # noqa: E402
+from backend.app.scoring.calculator import kategori_risiko, nilai  # noqa: E402
+from backend.app.simulation import linux_utils  # noqa: E402
 
 SKENARIO_JSON = os.path.join(ROOT, "data", "skenario.json")
 SCENARIO_DATA_JS = os.path.join(ROOT, "tampilan", "js", "scenario_data.js")
 DUMMY_DIR = os.path.join(ROOT, "data", "dummy_files")
 
 
-def _muat_server_csv():
-    """Memuat app.py (root) dengan nama lain agar tidak bentrok dengan paket backend/app."""
-    spec = importlib.util.spec_from_file_location("filemate_server_csv", os.path.join(ROOT, "app.py"))
-    modul = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modul)
-    return modul
+class _DasarServer(unittest.TestCase):
+    """create_app() dengan database & file admin sementara."""
 
-
-SERVER_CSV = _muat_server_csv()
-
-
-# ---------------------------------------------------------------------
-# Kontrak yang harus dipenuhi KEDUA server (dipanggil oleh frontend)
-# ---------------------------------------------------------------------
-class _KontrakFrontend:
     def setUp(self):
         kiriman.reset_batas_kiriman()
         self.addCleanup(kiriman.reset_batas_kiriman)
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.app = self.buat_app()
+        for nama, berkas in (("PASSWORD_PATH", "admin_password.json"), ("LOCK_PATH", "admin_lock.json")):
+            p = mock.patch.object(auth, nama, os.path.join(self.tmp, berkas))
+            p.start()
+            self.addCleanup(p.stop)
+        self.db = os.path.join(self.tmp, "test.db")
+        self.app = create_app({"TESTING": True, "DB_PATH": self.db})
         self.client = self.app.test_client()
 
-    # Mengisi papan peringkat langsung lewat lapisan penyimpanan masing-masing server
-    # (CSV untuk app.py, SQLite untuk backend/) — untuk tes urutan/limit/statistik.
-    def isi_skor(self, nama, skor, waktu):
-        raise NotImplementedError
+
+# ---------------------------------------------------------------------
+# Endpoint yang dipanggil frontend (game.js, result.js, leaderboard.js, common.js)
+# ---------------------------------------------------------------------
+class TesKontrakFrontend(_DasarServer):
+    # Mengisi papan peringkat langsung lewat repository — untuk tes urutan/limit/statistik.
+    def isi_skor(self, nama, skor, waktu_main):
+        with self.app.app_context():
+            skor_repo.simpan_skor(sensor_nama(nama), skor, waktu_main, kategori_risiko(skor))
+
+    def baca_feedback(self):
+        with sqlite3.connect(self.db) as conn:
+            return [{"inisial": i, "pesan": p}
+                    for i, p in conn.execute("SELECT inisial_anonim, pesan FROM feedback ORDER BY id")]
 
     # Sesi singkat: start -> finish (tanpa keputusan) -> opsional simpan skor
     def sesi_selesai(self, username=None):
@@ -93,7 +97,15 @@ class _KontrakFrontend:
     def kirim_feedback_sesi(self, sid, message="Simulasinya membantu!"):
         return self.client.post(f"/api/session/{sid}/feedback", json={"message": message})
 
-    # ---------------- endpoint lama (Langkah 4) ----------------
+    def mulai_sesi(self):
+        r = self.client.post("/api/session/start", json={"username": "Rohit"})
+        self.assertEqual(r.status_code, 201)
+        return r.get_json()["data"]
+
+    def sesi(self, sid, aksi, body=None):
+        return self.client.post(f"/api/session/{sid}/{aksi}", json=body or {})
+
+    # ---------------- endpoint lama ----------------
     def test_endpoint_lama_sudah_dihapus(self):
         # Dulu menerima skor dari browser -> bisa dipalsukan (SECURITY.md K-03)
         r = self.client.post("/api/submit-score", json={"username": "Hacker", "score": 100, "time": "00:10"})
@@ -193,14 +205,6 @@ class _KontrakFrontend:
         self.assertEqual(st["sebaran_risiko"], {"RENDAH": 1, "SEDANG": 0, "TINGGI": 1})
 
     # ---------------- /api/session/* (game.js & result.js) ----------------
-    def mulai_sesi(self):
-        r = self.client.post("/api/session/start", json={"username": "Rohit"})
-        self.assertEqual(r.status_code, 201)
-        return r.get_json()["data"]
-
-    def sesi(self, sid, aksi, body=None):
-        return self.client.post(f"/api/session/{sid}/{aksi}", json=body or {})
-
     def test_start_tidak_mengirim_kunci_jawaban(self):
         data = self.mulai_sesi()
         self.assertEqual(len(data["scenarios"]), 3)
@@ -269,26 +273,27 @@ class _KontrakFrontend:
         self.assertEqual(self.sesi(sid, "feedback", {"message": "Lagi"}).status_code, 409)
         self.assertEqual(self.baca_feedback()[0]["inisial"], "R****T")
 
-
     # ---------------- cap waktu di penyimpanan & ekspor ----------------
     def test_ekspor_mencatat_jam_dan_tanggal(self):
         with mock.patch.object(waktu, "datetime", _JamTetap):
             sid, hasil = self.sesi_selesai(username="Rohit")
             self.assertEqual(self.kirim_feedback_sesi(sid, "Mantap").status_code, 201)
-            nama_skor, isi_skor = self.buat_ekspor("scores")
-            nama_fb, isi_fb = self.buat_ekspor("feedback")
+            with self.app.app_context():
+                nama_skor, isi_skor = export.buat_csv("scores")
+                nama_fb, isi_fb = export.buat_csv("feedback")
+                admin_feedback = [feedback_repo.ke_dict(r) for r in feedback_repo.semua_feedback()]
 
         self.assertEqual(nama_skor, "hasil_2026-12-01_14-30-05.csv")
         self.assertEqual(nama_fb, "feedback_user_2026-12-01_14-30-05.csv")
         skor = list(csv.reader(isi_skor.splitlines()))
-        self.assertEqual(skor[0], ekspor_backend.KOLOM_EKSPOR["scores"])
+        self.assertEqual(skor[0], export.KOLOM_EKSPOR["scores"])
         self.assertEqual(skor[1], ["R****T", str(hasil["score"]), hasil["time"], hasil["risk_category"],
                                    "14:30:05", "01-12-2026"])
         fb = list(csv.reader(isi_fb.splitlines()))
-        self.assertEqual(fb[0], ekspor_backend.KOLOM_EKSPOR["feedback"])
+        self.assertEqual(fb[0], export.KOLOM_EKSPOR["feedback"])
         self.assertEqual(fb[1], ["P01", "R****T", str(hasil["score"]), "14:30:05", "01-12-2026", "Mantap"])
         # Panel admin menerima format simpan lengkap (detik s.d. tahun)
-        self.assertEqual(self.baca_feedback_admin()[0]["waktu_input"], "2026-12-01 14:30:05")
+        self.assertEqual(admin_feedback[0]["waktu_input"], "2026-12-01 14:30:05")
 
 
 # Jam palsu untuk tes: 1 Desember 2026, 14:30:05
@@ -298,106 +303,132 @@ class _JamTetap(datetime):
         return datetime(2026, 12, 1, 14, 30, 5, tzinfo=tz)
 
 
-class TesServerCSV(_KontrakFrontend, unittest.TestCase):
-    """app.py (root) — data/hasil.csv & data/feedback_user.csv."""
+# ---------------------------------------------------------------------
+# Menu Satgas (admin.js) -> /api/admin/*
+# ---------------------------------------------------------------------
+class TesAdmin(_DasarServer):
+    HASH_BENAR = hashlib.sha256(b"password-admin-uji").hexdigest()
+    HASH_SALAH = hashlib.sha256(b"salah").hexdigest()
 
-    def buat_app(self):
-        self.hasil_csv = os.path.join(self.tmp, "hasil.csv")
-        self.feedback_csv = os.path.join(self.tmp, "feedback_user.csv")
-        for nama, nilai in (("HASIL_CSV_PATH", self.hasil_csv), ("FEEDBACK_CSV_PATH", self.feedback_csv)):
-            p = mock.patch.object(alg, nama, nilai)
-            p.start()
-            self.addCleanup(p.stop)
-        return SERVER_CSV.app
+    def login(self, h):
+        return self.client.post("/api/admin/login", json={"password_hash": h})
 
-    def isi_skor(self, nama, skor, waktu):
-        alg.tulis_log(nama, skor, waktu, alg.kategori_risiko(skor))
+    def test_alur_buat_password_login_dan_data(self):
+        st = self.client.get("/api/admin/status").get_json()["data"]
+        self.assertFalse(st["has_password"])
+        self.assertEqual(self.login(self.HASH_BENAR).status_code, 409)            # belum ada password
+        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)  # belum login
 
-    def buat_ekspor(self, jenis):
-        return admin_data.buat_csv_unduh(jenis)
+        r = self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
+        self.assertEqual(r.get_json(), {"status": "ok", "data": {"logged_in": True}})
+        self.assertEqual(self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR}).status_code, 409)
+        self.assertEqual(self.client.get("/api/admin/feedback").get_json(), {"status": "ok", "data": []})
 
-    def baca_feedback_admin(self):
-        return admin_data.baca_feedback()
+        unduh = self.client.get("/api/admin/export/scores")
+        self.assertEqual(unduh.status_code, 200)
+        self.assertTrue(unduh.data.startswith("﻿".encode("utf-8")))         # BOM agar terbaca Excel
+        self.assertIn('attachment; filename="hasil_', unduh.headers["Content-Disposition"])
+        self.assertEqual(self.client.get("/api/admin/export/lain").status_code, 404)
+        self.assertEqual(self.client.post("/api/admin/clear/scores").get_json()["data"],
+                         {"cleared": "scores", "deleted": 0})
 
-    def test_hasil_csv_lama_tanpa_kolom_waktu_ditingkatkan(self):
-        with open(self.hasil_csv, "w", encoding="utf-8", newline="") as f:
-            csv.writer(f).writerows([["nama_anonim", "skor", "waktu", "kategori_risiko"],
-                                     ["F****N", "90", "01:28", "RENDAH"]])
-        with mock.patch.object(waktu, "datetime", _JamTetap):
-            self.isi_skor("Rohit", 80, "01:10")
-        with open(self.hasil_csv, encoding="utf-8", newline="") as f:
-            baris = list(csv.reader(f))
-        self.assertEqual(baris, [alg.HEADER_HASIL,
-                                 ["F****N", "90", "01:28", "RENDAH", ""],
-                                 ["R****T", "80", "01:10", "SEDANG", "2026-12-01 14:30:05"]])
-        self.assertEqual(len(self.client.get("/api/leaderboard").get_json()), 2)
-        ekspor = list(csv.reader(self.buat_ekspor("scores")[1].splitlines()))
-        self.assertEqual(ekspor[1][-2:], ["", ""])          # data lama: jam & tanggal kosong
-        self.assertEqual(ekspor[2][-2:], ["14:30:05", "01-12-2026"])
+        self.client.post("/api/admin/logout")
+        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)
+        self.assertEqual(self.login(self.HASH_SALAH).status_code, 401)
+        self.assertEqual(self.login(self.HASH_BENAR).status_code, 200)
+        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 200)
 
-    def baca_feedback(self):
-        if not os.path.exists(self.feedback_csv):
-            return []
-        with open(self.feedback_csv, encoding="utf-8", newline="") as f:
-            return [{"inisial": r["inisial_anonim"], "pesan": r["saran_dan_masukan"]} for r in csv.DictReader(f)]
+    def test_password_salah_ke_5_ditunda(self):
+        self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
+        self.client.post("/api/admin/logout")
+        kode = [self.login(self.HASH_SALAH).status_code for _ in range(5)]
+        self.assertEqual(kode, [401, 401, 401, 401, 429])
+        # Selama ditunda, SEMUA /api/admin/* menjawab 429 + Retry-After
+        r = self.client.get("/api/admin/status")
+        self.assertEqual(r.status_code, 429)
+        self.assertTrue(1 <= int(r.headers["Retry-After"]) <= 30)
+        self.assertEqual(self.login(self.HASH_BENAR).status_code, 429)
 
-
-class TesServerSQLite(_KontrakFrontend, unittest.TestCase):
-    """backend/ — data/filemate.db (tabel scores & feedback)."""
-
-    def buat_app(self):
-        self.db = os.path.join(self.tmp, "test.db")
-        return create_app({"TESTING": True, "DB_PATH": self.db,
-                           "LEGACY_HASIL_CSV": "", "LEGACY_FEEDBACK_CSV": ""})
-
-    def isi_skor(self, nama, skor, waktu):
-        with self.app.app_context():
-            skor_repo.simpan_skor(sensor_backend(nama), skor, waktu, kategori_backend(skor))
-
-    def buat_ekspor(self, jenis):
-        with self.app.app_context():
-            return ekspor_backend.buat_csv(jenis)
-
-    def baca_feedback_admin(self):
-        from backend.app.feedback import repository as feedback_repo
-        with self.app.app_context():
-            return [feedback_repo.ke_dict(r) for r in feedback_repo.semua_feedback()]
-
-    def baca_feedback(self):
-        with sqlite3.connect(self.db) as conn:
-            return [{"inisial": i, "pesan": p}
-                    for i, p in conn.execute("SELECT inisial_anonim, pesan FROM feedback ORDER BY id")]
+    def test_password_tidak_disimpan_apa_adanya(self):
+        self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
+        with open(auth.PASSWORD_PATH, encoding="utf-8") as f:
+            isi = f.read()
+        self.assertNotIn(self.HASH_BENAR, isi)        # yang disimpan PBKDF2, bukan hash dari browser
+        self.assertEqual(json.loads(isi)["iterasi"], auth.PBKDF2_ITERASI)
 
 
 # ---------------------------------------------------------------------
-# core/algorithms.py (app.py) == backend/app (logika yang sama)
+# GET /api/inspect & /api/hash (rute simulation/routes.py -> linux_utils.py)
 # ---------------------------------------------------------------------
-class TesLogikaCoreSamaDenganBackend(unittest.TestCase):
+class TesUtilitasLinuxAPI(_DasarServer):
+    def setUp(self):
+        super().setUp()
+        self.nama = sorted(os.listdir(DUMMY_DIR))[0]   # file dummy asli (dibaca saja)
+
+    def test_nama_berbahaya_atau_tidak_ada_ditolak_400(self):
+        for nama in ("../.env", "..\\.env", "a/b.pdf", "", "tidak_ada.pdf"):
+            with self.subTest(nama=nama):
+                self.assertEqual(self.client.get("/api/hash", query_string={"file": nama}).status_code, 400)
+                self.assertEqual(self.client.get("/api/inspect", query_string={"file": nama}).status_code, 400)
+
+    def test_hash_sama_dengan_isi_file(self):
+        r = self.client.get("/api/hash", query_string={"file": self.nama})
+        self.assertEqual(r.status_code, 200)
+        with open(os.path.join(DUMMY_DIR, self.nama), "rb") as f:
+            self.assertEqual(r.get_json()["data"]["sha256"], hashlib.sha256(f.read()).hexdigest())
+
+    def test_inspect_mengembalikan_permission(self):
+        data = self.client.get("/api/inspect", query_string={"file": self.nama}).get_json()["data"]
+        self.assertEqual(set(data), {"file", "mime_linux", "permission_linux", "bisa_dieksekusi",
+                                     "ukuran_bytes", "engine"})
+
+    def test_perintah_linux_gagal_503_tanpa_detail(self):
+        with mock.patch.object(linux_utils, "_is_linux", return_value=True), \
+             mock.patch.object(linux_utils.shutil, "which", return_value=None):
+            r = self.client.get("/api/inspect", query_string={"file": self.nama})
+        self.assertEqual(r.status_code, 503)
+        self.assertNotIn("/", r.get_json()["message"])   # path server tidak bocor
+
+
+# ---------------------------------------------------------------------
+# Logika skor & sanitasi (scoring/calculator.py, common/sanitize.py)
+# ---------------------------------------------------------------------
+class TesLogika(unittest.TestCase):
     def test_nilai_dan_kategori(self):
-        for args in ((0, 0, 0), (1, 1, 1), (2, 0, 3), (7, 0, 0), (0, 4, 0), (3, 2, 1)):
+        kasus = {(0, 0, 0): (100, "RENDAH"), (1, 1, 1): (75, "SEDANG"), (2, 0, 3): (55, "SEDANG"),
+                 (7, 0, 0): (0, "TINGGI"), (0, 4, 0): (80, "SEDANG"), (3, 2, 1): (40, "TINGGI")}
+        for args, harapan in kasus.items():
             with self.subTest(args=args):
-                self.assertEqual(alg.nilai(*args), nilai_backend(*args))
+                self.assertEqual(nilai(*args), harapan)
+
+    def test_batas_kategori_risiko(self):
+        for skor, harapan in ((100, "RENDAH"), (81, "RENDAH"), (80, "SEDANG"), (51, "SEDANG"),
+                              (50, "TINGGI"), (0, "TINGGI")):
+            with self.subTest(skor=skor):
+                self.assertEqual(kategori_risiko(skor), harapan)
 
     def test_sensor_nama(self):
-        for nama in ("Rohit", "", None, "A", "a", "  budi  ", "<b>x</b>", "R****T", "A****",
-                     "=cmd|calc", "Muhammad Fardan Super Panjang", "-Budi"):
+        kasus = {"Rohit": "R****T", "": "A****M", None: "A****M", "A": "A****", "  budi  ": "B****I",
+                 "<b>x</b>": "B****B", "=cmd|calc": "C****C", "-Budi": "B****I",
+                 "Muhammad Fardan Super Panjang": "M****E"}
+        for nama, harapan in kasus.items():
             with self.subTest(nama=nama):
-                self.assertEqual(alg.sensor_nama(nama), sensor_backend(nama))
+                self.assertEqual(sensor_nama(nama), harapan)
 
     def test_sensor_nama_idempoten(self):
-        for nama in ("Rohit", "A", "", "Yazid"):
-            sekali = alg.sensor_nama(nama)
-            self.assertEqual(alg.sensor_nama(sekali), sekali)
+        for nama in ("Rohit", "A", "", "Yazid", "R****T", "A****"):
+            sekali = sensor_nama(nama)
+            self.assertEqual(sensor_nama(sekali), sekali)
 
     def test_sanitasi_csv(self):
-        for teks in ("=1+1", "+x", "-x", "@x", "<script>", "biasa", "x" * 400, "", None):
-            with self.subTest(teks=str(teks)[:10]):
-                self.assertEqual(alg.sanitasi_teks_csv(teks), sanitasi_backend(teks))
+        kasus = {"=1+1": "'=1+1", "+x": "'+x", "-x": "'-x", "@x": "'@x", "<script>": "script",
+                 "biasa": "biasa", "": "", None: ""}
+        for teks, harapan in kasus.items():
+            with self.subTest(teks=teks):
+                self.assertEqual(sanitasi_teks_csv(teks), harapan)
+        self.assertEqual(len(sanitasi_teks_csv("x" * 400)), 300)
 
 
-# ---------------------------------------------------------------------
-# Data server == data frontend
-# ---------------------------------------------------------------------
 class TesCapWaktu(unittest.TestCase):
     def test_pisah_cap_waktu(self):
         self.assertEqual(waktu.pisah_cap_waktu("2026-12-01 14:30:05"), ("14:30:05", "01-12-2026"))
@@ -411,6 +442,9 @@ class TesCapWaktu(unittest.TestCase):
         self.assertLess(abs((hasil - harapan.replace(tzinfo=None)).total_seconds()), 5)
 
 
+# ---------------------------------------------------------------------
+# Data server (skenario.json & dummy_files) == data yang dibutuhkan frontend
+# ---------------------------------------------------------------------
 class TesDataSinkron(unittest.TestCase):
     def setUp(self):
         with open(SKENARIO_JSON, encoding="utf-8") as f:

@@ -1,6 +1,6 @@
 # =====================================================================
 # CAP WAKTU (TIMESTAMP) PENYIMPANAN SKOR & FEEDBACK
-# Dipakai kedua server (app.py versi CSV & backend/ versi SQLite).
+# Dipakai repository (kolom created_at) dan admin/export.py (kolom jam & tanggal).
 #
 #   cap_waktu()          -> "2026-12-01 14:30:05"  (format SIMPAN: tahun-bulan-tanggal
 #                           jam:menit:detik, sama dengan kolom created_at SQLite,

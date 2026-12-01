@@ -38,12 +38,6 @@ def sanitasi_teks_csv(teks, max_len=300):
     return bersih
 
 
-def sanitasi_waktu(waktu_str):
-    """Hanya menerima format mm:ss (contoh 01:45); selain itu -> 00:00."""
-    teks = str(waktu_str or "").strip()
-    return teks if re.fullmatch(r"\d{1,3}:[0-5]\d", teks) else "00:00"
-
-
 def ke_int(nilai, default=0, minimum=None, maksimum=None):
     """Konversi aman ke int dengan batas bawah/atas opsional."""
     try:

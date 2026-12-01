@@ -10,7 +10,7 @@
 #     GET  /api/session/<sid>/result     -> hasil akhir untuk ditampilkan
 #     POST /api/session/<sid>/save       {username} -> simpan 1x ke leaderboard
 #     POST /api/session/<sid>/feedback   {message}  -> feedback 1x (inisial & skor dari server)
-#   Utilitas Linux:
+#   Utilitas Linux (linux_utils.py, belum dipanggil frontend):
 #     GET  /api/inspect?file=, /api/hash?file=
 #   (GET /api/start-session lama DIHAPUS karena mengirim kunci jawaban)
 # =====================================================================
@@ -22,7 +22,7 @@ from ..common.sanitize import sanitasi_teks_csv
 from ..feedback import repository as feedback_repo
 from ..leaderboard import repository as skor_repo
 from . import service
-from .linux_utils import jalankan_inspeksi_linux, jalankan_sha256sum_linux
+from .linux_utils import UtilitasLinuxError, jalankan_inspeksi_linux, jalankan_sha256sum_linux
 
 bp = Blueprint("simulation", __name__, url_prefix="/api")
 
@@ -97,15 +97,21 @@ def feedback_sesi(sid):
 # ---------------------- Utilitas Linux --------------------------------
 @bp.get("/inspect")
 def inspeksi():
-    try:
-        return sukses(jalankan_inspeksi_linux(request.args.get("file", "")))
-    except (ValueError, FileNotFoundError) as e:
-        return gagal(e, 400)
+    """`file --mime-type` + `ls -l` + `stat` terhadap file di data/dummy_files/."""
+    return _utilitas_linux(jalankan_inspeksi_linux)
 
 
 @bp.get("/hash")
 def hash_file():
+    """`sha256sum` terhadap file di data/dummy_files/."""
+    return _utilitas_linux(jalankan_sha256sum_linux)
+
+
+def _utilitas_linux(fungsi):
+    """400 = nama file ditolak / tidak ada; 503 = perintah Linux gagal (pesan generik)."""
     try:
-        return sukses(jalankan_sha256sum_linux(request.args.get("file", "")))
+        return sukses(fungsi(request.args.get("file", "")))
     except (ValueError, FileNotFoundError) as e:
         return gagal(e, 400)
+    except UtilitasLinuxError as e:
+        return gagal(e, 503)
