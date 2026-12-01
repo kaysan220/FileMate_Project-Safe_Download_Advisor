@@ -45,7 +45,7 @@ Rincian `test_sinkron_frontend.py`:
 | `TesCapWaktu` (2) | Format cap waktu & zona WIB |
 | `TesDataSinkron` (6) | Kunci jawaban tidak ada di file frontend, kode SHA-256 skenario HASH, file dummy lengkap & isinya sesuai `buat_dummy.py`, id unik |
 
-Rencana tambahan (belum ada): tes recovery & reset password cadangan (`/api/admin/recovery`, `/reset`).
+Tes recovery & reset password cadangan (`/api/admin/recovery`, `/reset`) ada di `TesAdmin` (`tests/test_sinkron_frontend.py`).
 
 ### 2.1 Pola fixture
 

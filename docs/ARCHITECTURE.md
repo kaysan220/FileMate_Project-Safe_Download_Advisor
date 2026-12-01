@@ -385,7 +385,7 @@ Tanda: ✅ selesai, ⬜ belum. Saat menyelesaikan pekerjaan, ubah ⬜ menjadi �
 | Pakai `/api/inspect` & `/api/hash` di frontend | ⬜ |
 | Content-Security-Policy (SECURITY.md K-07) | ⬜ |
 | `deployment/nginx.conf` & `deployment/filemate.service` (panduannya sudah ada di NGINX_KEAMANAN_ADMIN.md) | ⬜ |
-| Tes recovery/reset password cadangan | ⬜ |
+| Tes recovery/reset password cadangan | ✅ |
 | `CHANGELOG.md` | ⬜ |
 
 Rencana lama yang **sengaja tidak dipakai** (supaya tidak dikerjakan ulang):
