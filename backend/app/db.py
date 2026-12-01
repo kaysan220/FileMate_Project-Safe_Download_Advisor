@@ -9,6 +9,8 @@ import sqlite3
 
 from flask import current_app, g
 
+from .common.waktu import cap_waktu, pisah_cap_waktu
+
 # Skema bawaan — dipakai bila database/schema.sql belum dibuat
 SKEMA_BAWAAN = """
 CREATE TABLE IF NOT EXISTS scores (
@@ -61,6 +63,12 @@ def _baca_skema(path):
     return SKEMA_BAWAAN
 
 
+def _cap_dari_csv(teks):
+    """Cap waktu dari CSV lama dipakai kalau formatnya valid; kalau tidak ada -> waktu impor."""
+    jam, _ = pisah_cap_waktu(teks)
+    return str(teks).strip() if jam else cap_waktu()
+
+
 def _impor_csv_lama(conn, cfg):
     """Memindahkan isi hasil.csv & feedback_user.csv lama ke SQLite (hanya SEKALI seumur database)."""
     if conn.execute("SELECT 1 FROM meta WHERE kunci = 'csv_lama_diimpor'").fetchone():
@@ -71,8 +79,8 @@ def _impor_csv_lama(conn, cfg):
             for r in csv.DictReader(f):
                 try:
                     conn.execute(
-                        "INSERT INTO scores (nama_anonim, skor, waktu, kategori_risiko) VALUES (?, ?, ?, ?)",
-                        (r["nama_anonim"], int(r["skor"]), r["waktu"], r["kategori_risiko"]),
+                        "INSERT INTO scores (nama_anonim, skor, waktu, kategori_risiko, created_at) VALUES (?, ?, ?, ?, ?)",
+                        (r["nama_anonim"], int(r["skor"]), r["waktu"], r["kategori_risiko"], _cap_dari_csv(r.get("waktu_simpan"))),
                     )
                 except (KeyError, ValueError, sqlite3.IntegrityError):
                     continue
@@ -82,8 +90,8 @@ def _impor_csv_lama(conn, cfg):
             for r in csv.DictReader(f):
                 try:
                     conn.execute(
-                        "INSERT INTO feedback (inisial_anonim, skor, pesan) VALUES (?, ?, ?)",
-                        (r["inisial_anonim"], int(r["skor"]), r["saran_dan_masukan"]),
+                        "INSERT INTO feedback (inisial_anonim, skor, pesan, created_at) VALUES (?, ?, ?, ?)",
+                        (r["inisial_anonim"], int(r["skor"]), r["saran_dan_masukan"], _cap_dari_csv(r.get("waktu_input"))),
                     )
                 except (KeyError, ValueError, sqlite3.IntegrityError):
                     continue

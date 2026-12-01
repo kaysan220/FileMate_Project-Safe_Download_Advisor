@@ -31,18 +31,21 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from backend.app import create_app  # noqa: E402
-from backend.app.common import kiriman  # noqa: E402
+from backend.app.common import kiriman, waktu  # noqa: E402
+from backend.app.admin import export as ekspor_backend  # noqa: E402
 from backend.app.common.sanitize import sanitasi_teks_csv as sanitasi_backend  # noqa: E402
 from backend.app.common.sanitize import sensor_nama as sensor_backend  # noqa: E402
 from backend.app.leaderboard import repository as skor_repo  # noqa: E402
 from backend.app.scoring.calculator import kategori_risiko as kategori_backend  # noqa: E402
 from backend.app.scoring.calculator import nilai as nilai_backend  # noqa: E402
+from core import admin_data  # noqa: E402
 from core import algorithms as alg  # noqa: E402
 
 SKENARIO_JSON = os.path.join(ROOT, "data", "skenario.json")
@@ -267,6 +270,34 @@ class _KontrakFrontend:
         self.assertEqual(self.baca_feedback()[0]["inisial"], "R****T")
 
 
+    # ---------------- cap waktu di penyimpanan & ekspor ----------------
+    def test_ekspor_mencatat_jam_dan_tanggal(self):
+        with mock.patch.object(waktu, "datetime", _JamTetap):
+            sid, hasil = self.sesi_selesai(username="Rohit")
+            self.assertEqual(self.kirim_feedback_sesi(sid, "Mantap").status_code, 201)
+            nama_skor, isi_skor = self.buat_ekspor("scores")
+            nama_fb, isi_fb = self.buat_ekspor("feedback")
+
+        self.assertEqual(nama_skor, "hasil_2026-12-01_14-30-05.csv")
+        self.assertEqual(nama_fb, "feedback_user_2026-12-01_14-30-05.csv")
+        skor = list(csv.reader(isi_skor.splitlines()))
+        self.assertEqual(skor[0], ekspor_backend.KOLOM_EKSPOR["scores"])
+        self.assertEqual(skor[1], ["R****T", str(hasil["score"]), hasil["time"], hasil["risk_category"],
+                                   "14:30:05", "01-12-2026"])
+        fb = list(csv.reader(isi_fb.splitlines()))
+        self.assertEqual(fb[0], ekspor_backend.KOLOM_EKSPOR["feedback"])
+        self.assertEqual(fb[1], ["P01", "R****T", str(hasil["score"]), "14:30:05", "01-12-2026", "Mantap"])
+        # Panel admin menerima format simpan lengkap (detik s.d. tahun)
+        self.assertEqual(self.baca_feedback_admin()[0]["waktu_input"], "2026-12-01 14:30:05")
+
+
+# Jam palsu untuk tes: 1 Desember 2026, 14:30:05
+class _JamTetap(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 12, 1, 14, 30, 5, tzinfo=tz)
+
+
 class TesServerCSV(_KontrakFrontend, unittest.TestCase):
     """app.py (root) — data/hasil.csv & data/feedback_user.csv."""
 
@@ -281,6 +312,28 @@ class TesServerCSV(_KontrakFrontend, unittest.TestCase):
 
     def isi_skor(self, nama, skor, waktu):
         alg.tulis_log(nama, skor, waktu, alg.kategori_risiko(skor))
+
+    def buat_ekspor(self, jenis):
+        return admin_data.buat_csv_unduh(jenis)
+
+    def baca_feedback_admin(self):
+        return admin_data.baca_feedback()
+
+    def test_hasil_csv_lama_tanpa_kolom_waktu_ditingkatkan(self):
+        with open(self.hasil_csv, "w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows([["nama_anonim", "skor", "waktu", "kategori_risiko"],
+                                     ["F****N", "90", "01:28", "RENDAH"]])
+        with mock.patch.object(waktu, "datetime", _JamTetap):
+            self.isi_skor("Rohit", 80, "01:10")
+        with open(self.hasil_csv, encoding="utf-8", newline="") as f:
+            baris = list(csv.reader(f))
+        self.assertEqual(baris, [alg.HEADER_HASIL,
+                                 ["F****N", "90", "01:28", "RENDAH", ""],
+                                 ["R****T", "80", "01:10", "SEDANG", "2026-12-01 14:30:05"]])
+        self.assertEqual(len(self.client.get("/api/leaderboard").get_json()), 2)
+        ekspor = list(csv.reader(self.buat_ekspor("scores")[1].splitlines()))
+        self.assertEqual(ekspor[1][-2:], ["", ""])          # data lama: jam & tanggal kosong
+        self.assertEqual(ekspor[2][-2:], ["14:30:05", "01-12-2026"])
 
     def baca_feedback(self):
         if not os.path.exists(self.feedback_csv):
@@ -300,6 +353,15 @@ class TesServerSQLite(_KontrakFrontend, unittest.TestCase):
     def isi_skor(self, nama, skor, waktu):
         with self.app.app_context():
             skor_repo.simpan_skor(sensor_backend(nama), skor, waktu, kategori_backend(skor))
+
+    def buat_ekspor(self, jenis):
+        with self.app.app_context():
+            return ekspor_backend.buat_csv(jenis)
+
+    def baca_feedback_admin(self):
+        from backend.app.feedback import repository as feedback_repo
+        with self.app.app_context():
+            return [feedback_repo.ke_dict(r) for r in feedback_repo.semua_feedback()]
 
     def baca_feedback(self):
         with sqlite3.connect(self.db) as conn:
@@ -336,6 +398,19 @@ class TesLogikaCoreSamaDenganBackend(unittest.TestCase):
 # ---------------------------------------------------------------------
 # Data server == data frontend
 # ---------------------------------------------------------------------
+class TesCapWaktu(unittest.TestCase):
+    def test_pisah_cap_waktu(self):
+        self.assertEqual(waktu.pisah_cap_waktu("2026-12-01 14:30:05"), ("14:30:05", "01-12-2026"))
+        for rusak in ("", None, "01:12", "2026-12-01"):
+            self.assertEqual(waktu.pisah_cap_waktu(rusak), ("", ""))
+
+    def test_zona_wib_walau_jam_server_utc(self):
+        harapan = datetime.now(timezone.utc) + timedelta(hours=7)
+        with mock.patch.dict(os.environ, {"ZONA_WAKTU_JAM": "7"}):
+            hasil = datetime.strptime(waktu.cap_waktu(), waktu.FORMAT_SIMPAN)
+        self.assertLess(abs((hasil - harapan.replace(tzinfo=None)).total_seconds()), 5)
+
+
 class TesDataSinkron(unittest.TestCase):
     def setUp(self):
         with open(SKENARIO_JSON, encoding="utf-8") as f:

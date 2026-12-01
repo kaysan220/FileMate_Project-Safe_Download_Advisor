@@ -121,8 +121,8 @@ function promptAgentNameAtStart() {
     }
     if (closeBtn) closeBtn.style.display = 'none';
 
-    const savedRaw = localStorage.getItem('filemate_agent_raw') || '';
-    const initialMasked = maskAgentName(savedRaw || 'Anonim');
+    // Kolom nama selalu kosong tiap registrasi baru (tidak diisi dari pemain sebelumnya).
+    const initialMasked = maskAgentName('Anonim');
 
     document.getElementById('modalTitle').innerHTML = `
         <span style="display:inline-flex;align-items:center;gap:8px;">
@@ -137,7 +137,7 @@ function promptAgentNameAtStart() {
             <label style="font-size: 0.78rem; color: var(--text-muted); display: block; margin-bottom: 6px;">
                 Nama Panggilan / Inisial Agen:
             </label>
-            <input type="text" id="startAgentInput" class="pin-input-clean" maxlength="18" placeholder="Ketik nama panggilanmu (contoh: Fardan)..." value="${escapeHTML(savedRaw)}" oninput="updateLiveMaskedPreview(this.value)" onkeydown="if(event.key==='Enter') confirmStartAgentSession()">
+            <input type="text" id="startAgentInput" class="pin-input-clean" maxlength="18" placeholder="Ketik nama panggilanmu (contoh: Fardan)..." value="" autocomplete="off" oninput="updateLiveMaskedPreview(this.value)" onkeydown="if(event.key==='Enter') confirmStartAgentSession()">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 0.8rem;">
                 <span style="color: var(--text-muted);">Tampilan di Papan Peringkat:</span>
                 <strong id="liveMaskedPreview" class="mono" style="color: var(--safe); background: var(--safe-soft); padding: 2px 10px; border-radius: 4px;">${escapeHTML(initialMasked)}</strong>

@@ -2,21 +2,20 @@
 # DATA MENU SATGAS (ADMIN) VERSI CSV — dipakai app.py
 #   baca_feedback()   -> daftar masukan terbaru dari data/feedback_user.csv
 #   buat_csv_unduh()  -> isi CSV skor / feedback untuk diunduh maintainer
+#                        (kolom & nama file sama dengan backend/app/admin/export.py:
+#                        jam_* = jam:menit:detik, tanggal_* = tanggal-bulan-tahun)
 #   kosongkan_data()  -> reset leaderboard / feedback (sisakan baris header)
 # Format data sama dengan backend/app/admin (versi SQLite), sehingga
 # tampilan/js/admin.js bisa dipakai untuk kedua server.
 # =====================================================================
 import csv
-import io
 import os
 
+from backend.app.admin import export as ekspor
 from . import algorithms as alg
 
-HEADER = {
-    "scores": ["nama_anonim", "skor", "waktu", "kategori_risiko"],
-    "feedback": ["kode_responden", "inisial_anonim", "skor", "waktu_input", "saran_dan_masukan"],
-}
-NAMA_FILE = {"scores": "hasil.csv", "feedback": "feedback_user.csv"}
+# Header file penyimpanan (bukan header ekspor)
+HEADER = {"scores": alg.HEADER_HASIL, "feedback": alg.HEADER_FEEDBACK}
 
 
 def _path(jenis):
@@ -56,12 +55,15 @@ def buat_csv_unduh(jenis):
     """Mengembalikan (nama_file, isi_csv). Setiap sel disanitasi ulang (anti CSV Injection)."""
     if jenis not in HEADER:
         raise ValueError("Jenis data harus 'scores' atau 'feedback'.")
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(HEADER[jenis])
-    for r in _baca_baris(jenis):
-        w.writerow([alg.sanitasi_teks_csv(r.get(k, ""), max_len=1000) for k in HEADER[jenis]])
-    return NAMA_FILE[jenis], buf.getvalue()
+    if jenis == "scores":
+        baris = [ekspor.baris_skor(r.get("nama_anonim", ""), r.get("skor", ""), r.get("waktu", ""),
+                                   r.get("kategori_risiko", ""), r.get("waktu_simpan", ""))
+                 for r in _baca_baris(jenis)]
+    else:
+        baris = [ekspor.baris_feedback(r.get("kode_responden", ""), r.get("inisial_anonim", ""), r.get("skor", ""),
+                                       r.get("waktu_input", ""), r.get("saran_dan_masukan", ""))
+                 for r in _baca_baris(jenis)]
+    return ekspor.nama_file_ekspor(jenis), ekspor.tulis_csv(jenis, baris)
 
 
 def kosongkan_data(jenis):

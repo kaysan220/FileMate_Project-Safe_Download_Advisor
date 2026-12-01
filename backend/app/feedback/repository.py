@@ -1,14 +1,15 @@
 # =====================================================================
 # REPOSITORY FEEDBACK — semua query SQL tabel `feedback`
 # =====================================================================
+from ..common.waktu import cap_waktu
 from ..db import get_db
 
 
 def simpan_feedback(inisial, skor, pesan):
     db = get_db()
     cur = db.execute(
-        "INSERT INTO feedback (inisial_anonim, skor, pesan) VALUES (?, ?, ?)",
-        (inisial, int(skor), pesan),
+        "INSERT INTO feedback (inisial_anonim, skor, pesan, created_at) VALUES (?, ?, ?, ?)",
+        (inisial, int(skor), pesan, cap_waktu()),
     )
     db.commit()
     return f"P{cur.lastrowid:02d}"

@@ -130,11 +130,15 @@ Ditulis oleh `core/algorithms.py` (`tulis_log()`, `tulis_feedback()`); penulisan
 
 | File | Header | Contoh baris |
 |------|--------|--------------|
-| `data/hasil.csv` | `nama_anonim,skor,waktu,kategori_risiko` | `R****T,85,01:45,RENDAH` |
+| `data/hasil.csv` | `nama_anonim,skor,waktu,kategori_risiko,waktu_simpan` | `R****T,85,01:45,RENDAH,2026-12-01 14:30:05` |
 | `data/feedback_user.csv` | `kode_responden,inisial_anonim,skor,waktu_input,saran_dan_masukan` | `P01,R****T,85,2026-11-21 10:15:00,Simulasinya membantu!` |
 
 - `kode_responden` = jumlah baris data + 1 (`P01`, `P02`, …), mulai lagi dari `P01` setelah dikosongkan.
-- `waktu_input` memakai format `YYYY-MM-DD HH:MM:SS` (sama dengan `created_at` di SQLite).
+- `waktu_simpan` / `waktu_input` = cap waktu saat disimpan, format `YYYY-MM-DD HH:MM:SS` (tahun, bulan,
+  tanggal, jam, menit, detik — sama dengan `created_at` di SQLite), zona **WIB** dari
+  `backend/app/common/waktu.py`.
+- `hasil.csv` lama (tanpa kolom `waktu_simpan`) ditingkatkan otomatis saat skor berikutnya disimpan:
+  header diganti, baris lama tetap ada dengan `waktu_simpan` kosong.
 - Aturan nilai sama dengan tabel SQLite di bawah (skor 0–100, kategori daftar putih, teks disanitasi).
 
 ## 2B. Database SQLite (`backend/`)
@@ -164,7 +168,7 @@ CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
 | `skor`            | `85`                  | 0–100 |
 | `waktu`           | `01:45`               | Durasi `mm:ss` |
 | `kategori_risiko` | `RENDAH`              | `>80` RENDAH, `51–80` SEDANG, `≤50` TINGGI |
-| `created_at`      | `2026-11-14 13:54:36` | Waktu lokal server |
+| `created_at`      | `2026-11-14 13:54:36` | Cap waktu simpan (WIB), diisi `common/waktu.cap_waktu()` |
 
 ### 2.2 Tabel `feedback`
 
@@ -183,7 +187,7 @@ CREATE TABLE IF NOT EXISTS feedback (
 | `inisial_anonim` | `R****T`                   | Maks 10 karakter |
 | `skor`           | `80`                       | Skor pengguna saat memberi feedback |
 | `pesan`          | `Simulasinya membantu!`    | Sudah disanitasi, maks 300 karakter |
-| `created_at`     | `2026-11-14 13:54:36`      | |
+| `created_at`     | `2026-11-14 13:54:36`      | Cap waktu simpan (WIB), diisi `common/waktu.cap_waktu()` |
 
 Kode responden **tidak disimpan**, tetapi dibentuk dari `id`: `P{id:02d}` → `P01`, `P02`, …
 
@@ -212,8 +216,10 @@ penyimpanannya sendiri.
 
 | CSV lama            | Kolom yang dibaca                              | Tabel tujuan |
 |---------------------|------------------------------------------------|--------------|
-| `hasil.csv`         | nama_anonim, skor, waktu, kategori_risiko      | `scores`     |
-| `feedback_user.csv` | inisial_anonim, skor, saran_dan_masukan        | `feedback`   |
+| `hasil.csv`         | nama_anonim, skor, waktu, kategori_risiko, waktu_simpan | `scores`     |
+| `feedback_user.csv` | inisial_anonim, skor, saran_dan_masukan, waktu_input    | `feedback`   |
+
+Cap waktu CSV lama dibawa ke `created_at`; kalau kosong/rusak diisi waktu impor.
 
 ---
 
@@ -265,12 +271,17 @@ Hilang saat restart.
 
 Dibuat oleh `backend/app/admin/export.py` (`backend/`) atau `core/admin_data.py` (`app.py`) lewat
 `GET /api/admin/export/<scores|feedback>`. Setiap sel teks disanitasi ulang dengan `sanitasi_teks_csv()`.
-File diawali BOM UTF-8 agar terbaca benar di Excel.
+File diawali BOM UTF-8 agar terbaca benar di Excel. Kolom **sama untuk kedua server**
+(`KOLOM_EKSPOR` di `export.py`, dipakai juga oleh `core/admin_data.py`).
 
-| File                | Header `backend/` | Header `app.py` |
-|---------------------|-------------------|-----------------|
-| `hasil.csv`         | `nama_anonim,skor,waktu,kategori_risiko,dibuat` | `nama_anonim,skor,waktu,kategori_risiko` |
-| `feedback_user.csv` | `kode_responden,inisial_anonim,skor,waktu_input,saran_dan_masukan` | sama |
+| Jenis      | Nama file (waktu ekspor, WIB)          | Header |
+|------------|----------------------------------------|--------|
+| `scores`   | `hasil_2026-12-01_14-30-05.csv`         | `nama_anonim,skor,durasi_main,kategori_risiko,jam_simpan,tanggal_simpan` |
+| `feedback` | `feedback_user_2026-12-01_14-30-05.csv` | `kode_responden,inisial_anonim,skor,jam_input,tanggal_input,saran_dan_masukan` |
+
+- `jam_*` = `jam:menit:detik` (`14:30:05`), `tanggal_*` = `tanggal-bulan-tahun` (`01-12-2026`).
+- `durasi_main` = lama bermain `mm:ss` (kolom `waktu` di penyimpanan).
+- Data lama tanpa cap waktu → `jam_*` dan `tanggal_*` kosong.
 
 ---
 
