@@ -235,7 +235,6 @@ Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `scena
 | `js/result.js` | Mengambil hasil, menyimpan skor 1x, mengirim masukan 1x. |
 | `js/admin.js` | Menu Satgas (`Ctrl + Shift + L`) lewat `/api/admin/*`. |
 | `css/base.css`, `components.css`, `pages.css` | Variabel tema & tipografi; komponen; gaya per halaman. |
-| `css/style.css` | CSS lama, **tidak dimuat** halaman mana pun (kandidat dihapus, lihat bagian 11). |
 
 ### 5.9 `tests/` dan `docs/`
 
@@ -382,7 +381,7 @@ Tanda: ✅ selesai, ⬜ belum. Saat menyelesaikan pekerjaan, ubah ⬜ menjadi �
 | Bank soal 10 skenario + 47 file dummy | ✅ 01/12/2026 |
 | **Penyatuan backend**: `app.py` + `core/` digabung ke `backend/`, penyimpanan CSV diganti SQLite | ✅ 01/12/2026 |
 | Tes Linux asli tanpa skip (bukti untuk dosen, dijalankan di server Linux) | ⬜ |
-| Hapus `tampilan/css/style.css` (tidak dipakai) | ⬜ |
+| Hapus `tampilan/css/style.css` (CSS lama, tidak dimuat halaman mana pun) | ✅ 01/12/2026 |
 | Pakai `/api/inspect` & `/api/hash` di frontend | ⬜ |
 | Content-Security-Policy (SECURITY.md K-07) | ⬜ |
 | `deployment/nginx.conf` & `deployment/filemate.service` (panduannya sudah ada di NGINX_KEAMANAN_ADMIN.md) | ⬜ |
