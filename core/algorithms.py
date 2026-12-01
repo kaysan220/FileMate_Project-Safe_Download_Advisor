@@ -6,7 +6,7 @@
 #   2. nilai()              -> Menghitung skor akhir & klasifikasi kategori risiko
 #      kategori_risiko()    -> Percabangan kategori (dipakai nilai() & tulis_log())
 #   3. sensor_nama()        -> Pseudonimisasi nama user (R****T) & Sanitasi Anti-XSS
-#   4. tulis_log()          -> Menyimpan skor ke hasil.csv (Anti-CSV Injection)
+#   4. tulis_log()          -> Menyimpan skor + cap waktu ke hasil.csv (Anti-CSV Injection)
 #   5. tulis_feedback()     -> Menyimpan masukan responden ke feedback_user.csv
 #   6. ringkasan_dashboard()-> Statistik ikhtisar untuk halaman dashboard.html
 #
@@ -21,7 +21,8 @@ import csv
 import random
 import re
 import threading
-from datetime import datetime
+
+from backend.app.common.waktu import cap_waktu
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKENARIO_PATH = os.path.join(BASE_DIR, "data", "skenario.json")
@@ -29,6 +30,10 @@ HASIL_CSV_PATH = os.path.join(BASE_DIR, "data", "hasil.csv")
 FEEDBACK_CSV_PATH = os.path.join(BASE_DIR, "data", "feedback_user.csv")
 
 KATEGORI_VALID = ("RENDAH", "SEDANG", "TINGGI")
+# waktu_simpan / waktu_input = cap waktu WIB "YYYY-MM-DD HH:MM:SS" (detik, menit,
+# jam, tanggal, bulan, tahun) — format sama dengan created_at di SQLite (backend/).
+HEADER_HASIL = ["nama_anonim", "skor", "waktu", "kategori_risiko", "waktu_simpan"]
+HEADER_FEEDBACK = ["kode_responden", "inisial_anonim", "skor", "waktu_input", "saran_dan_masukan"]
 _AWALAN_FORMULA = ("=", "+", "-", "@", "\t", "\r")
 # Inisial yang SUDAH disensor (R****T / A****) — dipakai feedback sesi, jangan disensor 2x
 _POLA_SUDAH_DISENSOR = re.compile(r"[^*]\*{4}[^*]?")
@@ -125,6 +130,30 @@ def sanitasi_teks_csv(teks, max_len=300):
     return bersih
 
 
+def _pastikan_header(path, header):
+    """
+    Kalau file CSV lama memakai header berbeda (mis. hasil.csv sebelum ada kolom
+    waktu_simpan), file ditulis ulang dengan header baru. Data lama tetap ada;
+    kolom baru pada baris lama dibiarkan kosong. Dipanggil di dalam _kunci_csv.
+    """
+    if not os.path.exists(path):
+        return
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.reader(f)
+        header_lama = next(reader, None)
+        if header_lama == header:
+            return
+        f.seek(0)
+        baris = list(csv.DictReader(f)) if header_lama else []
+    sementara = path + ".tmp"
+    with open(sementara, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        for r in baris:
+            w.writerow([r.get(k) or "" for k in header])
+    os.replace(sementara, path)
+
+
 # 4. FUNGSI PENCATATAN LOG LEADERBOARD KE hasil.csv (TUGAS KAYSAN & YAZID)
 def tulis_log(nama_input, skor, waktu_str, kategori):
     """
@@ -138,12 +167,13 @@ def tulis_log(nama_input, skor, waktu_str, kategori):
     kategori_aman = kategori if kategori in KATEGORI_VALID else kategori_risiko(skor_aman)
 
     with _kunci_csv:
+        _pastikan_header(HASIL_CSV_PATH, HEADER_HASIL)
         file_exists = os.path.exists(HASIL_CSV_PATH)
         with open(HASIL_CSV_PATH, "a", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             if not file_exists:
-                writer.writerow(["nama_anonim", "skor", "waktu", "kategori_risiko"])
-            writer.writerow([nama_aman, skor_aman, waktu_aman, kategori_aman])
+                writer.writerow(HEADER_HASIL)
+            writer.writerow([nama_aman, skor_aman, waktu_aman, kategori_aman, cap_waktu()])
 
     return nama_aman
 
@@ -185,6 +215,7 @@ def tulis_feedback(inisial_user, skor, pesan_saran):
         return None
 
     with _kunci_csv:
+        _pastikan_header(FEEDBACK_CSV_PATH, HEADER_FEEDBACK)
         file_exists = os.path.exists(FEEDBACK_CSV_PATH)
         jumlah_baris = 0
         if file_exists:
@@ -194,13 +225,13 @@ def tulis_feedback(inisial_user, skor, pesan_saran):
                 jumlah_baris = sum(1 for _ in csv.DictReader(f))
 
         kode_resp = f"P{jumlah_baris + 1:02d}"
-        # Format waktu sama dengan kolom created_at di SQLite (backend/)
-        waktu_skrg = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        # Format waktu sama dengan kolom created_at di SQLite (backend/), zona WIB
+        waktu_skrg = cap_waktu()
 
         with open(FEEDBACK_CSV_PATH, "a", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             if not file_exists:
-                writer.writerow(["kode_responden", "inisial_anonim", "skor", "waktu_input", "saran_dan_masukan"])
+                writer.writerow(HEADER_FEEDBACK)
             writer.writerow([kode_resp, sanitasi_teks_csv(inisial_user, 10), int(skor), waktu_skrg, pesan_aman])
 
     return kode_resp

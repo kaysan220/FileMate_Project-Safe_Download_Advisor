@@ -380,7 +380,7 @@ async function openFeedbackViewer() {
                 <div style="padding: 10px 12px; background: var(--bg-subtle); border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 8px; font-size: 0.85rem;">
                     <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; color: var(--text-muted); font-size: 0.76rem; margin-bottom: 4px;">
                         <span>Responden ${escapeHTML(fb.kode_responden)} (<strong class="mono" style="color: var(--accent);">${escapeHTML(fb.inisial_anonim)}</strong> — Skor: ${Number(fb.skor) || 0})</span>
-                        <span>${escapeHTML(fb.waktu_input)}</span>
+                        <span class="mono">${escapeHTML(adminFormatWaktu(fb.waktu_input))}</span>
                     </div>
                     <div style="color: var(--text-primary); word-break: break-word;">"${escapeHTML(fb.pesan)}"</div>
                 </div>
@@ -410,6 +410,12 @@ async function openFeedbackViewer() {
             </div>
         </div>
     `);
+}
+
+// "2026-12-01 14:30:05" -> "14:30:05 · 01-12-2026" (jam:menit:detik · tanggal-bulan-tahun)
+function adminFormatWaktu(teks) {
+    const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(String(teks || '').trim());
+    return m ? `${m[4]} · ${m[3]}-${m[2]}-${m[1]}` : String(teks || '');
 }
 
 // ---------------------------------------------------------

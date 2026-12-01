@@ -2,6 +2,7 @@
 # REPOSITORY SKOR — semua query SQL tabel `scores`
 # Selalu memakai parameter (?) -> aman dari SQL Injection.
 # =====================================================================
+from ..common.waktu import cap_waktu
 from ..db import get_db
 from ..scoring.calculator import KATEGORI_VALID, kategori_risiko
 
@@ -12,8 +13,10 @@ def simpan_skor(nama_anonim, skor, waktu, kategori):
     kategori = kategori if kategori in KATEGORI_VALID else kategori_risiko(skor)
     db = get_db()
     db.execute(
-        "INSERT INTO scores (nama_anonim, skor, waktu, kategori_risiko) VALUES (?, ?, ?, ?)",
-        (nama_anonim, skor, waktu, kategori),
+        # created_at diisi dari Python (WIB, detik-menit-jam & tanggal-bulan-tahun),
+        # bukan DEFAULT SQLite yang mengikuti jam server (bisa UTC).
+        "INSERT INTO scores (nama_anonim, skor, waktu, kategori_risiko, created_at) VALUES (?, ?, ?, ?, ?)",
+        (nama_anonim, skor, waktu, kategori, cap_waktu()),
     )
     db.commit()
 
