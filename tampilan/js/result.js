@@ -9,7 +9,8 @@
    ========================================================= */
 
 let resultSessionId = null;
-let currentMaskedUser = 'A****M';
+let currentMaskedUser = 'A****M';   // nama pseudo yang tersimpan di database
+let currentParticipantCode = '';    // peserta-001 dst. — nama yang tampil di Papan Peringkat
 let currentRawUser = 'Anonim';
 let finalSessionScore = 0;
 let scoreSaveStatus = 'pending'; // pending | saved | failed
@@ -18,6 +19,10 @@ const FEEDBACK_MAKS_KARAKTER = 300; // sama dengan MAKS_PANJANG_PESAN di backend
 
 function confirmRestartSimulation(targetUrl = 'play.html') {
     window.location.href = targetUrl;
+}
+
+function namaPapanPeringkat() {
+    return currentParticipantCode || currentMaskedUser;
 }
 
 function setSaveStatusText(html, warna) {
@@ -46,10 +51,11 @@ async function saveScoreToLeaderboard() {
     // 409 = sesi ini sudah pernah disimpan (mis. halaman di-refresh) -> tetap dianggap tersimpan
     if (hasil.ok || hasil.status === 409) {
         scoreSaveStatus = 'saved';
-        if (hasil.ok && hasil.body.data && hasil.body.data.masked_name) {
-            currentMaskedUser = hasil.body.data.masked_name;
+        if (hasil.ok && hasil.body.data) {
+            currentMaskedUser = hasil.body.data.masked_name || currentMaskedUser;
+            currentParticipantCode = hasil.body.data.participant_code || currentParticipantCode;
         }
-        setSaveStatusText(`Skor Agen <span class="mono">${escapeHTML(currentMaskedUser)}</span> Telah Tercatat di Papan Peringkat!`);
+        setSaveStatusText(`Skor <span class="mono">${escapeHTML(namaPapanPeringkat())}</span> Telah Tercatat di Papan Peringkat!`);
         return;
     }
     scoreSaveStatus = 'failed';
@@ -80,6 +86,7 @@ async function initResultPage() {
     finalSessionScore = Number(r.score) || 0;
     feedbackAlreadySent = !!r.feedback_sent;
     currentMaskedUser = r.masked_name || localStorage.getItem('filemate_agent_masked') || 'A****M';
+    currentParticipantCode = r.participant_code || '';
 
     scoreEl.textContent = `${finalSessionScore} / 100`;
     const kategori = r.risk_category;
@@ -114,7 +121,7 @@ async function initResultPage() {
 
     if (r.saved) {
         scoreSaveStatus = 'saved';
-        setSaveStatusText(`Skor Agen <span class="mono">${escapeHTML(currentMaskedUser)}</span> Telah Tercatat di Papan Peringkat!`);
+        setSaveStatusText(`Skor <span class="mono">${escapeHTML(namaPapanPeringkat())}</span> Telah Tercatat di Papan Peringkat!`);
     } else {
         setSaveStatusText('Menyimpan skor ke Papan Peringkat...');
         await saveScoreToLeaderboard();
@@ -129,7 +136,7 @@ function openFeedbackModalManual() {
     document.getElementById('modalTitle').innerHTML = `
         <span style="display:inline-flex;align-items:center;gap:8px;">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            Bantu Kami Lebih Baik! (Agen ${escapeHTML(currentMaskedUser)})
+            Bantu Kami Lebih Baik! (${escapeHTML(namaPapanPeringkat())})
         </span>
     `;
     const statusSkor = scoreSaveStatus === 'saved'

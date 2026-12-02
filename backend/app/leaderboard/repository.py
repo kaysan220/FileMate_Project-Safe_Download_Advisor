@@ -1,13 +1,63 @@
 # =====================================================================
-# REPOSITORY SKOR — semua query SQL tabel `scores`
+# REPOSITORY SKOR — semua query SQL tabel `scores` & penghitung peserta
 # Selalu memakai parameter (?) -> aman dari SQL Injection.
 # =====================================================================
 from ..common.waktu import cap_waktu
 from ..db import get_db
 from ..scoring.calculator import KATEGORI_VALID, kategori_risiko
 
+MAKS_PESERTA = 999
+LIMIT_LEADERBOARD = 15
+_KUNCI_PESERTA = "jumlah_peserta"
 
-def simpan_skor(nama_anonim, skor, waktu, kategori):
+
+class PesertaPenuhError(Exception):
+    """Nomor peserta sudah mencapai MAKS_PESERTA; admin harus reset jumlah peserta."""
+
+
+def format_kode_peserta(nomor):
+    return f"peserta-{int(nomor):03d}"
+
+
+def ambil_nomor_peserta():
+    """
+    Memberi nomor urut peserta berikutnya (sesuai urutan mulai simulasi) secara atomik.
+    Melempar PesertaPenuhError bila sudah MAKS_PESERTA peserta.
+    """
+    db = get_db()
+    # INSERT/UPDATE pertama mengunci tulis database sampai commit, jadi dua peserta
+    # yang mulai bersamaan tidak mungkin mendapat nomor yang sama.
+    try:
+        db.execute("INSERT OR IGNORE INTO pengaturan (kunci, nilai) VALUES (?, 0)", (_KUNCI_PESERTA,))
+        naik = db.execute(
+            "UPDATE pengaturan SET nilai = nilai + 1 WHERE kunci = ? AND nilai < ?",
+            (_KUNCI_PESERTA, MAKS_PESERTA),
+        ).rowcount
+        nomor = db.execute("SELECT nilai FROM pengaturan WHERE kunci = ?", (_KUNCI_PESERTA,)).fetchone()[0]
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    if not naik:
+        raise PesertaPenuhError(f"Peserta sudah maksimal {MAKS_PESERTA}, harap reset jumlah peserta.")
+    return format_kode_peserta(nomor)
+
+
+def jumlah_peserta():
+    row = get_db().execute("SELECT nilai FROM pengaturan WHERE kunci = ?", (_KUNCI_PESERTA,)).fetchone()
+    return row[0] if row else 0
+
+
+def reset_jumlah_peserta():
+    """Nomor peserta berikutnya kembali ke peserta-001 (dipanggil saat Reset Leaderboard). Mengembalikan jumlah sebelumnya."""
+    db = get_db()
+    sebelum = jumlah_peserta()
+    db.execute("DELETE FROM pengaturan WHERE kunci = ?", (_KUNCI_PESERTA,))
+    db.commit()
+    return sebelum
+
+
+def simpan_skor(nama_anonim, skor, waktu, kategori, kode_peserta=None):
     skor = max(0, min(100, int(skor)))
     # Kategori tidak dikenal -> dihitung ulang dari skor (daftar putih, bukan percaya input)
     kategori = kategori if kategori in KATEGORI_VALID else kategori_risiko(skor)
@@ -15,20 +65,22 @@ def simpan_skor(nama_anonim, skor, waktu, kategori):
     db.execute(
         # created_at diisi dari Python (WIB, detik-menit-jam & tanggal-bulan-tahun),
         # bukan DEFAULT SQLite yang mengikuti jam server (bisa UTC).
-        "INSERT INTO scores (nama_anonim, skor, waktu, kategori_risiko, created_at) VALUES (?, ?, ?, ?, ?)",
-        (nama_anonim, skor, waktu, kategori, cap_waktu()),
+        "INSERT INTO scores (kode_peserta, nama_anonim, skor, waktu, kategori_risiko, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (kode_peserta, nama_anonim, skor, waktu, kategori, cap_waktu()),
     )
     db.commit()
 
 
-def top_skor(limit=6):
+def top_skor(limit=LIMIT_LEADERBOARD):
+    # Leaderboard menampilkan nomor peserta (peserta-001); data lama tanpa nomor -> nama pseudo.
     rows = get_db().execute(
-        "SELECT nama_anonim, skor, waktu, kategori_risiko FROM scores "
+        "SELECT kode_peserta, nama_anonim, skor, waktu, kategori_risiko FROM scores "
         "ORDER BY skor DESC, waktu ASC, id ASC LIMIT ?",
-        (max(1, min(100, int(limit))),),
+        (max(1, min(LIMIT_LEADERBOARD, int(limit))),),
     ).fetchall()
     return [
-        {"name": r["nama_anonim"], "score": r["skor"], "time": r["waktu"], "risk": r["kategori_risiko"]}
+        {"name": r["kode_peserta"] or r["nama_anonim"], "score": r["skor"], "time": r["waktu"], "risk": r["kategori_risiko"]}
         for r in rows
     ]
 
@@ -45,7 +97,7 @@ def statistik_skor():
 
 def semua_skor():
     return get_db().execute(
-        "SELECT id, nama_anonim, skor, waktu, kategori_risiko, created_at FROM scores ORDER BY id"
+        "SELECT id, kode_peserta, nama_anonim, skor, waktu, kategori_risiko, created_at FROM scores ORDER BY id"
     ).fetchall()
 
 

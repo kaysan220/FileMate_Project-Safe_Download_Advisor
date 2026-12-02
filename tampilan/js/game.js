@@ -18,6 +18,7 @@ let secondsElapsed = 0;
 let sessionTimerInterval = null;
 let currentAgentRawName = '';
 let currentAgentMaskedName = 'A****M';
+let currentParticipantCode = '';   // peserta-001 dst. (diberikan server sesuai urutan mulai)
 let isNavigatingIntentionally = false;
 let gameRequestBusy = false;
 let ransomTimerInterval = null;
@@ -131,7 +132,7 @@ function promptAgentNameAtStart() {
     `;
     document.getElementById('modalContent').innerHTML = `
         <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55; margin-bottom: 14px;">
-            Sebelum memulai 3 Kasus Investigasi, masukkan nama panggilanmu. Demi privasi, namamu akan <strong>otomatis disamarkan (Pseudonimisasi)</strong> pada Papan Peringkat.
+            Sebelum memulai 3 Kasus Investigasi, masukkan nama panggilanmu. Demi privasi, namamu <strong>otomatis disamarkan (Pseudonimisasi)</strong> dan di Papan Peringkat kamu tampil sebagai <strong>nomor peserta</strong> sesuai urutan mulai (contoh: <span class="mono">peserta-001</span>).
         </p>
         <div style="background: var(--bg-subtle); padding: 14px; border-radius: 10px; border: 1px solid var(--border-color);">
             <label style="font-size: 0.78rem; color: var(--text-muted); display: block; margin-bottom: 6px;">
@@ -139,7 +140,7 @@ function promptAgentNameAtStart() {
             </label>
             <input type="text" id="startAgentInput" class="pin-input-clean" maxlength="18" placeholder="Ketik nama panggilanmu (contoh: Fardan)..." value="" autocomplete="off" oninput="updateLiveMaskedPreview(this.value)" onkeydown="if(event.key==='Enter') confirmStartAgentSession()">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 0.8rem;">
-                <span style="color: var(--text-muted);">Tampilan di Papan Peringkat:</span>
+                <span style="color: var(--text-muted);">Nama yang disimpan (disamarkan):</span>
                 <strong id="liveMaskedPreview" class="mono" style="color: var(--safe); background: var(--safe-soft); padding: 2px 10px; border-radius: 4px;">${escapeHTML(initialMasked)}</strong>
             </div>
         </div>
@@ -185,12 +186,19 @@ async function confirmStartAgentSession() {
 
     if (!hasil.ok || !hasil.body.data) {
         if (btn) { btn.disabled = false; btn.innerHTML = 'Mulai Investigasi Sekarang &rarr;'; }
+        // 409 = nomor peserta sudah mencapai 999 -> popup, admin harus reset jumlah peserta
+        if (hasil.status === 409) {
+            showParticipantLimitPopup(hasil.body.message);
+            return;
+        }
         if (err) err.textContent = hasil.body.message || 'Gagal memulai sesi. Pastikan server Python berjalan.';
         return;
     }
 
     const data = hasil.body.data;
     sessionId = data.session_id;
+    currentParticipantCode = data.participant_code || '';
+    localStorage.setItem('filemate_participant_code', currentParticipantCode);
     localStorage.setItem('filemate_session_id', sessionId);
     sessionScenarios = {};
     data.scenarios.forEach((scen, index) => {
@@ -200,7 +208,7 @@ async function confirmStartAgentSession() {
     setScore(data.current_score);
 
     const agentBadge = document.getElementById('agentNameIndicator');
-    if (agentBadge) agentBadge.textContent = currentAgentMaskedName;
+    if (agentBadge) agentBadge.textContent = currentParticipantCode || currentAgentMaskedName;
 
     const closeBtn = document.getElementById('modalCloseBtn');
     if (closeBtn) closeBtn.style.display = '';
@@ -208,6 +216,21 @@ async function confirmStartAgentSession() {
     switchScenario(1);
     closeModal();
     startSessionTimer();
+}
+
+function showParticipantLimitPopup(pesan) {
+    document.getElementById('modalTitle').innerHTML = `${GAME_SVGS.alert} Kuota Peserta Penuh`;
+    document.getElementById('modalContent').innerHTML = `
+        <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.6;">
+            <strong style="color: var(--danger);">${escapeHTML(pesan || 'Peserta sudah maksimal 999, harap reset jumlah peserta.')}</strong><br><br>
+            Hubungi admin Satgas untuk menekan <strong>Reset Leaderboard</strong> di Menu Satgas. Reset ini menghapus semua skor di database dan mengembalikan nomor peserta dari nol (<span class="mono">peserta-001</span>). Setelah itu, coba mulai simulasi lagi.
+        </p>
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="proceedNavigation('index.html')">Ke Beranda</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="promptAgentNameAtStart()">Coba Lagi</button>
+        </div>
+    `;
+    document.getElementById('modalBackdrop').classList.add('open');
 }
 
 function confirmRestartSimulation(targetUrl = 'play.html') {

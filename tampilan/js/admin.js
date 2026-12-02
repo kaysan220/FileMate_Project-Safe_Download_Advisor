@@ -11,6 +11,7 @@
      GET  /api/admin/feedback?limit=        -> daftar masukan responden
      GET  /api/admin/export/<scores|feedback> -> unduh CSV
      POST /api/admin/clear/<scores|feedback>  -> kosongkan data di server
+                                                (scores juga mereset nomor peserta ke peserta-001)
 
    Browser hanya mengirim SHA-256(password), tidak pernah password asli.
    Login berhasil -> server memberi cookie sesi (HttpOnly, tidak bisa dibaca JS).
@@ -560,10 +561,15 @@ function adminKonfirmasiKosongkan(jenis) {
     const info = ADMIN_JENIS_DATA[jenis];
     if (!info) return;
     const lainnya = jenis === 'scores' ? ADMIN_JENIS_DATA.feedback.label : ADMIN_JENIS_DATA.scores.label;
+    // Reset Leaderboard = reset semua dari nol: skor di database dihapus + nomor peserta kembali ke peserta-001
+    const isiKonfirmasi = `Apakah kamu yakin ingin menghapus seluruh data <strong>${escapeHTML(info.label)}</strong> di server?
+            Data yang sudah dihapus tidak bisa dikembalikan, jadi unduh CSV-nya dulu jika masih dibutuhkan.` +
+        (jenis === 'scores'
+            ? `<br>Jumlah peserta juga direset dari nol, peserta berikutnya mulai lagi dari <strong class="mono">peserta-001</strong>.`
+            : '');
     adminBukaModal(`${ADMIN_SVGS.alert} Konfirmasi Reset ${info.pendek}`, `
         <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">
-            Apakah kamu yakin ingin menghapus seluruh data <strong>${escapeHTML(info.label)}</strong> di server?
-            Data yang sudah dihapus tidak bisa dikembalikan, jadi unduh CSV-nya dulu jika masih dibutuhkan.<br>
+            ${isiKonfirmasi}<br>
             <span style="font-size: 0.8rem; color: var(--text-muted);">(Catatan: data ${escapeHTML(lainnya)} tidak ikut terhapus).</span>
         </p>
         ${adminFooter(`
@@ -586,7 +592,9 @@ async function adminKosongkan(jenis) {
 
     if (jenis === 'scores' && typeof renderHomeLeaderboard === 'function') renderHomeLeaderboard();
     const jumlah = Number(hasil.body.data && hasil.body.data.deleted) || 0;
-    showToastNotification(`<strong style="color: var(--safe);">${escapeHTML(info.pendek)} di server berhasil dikosongkan (${jumlah} data dihapus).</strong>`);
+    const pesan = `${info.pendek} di server berhasil dikosongkan (${jumlah} data dihapus).` +
+        (jenis === 'scores' ? ' Jumlah peserta kembali ke nol (berikutnya peserta-001).' : '');
+    showToastNotification(`<strong style="color: var(--safe);">${escapeHTML(pesan)}</strong>`);
     openFeedbackViewer();
 }
 
