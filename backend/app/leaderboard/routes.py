@@ -1,7 +1,7 @@
 # =====================================================================
 # RUTE LEADERBOARD & STATISTIK DASHBOARD
 #   GET  /api/leaderboard?limit=6      (tampilan/js/leaderboard.js)
-#   GET  /api/dashboard-stats          (tampilan/js/common.js)
+#   GET  /api/dashboard-stats          (tampilan/js/dashboard.js)
 # Skor HANYA masuk lewat POST /api/session/<sid>/save (simulation/routes.py),
 # dengan skor hasil hitungan server. POST /api/submit-score (skor dari browser)
 # sudah DIHAPUS (SECURITY.md K-03).

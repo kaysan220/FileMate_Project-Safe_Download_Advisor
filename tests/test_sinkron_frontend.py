@@ -5,7 +5,7 @@
 #     python -m unittest tests.test_sinkron_frontend -v
 #
 # Endpoint yang dipanggil frontend (tampilan/js/):
-#     GET  /api/dashboard-stats             (common.js)
+#     GET  /api/dashboard-stats             (dashboard.js)
 #     GET  /api/leaderboard                 (leaderboard.js)
 #     POST /api/session/start               (game.js)  -> skenario TANPA kunci jawaban
 #     POST /api/session/<sid>/inspect       (game.js)  {file_id, tool}
@@ -50,7 +50,7 @@ from backend.app.scoring.calculator import kategori_risiko, nilai  # noqa: E402
 from backend.app.simulation import linux_utils  # noqa: E402
 
 SKENARIO_JSON = os.path.join(ROOT, "data", "skenario.json")
-SCENARIO_DATA_JS = os.path.join(ROOT, "tampilan", "js", "scenario_data.js")
+TEAM_DATA_JS = os.path.join(ROOT, "tampilan", "js", "team_data.js")
 DUMMY_DIR = os.path.join(ROOT, "data", "dummy_files")
 
 
@@ -72,7 +72,7 @@ class _DasarServer(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------
-# Endpoint yang dipanggil frontend (game.js, result.js, leaderboard.js, common.js)
+# Endpoint yang dipanggil frontend (game.js, result.js, leaderboard.js, dashboard.js)
 # ---------------------------------------------------------------------
 class TesKontrakFrontend(_DasarServer):
     # Mengisi papan peringkat langsung lewat repository — untuk tes urutan/limit/statistik.
@@ -186,7 +186,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(self.kirim_feedback_sesi(sid, "Pesan yang benar").status_code, 201)
 
     # ---------------- /api/dashboard-stats ----------------
-    def test_dashboard_stats_sesuai_common_js(self):
+    def test_dashboard_stats_sesuai_dashboard_js(self):
         self.isi_skor("Rohit", 90, "01:00")
         self.isi_skor("Yazid", 45, "02:00")
         st = self.client.get("/api/dashboard-stats").get_json()
@@ -194,7 +194,7 @@ class TesKontrakFrontend(_DasarServer):
             bank = json.load(f)
         semua_file = [fl for daftar in bank.values() for s in daftar for fl in s["files"]]
         malware = sum(1 for fl in semua_file if fl["isMalware"])
-        # field yang dibaca tampilkanStatistik() di common.js
+        # field yang dibaca tampilkanStatistik() di dashboard.js
         self.assertEqual(
             {k: st[k] for k in ("total_skenario", "total_file", "total_malware", "total_aman",
                                 "total_sesi", "rata_rata_skor")},
@@ -536,13 +536,13 @@ class TesDataSinkron(unittest.TestCase):
                 bocor = [t[:40] for t in rahasia if len(t) >= 20 and t in isi]
                 self.assertEqual(bocor, [], "Teks kunci jawaban ditemukan di frontend")
 
-    @unittest.skipUnless(shutil.which("node"), "Butuh Node.js untuk membaca scenario_data.js")
-    def test_scenario_data_js_hanya_profil_tim(self):
+    @unittest.skipUnless(shutil.which("node"), "Butuh Node.js untuk membaca team_data.js")
+    def test_team_data_js_hanya_profil_tim(self):
         skrip = ("const fs=require('fs');"
                  "const s=fs.readFileSync(process.argv[1],'utf8');"
                  "process.stdout.write(JSON.stringify(new Function(s+'\\n;return [typeof SATGAS_TEAM, "
                  "typeof SCENARIO_BANK];')()));")
-        hasil = subprocess.run(["node", "-e", skrip, SCENARIO_DATA_JS], capture_output=True,
+        hasil = subprocess.run(["node", "-e", skrip, TEAM_DATA_JS], capture_output=True,
                                text=True, encoding="utf-8", timeout=30, check=True)
         self.assertEqual(json.loads(hasil.stdout), ["object", "undefined"])
 
