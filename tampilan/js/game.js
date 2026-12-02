@@ -163,6 +163,8 @@ function promptAgentNameAtStart() {
 function updateLiveMaskedPreview(val) {
     const prev = document.getElementById('liveMaskedPreview');
     if (prev) prev.textContent = maskAgentName(val || 'Anonim');
+    const err = document.getElementById('startAgentError');
+    if (err) err.textContent = '';
 }
 
 async function confirmStartAgentSession() {
@@ -170,8 +172,14 @@ async function confirmStartAgentSession() {
     const inp = document.getElementById('startAgentInput');
     const btn = document.getElementById('btnStartAgent');
     const err = document.getElementById('startAgentError');
-    const rawVal = (inp ? inp.value.trim() : '') || 'Anonim';
-    currentAgentRawName = rawVal.replace(/[<>"'&]/g, '');
+    const rawVal = (inp ? inp.value.trim() : '').replace(/[<>"'&]/g, '');
+    // Nama wajib diisi & minimal mengandung 1 huruf (bukan hanya angka/simbol)
+    if (!/\p{L}/u.test(rawVal)) {
+        if (err) err.textContent = 'Mohon masukkan nama';
+        if (inp) inp.focus();
+        return;
+    }
+    currentAgentRawName = rawVal;
     currentAgentMaskedName = maskAgentName(currentAgentRawName);
 
     // Nama disimpan hanya untuk mengisi otomatis form & dikirim saat menyimpan skor
