@@ -1,9 +1,8 @@
 /* =========================================================================
-   SCENARIO_DATA.JS - Data Tampilan yang Aman Dikirim ke Browser
-   - SATGAS_TEAM : profil tim untuk pop-up "Profil Tim Pengembang".
-   - Bank soal (SCENARIO_BANK) SUDAH DIPINDAH ke server: data/skenario.json.
-     Kunci jawaban (isMalware, payloadStatus, hint, ending) tidak boleh
-     ditulis di file ini lagi - game.js mengambil soal lewat /api/session/start.
+   TEAM_DATA.JS - Profil Tim untuk pop-up "Profil Tim Pengembang"
+   - SATGAS_TEAM dibaca openTeamCredits() di common.js.
+   - Bank soal TIDAK ada di frontend: soal & kunci jawaban hanya di server
+     (data/skenario.json), diambil game.js lewat /api/session/start.
    ========================================================================= */
 
 const SATGAS_TEAM = [

@@ -7,6 +7,8 @@
 # - Yang disimpan HANYA hash-nya, ke baris ADMIN_RECOVERY_HASH di file .env:
 #   PBKDF2-SHA256 + salt acak dari SHA-256(password) — SHA-256 itu sama dengan
 #   yang dikirim tampilan/js/admin.js. Password asli tidak pernah ditulis.
+#   Fungsi hash & jumlah iterasinya diambil langsung dari backend/app/admin/auth.py,
+#   jadi format yang ditulis skrip ini selalu sama dengan yang dicek server.
 # - Jika SECRET_KEY belum ada di .env, sekalian dibuatkan kunci acak agar
 #   login admin tidak hilang setiap server restart.
 # - Server harus di-restart setelah menjalankan skrip ini.
@@ -18,19 +20,13 @@ import os
 import secrets
 import sys
 
-# File .env di root proyek (backend/atur_password_cadangan.py -> naik 2 tingkat).
-# Sengaja dihitung sendiri agar skrip ini tidak perlu memuat aplikasi Flask.
-ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# Hanya mengimpor fungsi; aplikasi Flask tidak dibuat / dijalankan.
+from app.admin.auth import buat_recovery_hash  # noqa: E402,F401  (dipakai juga oleh tes)
+from app.config import ENV_PATH  # noqa: E402  (file .env di root proyek)
+
 MIN_PANJANG = 12
-
-
-def buat_recovery_hash(client_hash, iterasi=200_000):
-    """pbkdf2_sha256$<iterasi>$<salt>$<hash> — format yang dibaca admin/auth.py.
-    (Disalin di sini agar skrip tidak perlu memuat aplikasi Flask; iterasi harus
-    sama dengan PBKDF2_ITERASI di backend/app/admin/auth.py.)"""
-    salt = secrets.token_hex(16)
-    hasil = hashlib.pbkdf2_hmac("sha256", client_hash.encode(), bytes.fromhex(salt), iterasi).hex()
-    return f"pbkdf2_sha256${iterasi}${salt}${hasil}"
 
 
 def _baca_baris(path):

@@ -172,7 +172,7 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 | ID | Tingkat | Status | Temuan | Rekomendasi |
 |----|---------|--------|--------|-------------|
 | K-01 | **Tinggi** | Ditutup | PIN maintainer pernah ditulis langsung di `tampilan/js/admin.js` dan dicek di browser. | Sudah: `admin.js` memakai `/api/admin/*` (S-09) dan `main.js` (salinan lama berisi PIN) dihapus. PIN lama masih ada di riwayat git tetapi tidak berfungsi lagi. |
-| K-02 | **Tinggi** | Ditutup | `tampilan/js/scenario_data.js` pernah memuat `SCENARIO_BANK` lengkap dengan kunci jawaban. | Sudah: `SCENARIO_BANK` dihapus dari browser; `game.js` memakai `/api/session/*` (S-01). |
+| K-02 | **Tinggi** | Ditutup | `tampilan/js/scenario_data.js` (kini `team_data.js`) pernah memuat `SCENARIO_BANK` lengkap dengan kunci jawaban. | Sudah: `SCENARIO_BANK` dihapus dari browser; `game.js` memakai `/api/session/*` (S-01). |
 | K-03 | **Tinggi** | Ditutup | `/api/submit-score` & `/api/submit-feedback` pernah menerima skor dari browser. | Sudah: kedua endpoint dihapus; skor hanya lewat `/api/session/<sid>/save` (S-02). |
 | K-04 | Sedang | Ditutup | `payloadStatus` membocorkan jawaban. | Sekarang hanya dikirim lewat `/inspect` (X-Ray, per file) dan `/decide`. |
 | K-05 | Sedang | Ditutup | Di balik Nginx, `remote_addr` selalu IP proxy. | Sudah: ProxyFix + `PROXY_COUNT` (`__init__.py`), panduan di `NGINX_KEAMANAN_ADMIN.md`. |

@@ -46,7 +46,7 @@ karena frontend membacanya apa adanya.
 
 | Metode | Path | File rute (`backend/app/`) | Auth | Dipakai frontend |
 |--------|------|----------------------------|------|------------------|
-| GET    | `/api/dashboard-stats` | `leaderboard/routes.py` | – | `common.js` |
+| GET    | `/api/dashboard-stats` | `leaderboard/routes.py` | – | `dashboard.js` |
 | GET    | `/api/leaderboard?limit=<n>` | `leaderboard/routes.py` | – | `leaderboard.js` |
 | POST   | `/api/session/start` | `simulation/routes.py` | – | `game.js` |
 | POST   | `/api/session/<sid>/inspect` | `simulation/routes.py` | sid | `game.js` |
@@ -80,7 +80,7 @@ karena frontend membacanya apa adanya.
 ## 3. Data Publik
 
 ### 3.1 `GET /api/dashboard-stats`
-Dipakai `common.js`. Jika server mati, frontend menampilkan "–".
+Dipakai `dashboard.js`. Jika server mati, frontend menampilkan "–".
 
 **Respons `200`** — *objek langsung* (angka bank soal per 01/12/2026)
 ```json

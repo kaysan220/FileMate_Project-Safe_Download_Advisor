@@ -13,7 +13,7 @@ pip install -r backend/requirements.txt
 
 Tes memakai `unittest` bawaan Python (tanpa pytest). Setiap tes membuat database SQLite dan file
 admin di folder sementara, jadi `data/filemate.db` dan `data/admin_*.json` asli **tidak tersentuh**.
-Node.js (opsional) dipakai untuk memastikan `scenario_data.js` tidak lagi berisi bank soal; jika
+Node.js (opsional) dipakai untuk memastikan `team_data.js` tidak lagi berisi bank soal; jika
 tidak ada, tes itu otomatis di-skip.
 
 ---
@@ -38,7 +38,7 @@ Rincian `test_sinkron_frontend.py`:
 
 | Kelas | Yang diuji |
 |-------|------------|
-| `TesKontrakFrontend` (14) | Request **persis seperti `game.js` / `result.js` / `leaderboard.js` / `common.js`**: alur main sampai simpan & feedback, kunci jawaban tidak terkirim di awal, `/inspect`, batas simpan per IP, sanitasi nama & feedback, urutan & limit leaderboard, statistik dashboard, endpoint lama `/api/submit-*` menjawab 404, cap waktu di ekspor CSV |
+| `TesKontrakFrontend` (14) | Request **persis seperti `game.js` / `result.js` / `leaderboard.js` / `dashboard.js`**: alur main sampai simpan & feedback, kunci jawaban tidak terkirim di awal, `/inspect`, batas simpan per IP, sanitasi nama & feedback, urutan & limit leaderboard, statistik dashboard, endpoint lama `/api/submit-*` menjawab 404, cap waktu di ekspor CSV |
 | `TesAdmin` (3) | Menu Satgas: buat password, login, logout, `401` tanpa login, ekspor CSV ber-BOM, kosongkan data, penundaan setelah 5x password salah, password disimpan sebagai PBKDF2 |
 | `TesUtilitasLinuxAPI` (4) | `/api/hash` & `/api/inspect`: nama berbahaya `400`, hash sama dengan isi file, field respons, perintah gagal `503` tanpa detail |
 | `TesLogika` (5) | `nilai()`, batas `kategori_risiko()`, `sensor_nama()` (termasuk idempoten), `sanitasi_teks_csv()` |

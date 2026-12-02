@@ -70,7 +70,7 @@ Sistem terdiri dari dua bagian:
 │   game.js        → /api/session/*         (soal & penilaian di server)    │
 │   result.js      → /api/session/<sid>/result, /save, /feedback            │
 │   leaderboard.js → GET /api/leaderboard                                   │
-│   common.js      → GET /api/dashboard-stats                               │
+│   dashboard.js   → GET /api/dashboard-stats                               │
 │   admin.js       → /api/admin/*           (menu Satgas, cookie sesi)      │
 │   inspector.js   → scanner lokal, file TIDAK dikirim ke server            │
 └──────────────────────────────────┬───────────────────────────────────────┘
@@ -155,7 +155,7 @@ FileMate/
 | File | Kegunaan |
 |------|----------|
 | `wsgi.py` | Titik masuk server. Pengembangan: `python backend/wsgi.py` (http://127.0.0.1:5000). Produksi: `gunicorn --chdir backend -w 1 --threads 4 wsgi:app`. Mode debug hanya jika `FLASK_DEBUG=1`. |
-| `atur_password_cadangan.py` | Skrip CLI: password cadangan diketik tersembunyi (min. 12 karakter) + konfirmasi, SHA-256-nya disimpan ke `.env`, sekaligus menambah `SECRET_KEY` acak bila belum ada. Tidak memuat Flask. |
+| `atur_password_cadangan.py` | Skrip CLI: password cadangan diketik tersembunyi (min. 12 karakter) + konfirmasi, hash PBKDF2-nya disimpan ke `.env`, sekaligus menambah `SECRET_KEY` acak bila belum ada. Fungsi hash diambil dari `app/admin/auth.py` (tidak ada salinan terpisah); aplikasi Flask tidak dijalankan. |
 | `requirements.txt` | Flask 3.x dan gunicorn (hanya non-Windows). |
 
 ### 5.2 `backend/app/` — inti aplikasi
@@ -213,22 +213,25 @@ FileMate/
 
 ### 5.8 `page/` dan `tampilan/` — frontend
 
-Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `scenario_data.js`,
+Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `team_data.js`,
 `api.js`, `common.js`, `admin.js`, ditambah script khusus halaman:
 
 | Halaman | Script khusus | Kegunaan |
 |---------|---------------|----------|
-| `dashboard.html` | – | Ikhtisar & statistik (`/api/dashboard-stats`). Halaman awal. |
+| `dashboard.html` | `dashboard.js` | Ikhtisar & statistik (`/api/dashboard-stats`). Halaman awal. |
 | `index.html` | `inspector.js`, `leaderboard.js` | Beranda: scanner lokal + papan peringkat. |
-| `play.html` | `game.js` | Lab simulasi 3 kasus. |
+| `play.html` | `forensic_desk.js`, `game.js` | Lab simulasi 3 kasus. |
 | `result.html` | `result.js` | Evaluasi akhir, simpan skor, form masukan. |
-| `guide.html` | – | Panduan verifikasi + generator perintah per OS. |
+| `guide.html` | `guide.js` | Panduan verifikasi + generator perintah per OS. |
 
 | File | Kegunaan |
 |------|----------|
 | `js/api.js` | `apiFetchJSON()` & `apiKirimJSON()`: pembungkus `fetch`; membersihkan data `localStorage` versi lama. |
-| `js/common.js` | `escapeHTML`, tema terang/gelap, toast, animasi, statistik dashboard (server mati → "–"), modal profil tim. |
-| `js/scenario_data.js` | `SATGAS_TEAM` (profil tim). Tidak berisi bank soal. |
+| `js/common.js` | Dipakai semua halaman: `escapeHTML`, tema terang/gelap, tombol Dashboard di navbar, toast, modal profil tim. |
+| `js/team_data.js` | `SATGAS_TEAM` (profil tim). Tidak berisi bank soal. |
+| `js/dashboard.js` | Khusus dashboard: scroll reveal, hero X-Ray curtain, statistik dari `/api/dashboard-stats` (server mati → "–"). |
+| `js/guide.js` | Khusus panduan: tab OS, salin perintah, command builder, animasi kartu & tabel magic bytes. |
+| `js/forensic_desk.js` | Engine visual 2D lab simulasi (meja X-Ray & pencocok segel SHA-256), dipanggil `game.js`. |
 | `js/inspector.js` | Scanner beranda: magic bytes & SHA-256 dihitung di browser (Web Crypto). |
 | `js/leaderboard.js` | Merender papan peringkat dari server. |
 | `js/game.js` | Engine lab simulasi; semua penilaian lewat `/api/session/*`. |
@@ -298,7 +301,7 @@ POST /api/session/<sid>/feedback  {message}  → simpan 1x ke tabel feedback (in
 | POST | `/api/session/<sid>/save` | `simulation/routes.py` | `result.js` |
 | POST | `/api/session/<sid>/feedback` | `simulation/routes.py` | `result.js` |
 | GET | `/api/leaderboard` | `leaderboard/routes.py` | `leaderboard.js` |
-| GET | `/api/dashboard-stats` | `leaderboard/routes.py` | `common.js` |
+| GET | `/api/dashboard-stats` | `leaderboard/routes.py` | `dashboard.js` |
 | GET | `/api/inspect?file=` | `simulation/routes.py` | – |
 | GET | `/api/hash?file=` | `simulation/routes.py` | – |
 | GET/POST | `/api/admin/status`, `setup`, `login`, `recovery`, `reset`, `logout` | `admin/routes.py` | `admin.js` |
@@ -413,6 +416,7 @@ Ringkasan saja; detail tiap langkah ada di riwayat git.
 | 21/11/2026 | Sinkronisasi backend ↔ frontend, `linux_utils.py` ditulis ulang mengikuti tes, file dummy dilengkapi, tes sinkronisasi ditambah | Kedua server menjawab sama untuk frontend |
 | 01/12/2026 | `/api/submit-score` & `/api/submit-feedback` dihapus permanen; cap waktu WIB (`common/waktu.py`); bank soal 10 skenario / 47 file | Skor hanya lewat sesi; data ekspor mencatat jam & tanggal |
 | 01/12/2026 | **Penyatuan backend.** `app.py` dihapus; modul `core/` yang masih dibutuhkan dipindah (`admin_auth.py` → `admin/auth.py`, `linux_utils.py` → `simulation/linux_utils.py`, `proxy.py` → `__init__.py`, `env.py` → `config.py`, `atur_password_cadangan.py` → `backend/`); `core/algorithms.py` & `core/admin_data.py` (versi CSV) dihapus karena sudah ada padanannya di `backend/`; CSV lama & impor CSV dihapus; dokumen arsitektur & panduan digabung | Satu sumber kode & data, struktur lebih mudah dibaca |
+| 02/12/2026 | **Perapian frontend.** `common.js` (±1000 baris) dipecah: `common.js` (semua halaman), `dashboard.js`, `guide.js`, `forensic_desk.js`; `scenario_data.js` diganti nama `team_data.js`; `atur_password_cadangan.py` memakai `buat_recovery_hash` dari `admin/auth.py` (bukan salinan) | Tiap halaman hanya memuat kode yang dipakainya; iterasi PBKDF2 tidak bisa lagi berbeda antara skrip & server |
 
 ---
 
