@@ -50,8 +50,8 @@ class Config:
     # --- Rahasia (WAJIB diisi di .env saat deploy) ---
     # Kosong -> kunci acak dibuat tiap server start (admin perlu login ulang setelah restart).
     SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-    # Password admin TIDAK di .env: dibuat lewat menu Satgas (Ctrl+Shift+L) dan disimpan
-    # sebagai hash di data/admin_password.json (lihat admin/auth.py).
+    # Password admin: hash-nya di .env (ADMIN_PASSWORD_HASH), diatur HANYA lewat
+    # `python backend/atur_password_admin.py` di server (lihat admin/auth.py).
 
     # --- Cookie sesi admin ---
     SESSION_COOKIE_HTTPONLY = True        # cookie tidak bisa dibaca JavaScript

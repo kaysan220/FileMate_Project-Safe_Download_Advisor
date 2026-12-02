@@ -249,13 +249,12 @@ Hilang saat restart.
 
 ## 4. Data Admin (file JSON, tidak boleh di-commit)
 
-Dikelola `backend/app/admin/auth.py`. Lokasi bisa diganti lewat env `ADMIN_PASSWORD_PATH` /
-`ADMIN_LOCK_PATH` (dipakai tes).
+Dikelola `backend/app/admin/auth.py`. Lokasi bisa diganti lewat env `ADMIN_LOCK_PATH` (dipakai tes).
+Hash password admin tidak disimpan di `data/`, melainkan di `ADMIN_PASSWORD_HASH` (`.env`), diatur lewat `python backend/atur_password_admin.py`.
 
 | File | Isi |
 |------|-----|
-| `data/admin_password.json` | `algoritma`, `iterasi` (200000), `salt`, `hash` PBKDF2, `diperbarui` |
-| `data/admin_lock.json` | hitungan password salah per IP & global, waktu tunda, percobaan password cadangan |
+| `data/admin_lock.json` | hitungan password salah per IP & global, waktu tunda (IP dengan ≥ 35 salah = diblokir) |
 
 ---
 

@@ -1,7 +1,7 @@
-# Rahasia server (hash password cadangan admin, SECRET_KEY) — jangan di-commit
+# Rahasia server (hash password admin, SECRET_KEY) — jangan di-commit
 .env
 .env.tmp
-# Hash password maintainer — dibuat otomatis lewat menu admin
+# Hash password maintainer versi lama (sekarang di .env) — jangan di-commit jika masih ada
 data/admin_password.json
 data/admin_password.json.tmp
 # Status penundaan login admin (jumlah password salah)

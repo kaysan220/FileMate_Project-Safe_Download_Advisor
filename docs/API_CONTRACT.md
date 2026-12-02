@@ -35,10 +35,10 @@ karena frontend membacanya apa adanya.
 | 405  | Metode HTTP salah |
 | 409  | Data sudah dikunci / sudah dikirim / password admin sudah/belum dibuat |
 | 413  | Body terlalu besar |
-| 423  | Login admin ditutup, wajib password cadangan |
+| 423  | Login admin dari IP ini diblokir (dibuka tim backend di server) |
 | 429  | Terlalu banyak percobaan / kiriman |
 | 500  | Error server (detail hanya di log server) |
-| 503  | Server penuh (sesi) / perintah Linux gagal / password cadangan belum diatur |
+| 503  | Server penuh (sesi) / perintah Linux gagal / password admin belum diatur di server |
 
 ---
 
@@ -59,10 +59,7 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/inspect?file=<nama>` | `simulation/routes.py` | – | – |
 | GET    | `/api/hash?file=<nama>` | `simulation/routes.py` | – | – |
 | GET    | `/api/admin/status` | `admin/routes.py` | – | `admin.js` |
-| POST   | `/api/admin/setup` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/login` | `admin/routes.py` | – | `admin.js` |
-| POST   | `/api/admin/recovery` | `admin/routes.py` | – | `admin.js` |
-| POST   | `/api/admin/reset` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/logout` | `admin/routes.py` | – | `admin.js` |
 | GET    | `/api/admin/feedback?limit=<n>` | `admin/routes.py` | admin | `admin.js` |
 | GET    | `/api/admin/export/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
@@ -265,19 +262,17 @@ Di Windows/macOS (pengembangan): `mime_linux: null` dan
 ## 6. Admin (Maintainer)
 
 Rute di `backend/app/admin/routes.py`, logika di `backend/app/admin/auth.py`. Frontend mengirim
-**SHA-256(password)**, bukan password asli; server menyimpan PBKDF2-SHA256 (200.000 iterasi + salt)
-di `data/admin_password.json`. Login berhasil → cookie sesi `is_admin` (`HttpOnly`, `SameSite=Strict`),
+**SHA-256(password)**, bukan password asli; `.env` server hanya berisi PBKDF2-SHA256 (200.000 iterasi + salt)
+di `ADMIN_PASSWORD_HASH`. Web hanya bisa login: membuat, mengganti, dan lupa password hanya lewat
+`python backend/atur_password_admin.py` di server. Login berhasil → cookie sesi `is_admin` (`HttpOnly`, `SameSite=Strict`),
 berakhir setelah 30 menit tidak aktif atau 8 jam sejak login.
 
 Selama penundaan aktif, **semua** `/api/admin/*` menjawab `429` (+ header `Retry-After`).
 
 | Endpoint | Request | Respons utama |
 |----------|---------|---------------|
-| `GET /status` | – | `200 { has_password, has_recovery, retry_after, require_recovery, failed_attempts, lock_scope }` |
-| `POST /setup` | `{ password_hash }` | `200 { logged_in: true }`; `409` sudah ada; `400` format hash |
-| `POST /login` | `{ password_hash }` | `200 { logged_in: true }`; `401` salah; `429` ditunda; `423` wajib cadangan; `409` belum dibuat |
-| `POST /recovery` | `{ recovery_hash }` | `200 { valid: true }`; `401`; `429`; `503` cadangan belum diatur |
-| `POST /reset` | `{ recovery_hash, new_password_hash }` | `200 { logged_in: true }`; `400`; `401`; `429`; `503` |
+| `GET /status` | – | `200 { has_password, retry_after, blocked, failed_attempts, lock_scope }` |
+| `POST /login` | `{ password_hash }` | `200 { logged_in: true }`; `401` salah; `429` ditunda; `423` IP diblokir; `503` password belum diatur di server |
 | `POST /logout` | – | `200 { logged_in: false }` |
 | `GET /feedback?limit=100` | – | `200 [ { kode_responden, inisial_anonim, skor, waktu_input, pesan } ]` (terbaru dulu, limit 1–1000) |
 | `GET /export/<scores\|feedback>` | – | file CSV UTF-8 + BOM; jenis lain `404` |

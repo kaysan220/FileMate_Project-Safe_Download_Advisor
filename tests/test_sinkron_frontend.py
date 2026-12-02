@@ -31,6 +31,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -62,10 +63,13 @@ class _DasarServer(unittest.TestCase):
         self.addCleanup(kiriman.reset_batas_kiriman)
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        for nama, berkas in (("PASSWORD_PATH", "admin_password.json"), ("LOCK_PATH", "admin_lock.json")):
-            p = mock.patch.object(auth, nama, os.path.join(self.tmp, berkas))
-            p.start()
-            self.addCleanup(p.stop)
+        p = mock.patch.object(auth, "LOCK_PATH", os.path.join(self.tmp, "admin_lock.json"))
+        p.start()
+        self.addCleanup(p.stop)
+        # Abaikan ADMIN_PASSWORD_HASH dari .env developer; tiap tes mengatur sendiri.
+        p = mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": ""})
+        p.start()
+        self.addCleanup(p.stop)
         self.db = os.path.join(self.tmp, "test.db")
         self.app = create_app({"TESTING": True, "DB_PATH": self.db})
         self.client = self.app.test_client()
@@ -341,18 +345,27 @@ class TesAdmin(_DasarServer):
     HASH_BENAR = hashlib.sha256(b"password-admin-uji").hexdigest()
     HASH_SALAH = hashlib.sha256(b"salah").hexdigest()
 
-    def login(self, h):
-        return self.client.post("/api/admin/login", json={"password_hash": h})
+    def login(self, h, ip="127.0.0.1"):
+        return self.client.post("/api/admin/login", json={"password_hash": h},
+                                environ_base={"REMOTE_ADDR": ip})
 
-    def test_alur_buat_password_login_dan_data(self):
+    def pasang_password(self, client_hash=None):
+        """Seperti hasil `python backend/atur_password_admin.py` (hash di .env)."""
+        nilai = auth.buat_hash_password(client_hash or self.HASH_BENAR)
+        p = mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": nilai})
+        p.start()
+        self.addCleanup(p.stop)
+        return nilai
+
+    def test_alur_login_dan_data(self):
+        self.pasang_password()
         st = self.client.get("/api/admin/status").get_json()["data"]
-        self.assertFalse(st["has_password"])
-        self.assertEqual(self.login(self.HASH_BENAR).status_code, 409)            # belum ada password
+        self.assertTrue(st["has_password"])
+        self.assertFalse(st["blocked"])
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)  # belum login
 
-        r = self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
+        r = self.login(self.HASH_BENAR)
         self.assertEqual(r.get_json(), {"status": "ok", "data": {"logged_in": True}})
-        self.assertEqual(self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR}).status_code, 409)
         self.assertEqual(self.client.get("/api/admin/feedback").get_json(), {"status": "ok", "data": []})
 
         unduh = self.client.get("/api/admin/export/scores")
@@ -376,9 +389,39 @@ class TesAdmin(_DasarServer):
         self.assertEqual(self.login(self.HASH_BENAR).status_code, 200)
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 200)
 
+    def test_tanpa_password_di_env_login_ditolak_503(self):
+        st = self.client.get("/api/admin/status").get_json()["data"]
+        self.assertFalse(st["has_password"])
+        r = self.login(self.HASH_BENAR)
+        self.assertEqual(r.status_code, 503)
+        self.assertIn("belum diatur", r.get_json()["message"])
+
+    def test_tidak_ada_rute_buat_ganti_lupa_password(self):
+        self.pasang_password()
+        for rute in ("/api/admin/setup", "/api/admin/recovery", "/api/admin/reset"):
+            r = self.client.post(rute, json={"password_hash": self.HASH_SALAH,
+                                             "recovery_hash": self.HASH_SALAH,
+                                             "new_password_hash": self.HASH_SALAH})
+            self.assertIn(r.status_code, (404, 405), rute)
+        self.assertEqual(self.login(self.HASH_SALAH).status_code, 401)   # password tetap yang di .env
+        self.assertEqual(self.login(self.HASH_BENAR).status_code, 200)
+
+    def test_env_hanya_berisi_pbkdf2(self):
+        nilai = self.pasang_password()
+        self.assertTrue(nilai.startswith(f"pbkdf2_sha256${auth.PBKDF2_ITERASI}$"))
+        self.assertNotIn(self.HASH_BENAR, nilai)        # yang disimpan PBKDF2, bukan hash dari browser
+        # Dua kali atur password yang sama -> salt berbeda
+        self.assertNotEqual(nilai, auth.buat_hash_password(self.HASH_BENAR))
+
+    def test_format_env_salah_dianggap_belum_diatur(self):
+        for nilai in ("", "asal", self.HASH_BENAR, "pbkdf2_sha256$x$00$" + self.HASH_BENAR,
+                      "pbkdf2_sha256$1000$zz$" + self.HASH_BENAR):
+            with mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": nilai}):
+                self.assertFalse(auth.sudah_ada_password(), nilai)
+                self.assertFalse(auth.cek_password(self.HASH_BENAR), nilai)
+
     def test_password_salah_ke_5_ditunda(self):
-        self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
-        self.client.post("/api/admin/logout")
+        self.pasang_password()
         kode = [self.login(self.HASH_SALAH).status_code for _ in range(5)]
         self.assertEqual(kode, [401, 401, 401, 401, 429])
         # Selama ditunda, SEMUA /api/admin/* menjawab 429 + Retry-After
@@ -387,79 +430,113 @@ class TesAdmin(_DasarServer):
         self.assertTrue(1 <= int(r.headers["Retry-After"]) <= 30)
         self.assertEqual(self.login(self.HASH_BENAR).status_code, 429)
 
-    def test_password_tidak_disimpan_apa_adanya(self):
-        self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
-        with open(auth.PASSWORD_PATH, encoding="utf-8") as f:
-            isi = f.read()
-        self.assertNotIn(self.HASH_BENAR, isi)        # yang disimpan PBKDF2, bukan hash dari browser
-        self.assertEqual(json.loads(isi)["iterasi"], auth.PBKDF2_ITERASI)
+    def _isi_lock(self, data):
+        auth._tulis_json_atomik(auth.LOCK_PATH, data)
 
-    # ---------------- Lupa password (password cadangan) ----------------
-    HASH_CADANGAN = hashlib.sha256(b"cadangan-tim-satgas").hexdigest()
-    HASH_BARU = hashlib.sha256(b"password-baru-uji").hexdigest()
+    def test_ip_diblokir_hanya_dibuka_lewat_skrip(self):
+        self.pasang_password()
+        sekarang = time.time()
+        self._isi_lock({"ip": {"10.0.0.9": {"gagal": auth.BATAS_BLOKIR_IP - 1, "terkunci_sampai": 0,
+                                             "terakhir": sekarang}}})
+        r = self.login(self.HASH_SALAH, ip="10.0.0.9")
+        self.assertEqual(r.status_code, 423)
+        self.assertTrue(r.get_json()["blocked"])
+        # Password benar pun ditolak dari IP itu, juga setelah lewat 24 jam
+        self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.9").status_code, 423)
+        with mock.patch.object(auth.time, "time", return_value=sekarang + 3 * 24 * 3600):
+            self.assertTrue(auth.status_kunci("10.0.0.9")["diblokir"])
+        # Admin di IP lain tetap bisa masuk
+        self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.1").status_code, 200)
+        # Skrip server (--buka-kunci) membuka blokir
+        auth.reset_kunci_login()
+        self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.9").status_code, 200)
 
-    def pasang_cadangan(self, nilai):
-        p = mock.patch.dict(os.environ, {"ADMIN_RECOVERY_HASH": nilai})
-        p.start()
-        self.addCleanup(p.stop)
+    def test_kunci_global_hanya_sementara(self):
+        self.pasang_password()
+        sekarang = time.time()
+        # Salah ke-150 dari banyak IP -> semua orang ditunda 1 jam, BUKAN ditutup permanen
+        self._isi_lock({"global": {"gagal": 149, "terkunci_sampai": 0, "terakhir": sekarang}})
+        r = self.login(self.HASH_SALAH, ip="10.1.1.1")
+        self.assertEqual(r.status_code, 429)
+        self.assertFalse(r.get_json()["blocked"])
+        self.assertEqual(r.get_json()["lock_scope"], "global")
+        self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.1").status_code, 429)
+        st = auth.status_kunci("10.0.0.1")
+        self.assertTrue(3500 <= st["sisa_detik"] <= 3600)
+        self.assertFalse(st["diblokir"])
+        # Setelah 1 jam login dibuka lagi otomatis
+        with mock.patch.object(auth.time, "time", return_value=sekarang + 3601):
+            self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.1").status_code, 200)
 
-    def test_lupa_password_tanpa_cadangan_ditolak_503(self):
-        self.pasang_cadangan("")
-        self.assertFalse(self.client.get("/api/admin/status").get_json()["data"]["has_recovery"])
-        r = self.client.post("/api/admin/recovery", json={"recovery_hash": self.HASH_CADANGAN})
-        self.assertEqual(r.status_code, 503)
+    def test_tahap_tunda_global(self):
+        self.assertIsNone(auth._tunda_global(49))
+        self.assertEqual(auth._tunda_global(50), 5 * 60)
+        self.assertEqual(auth._tunda_global(100), 60 * 60)
+        self.assertEqual(auth._tunda_global(250), 60 * 60)
+        self.assertIsNone(auth._tunda_global(151))
 
-    def test_alur_lupa_password_dan_atur_ulang(self):
-        nilai_env = auth.buat_recovery_hash(self.HASH_CADANGAN)
-        self.assertTrue(nilai_env.startswith("pbkdf2_sha256$"))
-        self.assertNotIn(self.HASH_CADANGAN, nilai_env)   # .env hanya berisi PBKDF2 + salt
-        self.pasang_cadangan(nilai_env)
+    def test_file_lock_format_lama_tetap_terbaca(self):
+        self._isi_lock({"global": {"gagal": 1, "terkunci_sampai": 0, "terakhir": time.time()},
+                        "ip": {}, "cadangan_ip": {"127.0.0.1": [1.0]}, "cadangan_global": [1.0]})
+        data = auth._baca_lock()
+        self.assertEqual(set(data), {"global", "ip"})
+        self.assertEqual(data["global"]["gagal"], 1)
 
-        self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
-        self.client.post("/api/admin/logout")
-        self.assertTrue(self.client.get("/api/admin/status").get_json()["data"]["has_recovery"])
-
-        # Langkah 1: verifikasi password cadangan
-        self.assertEqual(self.client.post("/api/admin/recovery", json={"recovery_hash": self.HASH_SALAH}).status_code, 401)
-        r = self.client.post("/api/admin/recovery", json={"recovery_hash": self.HASH_CADANGAN})
-        self.assertEqual(r.get_json(), {"status": "ok", "data": {"valid": True}})
-        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)   # belum login
-
-        # Langkah 2: password baru menggantikan yang lama (disimpan sebagai PBKDF2)
-        r = self.client.post("/api/admin/reset", json={"recovery_hash": self.HASH_CADANGAN,
-                                                       "new_password_hash": self.HASH_BARU})
-        self.assertEqual(r.get_json(), {"status": "ok", "data": {"logged_in": True}})
-        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 200)
-        with open(auth.PASSWORD_PATH, encoding="utf-8") as f:
-            self.assertNotIn(self.HASH_BARU, f.read())
-        self.client.post("/api/admin/logout")
-        self.assertEqual(self.login(self.HASH_BENAR).status_code, 401)
-        self.assertEqual(self.login(self.HASH_BARU).status_code, 200)
-
-    def test_reset_dengan_cadangan_salah_ditolak(self):
-        self.pasang_cadangan(auth.buat_recovery_hash(self.HASH_CADANGAN))
-        self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
-        self.client.post("/api/admin/logout")
-        r = self.client.post("/api/admin/reset", json={"recovery_hash": self.HASH_SALAH,
-                                                       "new_password_hash": self.HASH_BARU})
-        self.assertEqual(r.status_code, 401)
-        self.assertEqual(self.login(self.HASH_BENAR).status_code, 200)   # password lama tetap berlaku
-
-    def test_format_lama_sha256_polos_masih_diterima(self):
-        self.pasang_cadangan(self.HASH_CADANGAN)
-        self.assertTrue(auth.cek_password_cadangan(self.HASH_CADANGAN))
-        self.assertFalse(auth.cek_password_cadangan(self.HASH_SALAH))
-
-    def test_skrip_cadangan_sama_dengan_backend(self):
+    def _muat_skrip(self):
         import importlib.util
-        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            "backend", "atur_password_cadangan.py")
-        spec = importlib.util.spec_from_file_location("atur_password_cadangan", path)
+        path = os.path.join(ROOT, "backend", "atur_password_admin.py")
+        spec = importlib.util.spec_from_file_location("atur_password_admin", path)
         skrip = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(skrip)
-        self.pasang_cadangan(skrip.buat_recovery_hash(self.HASH_CADANGAN))
-        self.assertEqual(int(os.environ["ADMIN_RECOVERY_HASH"].split("$")[1]), auth.PBKDF2_ITERASI)
-        self.assertTrue(auth.cek_password_cadangan(self.HASH_CADANGAN))
+        return skrip
+
+    def test_skrip_server_mengatur_password_di_env(self):
+        skrip = self._muat_skrip()
+        env = os.path.join(self.tmp, ".env")
+        with open(env, "w", encoding="utf-8") as f:
+            f.write("# komentar\nADMIN_RECOVERY_HASH=lama\nCOOKIE_SECURE=1\nADMIN_PASSWORD_HASH=lama\n")
+        self._isi_lock({"ip": {"10.0.0.9": {"gagal": 99, "terkunci_sampai": 0, "terakhir": time.time()}}})
+        file_lama = os.path.join(self.tmp, "admin_password.json")
+        open(file_lama, "w").close()
+
+        jawaban = iter(["password-admin-uji", "password-admin-uji"])
+        with mock.patch.object(skrip, "ENV_PATH", env), \
+                mock.patch.object(skrip, "FILE_LAMA", (file_lama,)), \
+                mock.patch.object(skrip.getpass, "getpass", lambda *_: next(jawaban)), \
+                mock.patch.object(skrip, "reset_kunci_login", auth.reset_kunci_login), \
+                mock.patch("builtins.print"):
+            self.assertEqual(skrip.main(["skrip"]), 0)
+
+        with open(env, encoding="utf-8") as f:
+            isi = dict(b.split("=", 1) for b in f.read().splitlines() if "=" in b and not b.startswith("#"))
+        self.assertNotIn("ADMIN_RECOVERY_HASH", isi)          # sisa fitur lama dihapus
+        self.assertEqual(isi["COOKIE_SECURE"], "1")            # baris lain tidak tersentuh
+        self.assertEqual(len(isi["SECRET_KEY"]), 64)           # SECRET_KEY ditambahkan
+        self.assertFalse(os.path.exists(file_lama))
+        self.assertFalse(os.path.exists(auth.LOCK_PATH))       # blokir ikut dibuka
+        with mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": isi["ADMIN_PASSWORD_HASH"]}):
+            self.assertTrue(auth.cek_password(self.HASH_BENAR))
+            self.assertFalse(auth.cek_password(self.HASH_SALAH))
+
+    def test_skrip_menolak_password_pendek_atau_beda(self):
+        skrip = self._muat_skrip()
+        env = os.path.join(self.tmp, ".env")
+        for jawaban in (["pendek", "pendek"], ["password-satu", "password-dua"]):
+            it = iter(jawaban)
+            with mock.patch.object(skrip, "ENV_PATH", env), \
+                    mock.patch.object(skrip.getpass, "getpass", lambda *_: next(it)), \
+                    mock.patch.object(skrip, "reset_kunci_login", auth.reset_kunci_login), \
+                mock.patch("builtins.print"):
+                self.assertEqual(skrip.main(["skrip"]), 1)
+        self.assertFalse(os.path.exists(env))
+
+    def test_skrip_buka_kunci_saja(self):
+        skrip = self._muat_skrip()
+        self._isi_lock({"ip": {"10.0.0.9": {"gagal": 99, "terkunci_sampai": 0, "terakhir": time.time()}}})
+        with mock.patch.object(skrip, "reset_kunci_login", auth.reset_kunci_login), \
+                mock.patch("builtins.print"):
+            self.assertEqual(skrip.main(["skrip", "--buka-kunci"]), 0)
+        self.assertFalse(os.path.exists(auth.LOCK_PATH))
 
 
 # ---------------------------------------------------------------------

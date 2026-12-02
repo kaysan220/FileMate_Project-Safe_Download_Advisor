@@ -81,7 +81,7 @@ Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, sal
 | Variabel | Kegunaan |
 |----------|----------|
 | `SECRET_KEY` | Kunci cookie sesi admin. Jika kosong, dibuat acak setiap server dijalankan |
-| `ADMIN_RECOVERY_HASH` | Hash password cadangan admin. Isi lewat `python backend/atur_password_cadangan.py` |
+| `ADMIN_PASSWORD_HASH` | Hash password admin. Diatur sekali lewat `python backend/atur_password_admin.py` (juga untuk ganti atau lupa password), lalu salin `.env` ke setiap server. Web hanya menyediakan form login |
 | `COOKIE_SECURE` | Isi `1` jika situs diakses lewat HTTPS |
 | `PROXY_COUNT` | Jumlah reverse proxy tepercaya. Kosongkan di komputer lokal |
 | `SUBMIT_BATAS_PER_IP` | Batas kiriman skor dan masukan per IP (bawaan 5) |

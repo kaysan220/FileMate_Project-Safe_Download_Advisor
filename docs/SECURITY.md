@@ -14,7 +14,7 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 | Data pengguna (nama, feedback) | Privasi peserta |
 | Leaderboard | Integritas skor |
 | Server & file sistem | Perintah Linux dijalankan dari input pengguna |
-| Password admin, password cadangan & data ekspor | Akses ke seluruh feedback dan reset data |
+| Password admin & data ekspor | Akses ke seluruh feedback dan reset data |
 
 | Pelaku | Kemampuan |
 |--------|-----------|
@@ -28,7 +28,7 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 
 | Prinsip | Kontrol di FileMate |
 |---------|---------------------|
-| **Confidentiality** | Nama disensor `R****T`; `data/` tidak disajikan ke browser; password admin disimpan sebagai PBKDF2; password cadangan & `SECRET_KEY` hanya di `.env`; scanner beranda tidak mengunggah file; `/api/session/*` tidak mengirim kunci jawaban |
+| **Confidentiality** | Nama disensor `R****T`; `data/` tidak disajikan ke browser; hash PBKDF2 password admin & `SECRET_KEY` hanya di `.env`; scanner beranda tidak mengunggah file; `/api/session/*` tidak mengirim kunci jawaban |
 | **Integrity** | Skor hanya dihitung server dari keputusan yang tersimpan; keputusan tiap file dikunci 1x; query SQL berparameter; constraint `CHECK` di tabel; verifikasi SHA-256 sebagai materi |
 | **Availability** | Batas body 16 KB; batas 500 sesi aktif; TTL sesi 1 jam; timeout 3 detik & batas ukuran 50 MB untuk perintah Linux; batas kiriman skor/feedback per IP; penundaan login admin bertahap |
 
@@ -103,13 +103,15 @@ Semua path di bawah relatif terhadap `backend/app/`.
 - **Kode:** `simulation/linux_utils.py`, `_utilitas_linux()` di `simulation/routes.py`
 
 ### S-09 Autentikasi admin
-- Frontend mengirim SHA-256(password); server menyimpan **PBKDF2-SHA256** (200.000 iterasi, salt acak)
-  di `data/admin_password.json`. Perbandingan constant-time `hmac.compare_digest`.
+- Frontend mengirim SHA-256(password); `.env` server hanya berisi **PBKDF2-SHA256** (200.000 iterasi, salt acak)
+  di `ADMIN_PASSWORD_HASH`. Perbandingan constant-time `hmac.compare_digest`.
+- **Web hanya bisa login.** Tidak ada rute buat / ganti / lupa password; semuanya lewat `python backend/atur_password_admin.py`
+  di server, jadi orang tanpa akses server tidak bisa mengubah password.
 - **Penundaan bertahap per IP:** salah ke-5/15/25 → tunda 30 dtk / 5 mnt / 1 jam; ke-35 → IP itu
-  wajib password cadangan (`423`). **Global:** 50 → 5 mnt, 100 → 1 jam, 150 → login ditutup.
-  Hitungan kembali 0 setelah 24 jam tanpa salah. Status disimpan di `data/admin_lock.json`.
-- **Password cadangan:** hanya hash PBKDF2-SHA256 + salt-nya di `.env` (`ADMIN_RECOVERY_HASH=pbkdf2_sha256$iterasi$salt$hash`; format lama SHA-256 polos masih diterima); 5x salah / 5 mnt per IP
-  + 20x / 24 jam total. Belum diatur → `503`.
+  diblokir (`423`) sampai `--buka-kunci` dijalankan di server. **Global (sementara):** 50 → 5 mnt,
+  100/150/200/… → 1 jam, lalu dibuka otomatis, supaya penyerang tidak bisa mengunci admin selamanya.
+  Hitungan kembali 0 setelah 24 jam tanpa salah (kecuali IP yang diblokir). Status disimpan di `data/admin_lock.json`.
+- `ADMIN_PASSWORD_HASH` belum diatur / formatnya salah → login `503`.
 - Selama ditunda, **semua** `/api/admin/*` → `429` dan sesi admin aktif dicabut.
 - Cookie: `HttpOnly`, `SameSite=Strict` (mitigasi CSRF), `Secure` bila `COOKIE_SECURE=1`;
   sesi berakhir 30 menit idle / 8 jam maks.
@@ -141,8 +143,8 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - `debug=True` hanya jika `FLASK_DEBUG=1` (`backend/wsgi.py`).
 
 ### S-13 Rahasia & konfigurasi
-- `SECRET_KEY` dan `ADMIN_RECOVERY_HASH` di `.env` (tidak di-commit; lihat `.env.example`).
-  Isi lewat `python backend/atur_password_cadangan.py`.
+- `SECRET_KEY` dan `ADMIN_PASSWORD_HASH` di `.env` (tidak di-commit; lihat `.env.example`).
+  Isi lewat `python backend/atur_password_admin.py`.
 - Jika `SECRET_KEY` kosong, dibuat acak setiap start (sesi admin hilang saat restart — aman, tidak bocor).
 - IP asli di balik Nginx/Cloudflare: `PROXY_COUNT` + ProxyFix (`_pasang_proxy_fix()` di `__init__.py`);
   kosong saat di laptop.
@@ -188,7 +190,7 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 ## 5. Checklist Deploy Aman
 
 - [ ] `.env` berisi `SECRET_KEY` acak panjang (`python -c "import secrets;print(secrets.token_hex(32))"`)
-- [ ] `ADMIN_RECOVERY_HASH` diisi lewat `python backend/atur_password_cadangan.py` (min. 12 karakter)
+- [ ] `ADMIN_PASSWORD_HASH` diisi lewat `python backend/atur_password_admin.py` (min. 8 karakter) dan `.env` yang sama disalin ke setiap server
 - [ ] Password admin dibuat ulang di server (segera setelah server jalan, sebelum link disebar)
 - [ ] `COOKIE_SECURE=1` dan situs memakai HTTPS
 - [ ] `PROXY_COUNT` sesuai jumlah proxy tepercaya (lihat `NGINX_KEAMANAN_ADMIN.md`)
