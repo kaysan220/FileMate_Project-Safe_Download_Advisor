@@ -102,15 +102,16 @@ Dipakai `dashboard.js`. Jika server mati, frontend menampilkan "–".
 Field yang dibaca frontend: `total_skenario`, `total_file`, `total_malware`, `total_aman`,
 `total_sesi`, `rata_rata_skor`.
 
-### 3.2 `GET /api/leaderboard?limit=6`
-Dipakai `leaderboard.js`. `limit` 1–50 (bawaan 6; nilai tidak valid → 6).
+### 3.2 `GET /api/leaderboard?limit=15`
+Dipakai `leaderboard.js`. `limit` 1–15 (bawaan 15 = 15 skor terbesar; nilai tidak valid → 15).
+`name` = nomor peserta (`peserta-001`); baris lama tanpa nomor peserta memakai nama pseudo (`R****T`).
 Urut skor tertinggi, lalu waktu tercepat, lalu yang lebih dulu masuk.
 
 **Respons `200`** — *array langsung*
 ```json
 [
-  { "name": "R****T", "score": 95, "time": "01:12", "risk": "RENDAH" },
-  { "name": "F****N", "score": 90, "time": "01:28", "risk": "RENDAH" }
+  { "name": "peserta-003", "score": 95, "time": "01:12", "risk": "RENDAH" },
+  { "name": "peserta-001", "score": 90, "time": "01:28", "risk": "RENDAH" }
 ]
 ```
 Array kosong → frontend menampilkan "Belum ada skor".
@@ -124,6 +125,10 @@ Logika di `backend/app/simulation/service.py`. State sesi disimpan di memori: TT
 
 ### 4.1 `POST /api/session/start`
 Body boleh kosong; `{ "username": "..." }` opsional.
+Setiap sesi mendapat nomor peserta sesuai urutan mulai (`participant_code`: `peserta-001` … `peserta-999`).
+Bila sudah 999 peserta → `409 "Peserta sudah maksimal 999, harap reset jumlah peserta."`
+(`game.js` menampilkan popup; admin menekan **Reset Leaderboard** = `POST /api/admin/clear/scores`,
+yang menghapus semua skor dan mengembalikan nomor peserta ke `peserta-001`).
 
 **Respons `201`**
 ```json
@@ -131,6 +136,7 @@ Body boleh kosong; `{ "username": "..." }` opsional.
   "status": "ok",
   "data": {
     "session_id": "q3Zt1kX0d9...",
+    "participant_code": "peserta-001",
     "current_score": 100,
     "scenarios": [
       {
@@ -200,11 +206,12 @@ Menghitung skor akhir (file yang belum diputuskan dianggap `open`). **Belum** me
 mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...] }`.
 
 ### 4.6 `GET /api/session/<sid>/result`
-Hasil `/finish` + `saved`, `masked_name`, `feedback_sent`. Kedaluwarsa 1 jam setelah selesai (`404`).
+Hasil `/finish` + `saved`, `masked_name`, `participant_code`, `feedback_sent`. Kedaluwarsa 1 jam setelah selesai (`404`).
 
 ### 4.7 `POST /api/session/<sid>/save`
 **Request** `{ "username": "Rohit" }` → simpan **1x** ke tabel `scores` dengan skor dari server.
-**Respons `201`** `{ masked_name, score, time, risk_category }`; kedua kali `409`.
+Yang disimpan: `kode_peserta` (`peserta-001`) + `nama_anonim` pseudo (`R****T`); nama asli tidak disimpan.
+**Respons `201`** `{ participant_code, masked_name, score, time, risk_category }`; kedua kali `409`.
 
 ### 4.8 `POST /api/session/<sid>/feedback`
 **Request** `{ "message": "..." }` — inisial & skor diambil dari sesi. **1x** per sesi (`409`).
@@ -274,13 +281,13 @@ Selama penundaan aktif, **semua** `/api/admin/*` menjawab `429` (+ header `Retry
 | `POST /logout` | – | `200 { logged_in: false }` |
 | `GET /feedback?limit=100` | – | `200 [ { kode_responden, inisial_anonim, skor, waktu_input, pesan } ]` (terbaru dulu, limit 1–1000) |
 | `GET /export/<scores\|feedback>` | – | file CSV UTF-8 + BOM; jenis lain `404` |
-| `POST /clear/<scores\|feedback>` | – | `200 { cleared, deleted }`; jenis lain `404` |
+| `POST /clear/<scores\|feedback>` | – | `200 { cleared, deleted }` (`scores` juga mereset nomor peserta ke `peserta-001`); jenis lain `404` |
 
 Tanpa login, `feedback` / `export` / `clear` → `401 "Sesi admin berakhir atau belum login. Silakan login lagi."`
 
 | Ekspor | Nama file (waktu ekspor, WIB) | Kolom |
 |--------|-------------------------------|-------|
-| `scores` | `hasil_2026-12-01_14-30-05.csv` | `nama_anonim, skor, durasi_main, kategori_risiko, jam_simpan, tanggal_simpan` |
+| `scores` | `hasil_2026-12-01_14-30-05.csv` | `kode_peserta, nama_anonim, skor, durasi_main, kategori_risiko, jam_simpan, tanggal_simpan` |
 | `feedback` | `feedback_user_2026-12-01_14-30-05.csv` | `kode_responden, inisial_anonim, skor, jam_input, tanggal_input, saran_dan_masukan` |
 
 ---

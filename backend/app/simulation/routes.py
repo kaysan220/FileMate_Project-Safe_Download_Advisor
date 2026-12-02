@@ -73,7 +73,8 @@ def simpan(sid):
     service.ambil_hasil(sid)       # sesi tidak ada -> 404 tanpa memakai jatah kiriman
     cek_batas_kiriman("skor")      # anti-spam: batas simpan skor per IP
     hasil = service.simpan_hasil(sid, ambil_json().get("username", ""))
-    skor_repo.simpan_skor(hasil["masked_name"], hasil["score"], hasil["time"], hasil["risk_category"])
+    skor_repo.simpan_skor(hasil["masked_name"], hasil["score"], hasil["time"], hasil["risk_category"],
+                          kode_peserta=hasil["participant_code"])
     return sukses(hasil, 201)
 
 

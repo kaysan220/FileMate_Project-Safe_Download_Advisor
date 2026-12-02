@@ -133,6 +133,7 @@ Lokasi: `data/filemate.db` (bisa diganti lewat env `DB_PATH`). Skema ada di `SKE
 ```sql
 CREATE TABLE IF NOT EXISTS scores (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    kode_peserta     TEXT,
     nama_anonim      TEXT    NOT NULL,
     skor             INTEGER NOT NULL CHECK (skor BETWEEN 0 AND 100),
     waktu            TEXT    NOT NULL,
@@ -145,11 +146,22 @@ CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
 
 | Kolom             | Contoh                | Keterangan |
 |-------------------|-----------------------|------------|
+| `kode_peserta`    | `peserta-001`         | Nomor urut mulai simulasi (maks. 999); ditampilkan di leaderboard. Database lama ditambah kolom ini otomatis (`db._migrasi`) |
 | `nama_anonim`     | `R****T`              | Hasil `sensor_nama()` — nama asli **tidak pernah** disimpan |
 | `skor`            | `85`                  | 0–100 |
 | `waktu`           | `01:45`               | Durasi bermain `mm:ss` |
 | `kategori_risiko` | `RENDAH`              | `>80` RENDAH, `51–80` SEDANG, `≤50` TINGGI |
 | `created_at`      | `2026-12-01 14:30:05` | Cap waktu simpan (WIB), diisi `common/waktu.cap_waktu()` |
+
+### 2.1b Tabel `pengaturan` (penghitung peserta)
+
+```sql
+CREATE TABLE IF NOT EXISTS pengaturan (kunci TEXT PRIMARY KEY, nilai INTEGER NOT NULL);
+```
+
+Baris `jumlah_peserta` = nomor peserta terakhir yang diberikan saat `POST /api/session/start`.
+Mencapai 999 → sesi baru ditolak sampai admin menekan **Reset Leaderboard** di menu Satgas, yang
+menghapus semua baris `scores` sekaligus mengembalikan penghitung ini ke nol (nomor berikutnya `peserta-001`).
 
 ### 2.2 Tabel `feedback`
 
@@ -255,7 +267,7 @@ dengan `sanitasi_teks_csv()`. File diawali BOM UTF-8 agar terbaca benar di Excel
 
 | Jenis      | Nama file (waktu ekspor, WIB)          | Header |
 |------------|----------------------------------------|--------|
-| `scores`   | `hasil_2026-12-01_14-30-05.csv`         | `nama_anonim,skor,durasi_main,kategori_risiko,jam_simpan,tanggal_simpan` |
+| `scores`   | `hasil_2026-12-01_14-30-05.csv`         | `kode_peserta,nama_anonim,skor,durasi_main,kategori_risiko,jam_simpan,tanggal_simpan` |
 | `feedback` | `feedback_user_2026-12-01_14-30-05.csv` | `kode_responden,inisial_anonim,skor,jam_input,tanggal_input,saran_dan_masukan` |
 
 - `jam_*` = `jam:menit:detik` (`14:30:05`), `tanggal_*` = `tanggal-bulan-tahun` (`01-12-2026`).

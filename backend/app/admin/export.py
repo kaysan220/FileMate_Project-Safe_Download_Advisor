@@ -3,7 +3,7 @@
 #   GET /api/admin/export/<scores|feedback>  (admin/routes.py)
 # CSV hanya dibuat saat diunduh; data aslinya tetap di data/filemate.db.
 #
-#   scores   : nama_anonim, skor, durasi_main, kategori_risiko, jam_simpan, tanggal_simpan
+#   scores   : kode_peserta, nama_anonim, skor, durasi_main, kategori_risiko, jam_simpan, tanggal_simpan
 #   feedback : kode_responden, inisial_anonim, skor, jam_input, tanggal_input, saran_dan_masukan
 #
 # jam_* = jam:menit:detik, tanggal_* = tanggal-bulan-tahun (WIB, common/waktu.py).
@@ -20,7 +20,7 @@ from ..leaderboard import repository as skor_repo
 
 JENIS_EKSPOR = ("scores", "feedback")
 KOLOM_EKSPOR = {
-    "scores": ["nama_anonim", "skor", "durasi_main", "kategori_risiko", "jam_simpan", "tanggal_simpan"],
+    "scores": ["kode_peserta", "nama_anonim", "skor", "durasi_main", "kategori_risiko", "jam_simpan", "tanggal_simpan"],
     "feedback": ["kode_responden", "inisial_anonim", "skor", "jam_input", "tanggal_input", "saran_dan_masukan"],
 }
 NAMA_DASAR = {"scores": "hasil", "feedback": "feedback_user"}
@@ -41,9 +41,9 @@ def nama_file_ekspor(jenis):
     return f"{NAMA_DASAR[jenis]}_{cap_waktu_nama_file()}.csv"
 
 
-def baris_skor(nama, skor, durasi, kategori, cap):
+def baris_skor(kode, nama, skor, durasi, kategori, cap):
     jam, tanggal = pisah_cap_waktu(cap)
-    return [_sel(nama), _angka(skor), _sel(durasi), _sel(kategori), jam, tanggal]
+    return [_sel(kode or ""), _sel(nama), _angka(skor), _sel(durasi), _sel(kategori), jam, tanggal]
 
 
 def baris_feedback(kode, inisial, skor, cap, pesan):
@@ -63,7 +63,7 @@ def tulis_csv(jenis, daftar_baris):
 def buat_csv(jenis):
     """Mengembalikan (nama_file, isi_csv_str)."""
     if jenis == "scores":
-        baris = [baris_skor(r["nama_anonim"], r["skor"], r["waktu"], r["kategori_risiko"], r["created_at"])
+        baris = [baris_skor(r["kode_peserta"], r["nama_anonim"], r["skor"], r["waktu"], r["kategori_risiko"], r["created_at"])
                  for r in skor_repo.semua_skor()]
     elif jenis == "feedback":
         baris = []

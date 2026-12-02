@@ -8,7 +8,8 @@
 #   POST /api/admin/logout
 #   GET  /api/admin/feedback?limit=
 #   GET  /api/admin/export/<scores|feedback>   -> unduh CSV
-#   POST /api/admin/clear/<scores|feedback>    -> kosongkan leaderboard / feedback
+#   POST /api/admin/clear/<scores|feedback>    -> kosongkan leaderboard (sekaligus reset nomor peserta
+#                                                 ke peserta-001) / feedback
 #   (feedback, export & clear WAJIB login: cookie sesi is_admin)
 # KEAMANAN (logikanya di admin/auth.py, file ini hanya rute HTTP):
 #   - Frontend mengirim SHA-256(password); server menyimpan PBKDF2 dari hash itu
@@ -127,9 +128,10 @@ def unduh_csv(jenis):
 @bp.post("/clear/<jenis>")
 @wajib_admin
 def kosongkan_data(jenis):
-    """Reset data dari menu Satgas: 'scores' (leaderboard) atau 'feedback'."""
+    """Reset data dari menu Satgas: 'scores' (leaderboard + jumlah peserta) atau 'feedback'."""
     if jenis == "scores":
         jumlah = skor_repo.hapus_semua_skor()
+        skor_repo.reset_jumlah_peserta()   # leaderboard kosong -> nomor peserta mulai lagi dari peserta-001
     elif jenis == "feedback":
         jumlah = feedback_repo.hapus_semua_feedback()
     else:

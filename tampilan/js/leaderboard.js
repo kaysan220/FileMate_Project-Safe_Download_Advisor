@@ -2,7 +2,10 @@
    LEADERBOARD.JS — Render Papan Peringkat Anonim (Tactical Roster UI)
    Data HANYA dari server (GET /api/leaderboard). Tidak ada salinan di
    localStorage, jadi semua pengunjung melihat papan peringkat yang sama.
+   Menampilkan 15 skor terbesar dengan nama peserta-001, peserta-002, dst.
    ========================================================= */
+
+const LEADERBOARD_LIMIT = 15; // sama dengan LIMIT_LEADERBOARD di backend/app/leaderboard/repository.py
 
 function tampilkanPesanLeaderboard(container, pesan) {
     container.innerHTML = `<p style="font-size: 0.84rem; color: var(--text-muted); padding: 12px 10px; text-align: center;">${escapeHTML(pesan)}</p>`;
@@ -12,9 +15,9 @@ async function renderHomeLeaderboard() {
     const container = document.getElementById('homeLeaderboardList');
     if (!container) return;
 
-    const lb = await apiFetchJSON('/api/leaderboard?limit=6');
+    const lb = await apiFetchJSON(`/api/leaderboard?limit=${LEADERBOARD_LIMIT}`);
     if (!Array.isArray(lb)) {
-        tampilkanPesanLeaderboard(container, 'Papan peringkat tidak dapat dimuat. Pastikan server Python berjalan.');
+        tampilkanPesanLeaderboard(container, 'Papan peringkat tidak dapat dimuat.');
         return;
     }
     if (lb.length === 0) {
@@ -26,12 +29,12 @@ async function renderHomeLeaderboard() {
     let html = `
         <div style="display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; padding: 0 10px 6px 10px; border-bottom: 1px solid var(--border-color); font-size: 0.68rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
             <span>Rank</span>
-            <span>Agen Satgas</span>
+            <span>Peserta</span>
             <span style="text-align: right;">Skor &amp; Waktu</span>
         </div>
     `;
 
-    lb.slice(0, 6).forEach((item, idx) => {
+    lb.slice(0, LEADERBOARD_LIMIT).forEach((item, idx) => {
         const rank = idx + 1;
         const safeScore = Number(item.score) || 0;
         const scoreColor = safeScore > 80 ? 'var(--safe)' : (safeScore > 50 ? 'var(--warning)' : 'var(--danger)');

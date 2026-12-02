@@ -119,9 +119,38 @@ class TesKontrakFrontend(_DasarServer):
     def test_nama_disensor_dan_dibersihkan(self):
         self.sesi_selesai(username="")
         self.sesi_selesai(username="<script>alert(1)</script>")
+        # Leaderboard menampilkan nomor peserta, database hanya menyimpan nama pseudo
         nama = sorted(x["name"] for x in self.client.get("/api/leaderboard").get_json())
+        self.assertEqual(nama, ["peserta-001", "peserta-002"])
+        with sqlite3.connect(self.db) as conn:
+            disimpan = sorted(r[0] for r in conn.execute("SELECT nama_anonim FROM scores"))
         # "<script>alert(1)</script>" -> "scriptalert(1)/script" -> dipotong 20 huruf -> "...scrip"
-        self.assertEqual(nama, ["A****M", "S****P"])
+        self.assertEqual(disimpan, ["A****M", "S****P"])
+
+    # ---------------- nomor peserta ----------------
+    def test_nomor_peserta_sesuai_urutan_mulai(self):
+        kode = [self.mulai_sesi()["participant_code"] for _ in range(3)]
+        self.assertEqual(kode, ["peserta-001", "peserta-002", "peserta-003"])
+        sid = self.mulai_sesi()["session_id"]
+        self.sesi(sid, "finish")
+        self.assertEqual(self.client.get(f"/api/session/{sid}/result").get_json()["data"]["participant_code"],
+                         "peserta-004")
+        simpan = self.sesi(sid, "save", {"username": "Rohit"}).get_json()["data"]
+        self.assertEqual((simpan["participant_code"], simpan["masked_name"]), ("peserta-004", "R****T"))
+        with sqlite3.connect(self.db) as conn:
+            self.assertEqual(conn.execute("SELECT kode_peserta, nama_anonim FROM scores").fetchall(),
+                             [("peserta-004", "R****T")])
+
+    def test_peserta_maksimal_999(self):
+        with sqlite3.connect(self.db) as conn:
+            conn.execute("INSERT INTO pengaturan (kunci, nilai) VALUES ('jumlah_peserta', 998)")
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-999")
+        r = self.client.post("/api/session/start", json={"username": "Rohit"})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.get_json()["message"], "Peserta sudah maksimal 999, harap reset jumlah peserta.")
+        with self.app.app_context():
+            self.assertEqual(skor_repo.reset_jumlah_peserta(), 999)
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-001")
 
     def test_batas_simpan_skor_per_ip(self):
         with mock.patch.dict(self.app.config, {"SUBMIT_BATAS_PER_IP": 2}):
@@ -150,17 +179,19 @@ class TesKontrakFrontend(_DasarServer):
         self.isi_skor("Yazid", 45, "02:05")
         lb = self.client.get("/api/leaderboard").get_json()
         self.assertIsInstance(lb, list)   # leaderboard.js memakai Array.isArray()
+        # Data tanpa nomor peserta (database lama) -> nama pseudo tetap ditampilkan
         self.assertEqual([x["name"] for x in lb], ["R****T", "F****N", "Y****D"])
         for baris in lb:
             self.assertEqual(set(baris), {"name", "score", "time", "risk"})
         self.assertEqual(lb[2], {"name": "Y****D", "score": 45, "time": "02:05", "risk": "TINGGI"})
 
-    def test_leaderboard_maksimal_6_dan_limit(self):
-        for i in range(8):
+    def test_leaderboard_maksimal_15_dan_limit(self):
+        for i in range(18):
             self.isi_skor(f"Agen{i}", 100 - i * 5, "01:00")
-        self.assertEqual(len(self.client.get("/api/leaderboard").get_json()), 6)
+        self.assertEqual(len(self.client.get("/api/leaderboard").get_json()), 15)
         self.assertEqual(len(self.client.get("/api/leaderboard?limit=3").get_json()), 3)
-        self.assertEqual(len(self.client.get("/api/leaderboard?limit=abc").get_json()), 6)
+        self.assertEqual(len(self.client.get("/api/leaderboard?limit=abc").get_json()), 15)
+        self.assertEqual(len(self.client.get("/api/leaderboard?limit=50").get_json()), 15)
 
     # ---------------- feedback lewat sesi ----------------
     def test_feedback_sesi_kode_responden(self):
@@ -267,7 +298,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 201)
         self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 409)   # refresh -> tidak dobel
         lb = self.client.get("/api/leaderboard").get_json()
-        self.assertEqual(lb, [{"name": "R****T", "score": hasil["score"], "time": hasil["time"],
+        self.assertEqual(lb, [{"name": "peserta-001", "score": hasil["score"], "time": hasil["time"],
                                "risk": hasil["risk_category"]}])
         self.assertEqual(self.sesi(sid, "feedback", {"message": "Seru!"}).status_code, 201)
         self.assertEqual(self.sesi(sid, "feedback", {"message": "Lagi"}).status_code, 409)
@@ -287,7 +318,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(nama_fb, "feedback_user_2026-12-01_14-30-05.csv")
         skor = list(csv.reader(isi_skor.splitlines()))
         self.assertEqual(skor[0], export.KOLOM_EKSPOR["scores"])
-        self.assertEqual(skor[1], ["R****T", str(hasil["score"]), hasil["time"], hasil["risk_category"],
+        self.assertEqual(skor[1], ["peserta-001", "R****T", str(hasil["score"]), hasil["time"], hasil["risk_category"],
                                    "14:30:05", "01-12-2026"])
         fb = list(csv.reader(isi_fb.splitlines()))
         self.assertEqual(fb[0], export.KOLOM_EKSPOR["feedback"])
@@ -331,6 +362,13 @@ class TesAdmin(_DasarServer):
         self.assertEqual(self.client.get("/api/admin/export/lain").status_code, 404)
         self.assertEqual(self.client.post("/api/admin/clear/scores").get_json()["data"],
                          {"cleared": "scores", "deleted": 0})
+        self.assertEqual(self.client.post("/api/admin/clear/peserta").status_code, 404)  # sudah digabung
+        # Reset Leaderboard ikut mereset nomor peserta
+        self.client.post("/api/session/start", json={})
+        self.client.post("/api/session/start", json={})
+        self.client.post("/api/admin/clear/scores")
+        mulai = self.client.post("/api/session/start", json={}).get_json()["data"]
+        self.assertEqual(mulai["participant_code"], "peserta-001")
 
         self.client.post("/api/admin/logout")
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)

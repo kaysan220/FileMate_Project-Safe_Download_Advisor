@@ -13,7 +13,8 @@
 #   minta_hint()     -> teks hint (penalti dihitung 1x per skenario)
 #   selesaikan()     -> skor akhir, diagnosis per jenis, riwayat; hasil disimpan sementara
 #   ambil_hasil()    -> hasil akhir untuk ditampilkan di result.html
-#   simpan_hasil()   -> hasil yang sudah selesai disimpan 1x ke leaderboard dengan nama pemain
+#   simpan_hasil()   -> hasil yang sudah selesai disimpan 1x ke leaderboard
+#                       (nomor peserta + nama pseudo A****M, nama asli tidak disimpan)
 #   ambil_data_feedback() -> inisial & skor untuk feedback (1x per sesi)
 #
 # CATATAN DEPLOY: state disimpan di memori proses. Jalankan gunicorn
@@ -27,6 +28,7 @@ import time
 from flask import current_app
 
 from ..common.sanitize import sensor_nama
+from ..leaderboard import repository as skor_repo
 from ..scoring.calculator import kategori_risiko, nilai
 from . import scenario as scenario_mod
 
@@ -122,8 +124,14 @@ def mulai_sesi(username=""):
         _bersihkan_kedaluwarsa(sekarang)
         if len(_sesi) >= current_app.config["MAKS_SESI_AKTIF"]:
             raise SesiError("Server sedang penuh, coba lagi beberapa saat.", 503)
+        # Nomor peserta sesuai urutan mulai simulasi (maks. 999, lalu admin wajib reset)
+        try:
+            kode_peserta = skor_repo.ambil_nomor_peserta()
+        except skor_repo.PesertaPenuhError as e:
+            raise SesiError(str(e), 409) from e
         _sesi[sid] = {
             "nama": sensor_nama(username),
+            "kode_peserta": kode_peserta,
             "mulai": sekarang,
             "skenario": {s["id"]: s for s in skenario},
             "urutan": [s["id"] for s in skenario],
@@ -146,6 +154,7 @@ def mulai_sesi(username=""):
 
     return {
         "session_id": sid,
+        "participant_code": kode_peserta,
         "current_score": 100,
         "scenarios": [scenario_mod.versi_publik(s) for s in skenario],
     }
@@ -291,6 +300,7 @@ def selesaikan(sid):
             "selesai": sekarang,
             "hasil": hasil,
             "nama": None,          # diisi saat disimpan ke leaderboard
+            "kode_peserta": data["kode_peserta"],
             "feedback": False,     # feedback hanya boleh 1x per sesi
         }
     return hasil
@@ -311,6 +321,7 @@ def ambil_hasil(sid):
             **data["hasil"],
             "saved": data["nama"] is not None,
             "masked_name": data["nama"],
+            "participant_code": data["kode_peserta"],
             "feedback_sent": data["feedback"],
         }
 
@@ -324,6 +335,7 @@ def simpan_hasil(sid, username):
         data["nama"] = sensor_nama(username)
         skor = data["hasil"]["score"]
         return {
+            "participant_code": data["kode_peserta"],
             "masked_name": data["nama"],
             "score": skor,
             "time": data["hasil"]["time"],
