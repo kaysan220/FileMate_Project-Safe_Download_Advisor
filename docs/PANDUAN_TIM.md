@@ -109,7 +109,7 @@ python3 data/buat_dummy.py
 ls -l data/dummy_files/
 
 # b) Kunci file data & rahasia (hanya pemilik server yang bisa baca/tulis — least privilege)
-chmod 600 data/filemate.db data/admin_password.json data/admin_lock.json .env
+chmod 600 data/filemate.db data/admin_lock.json .env
 
 # c) Perintah demo ke dosen
 file --mime-type data/dummy_files/Kupon_Belanja_Gratis.pdf.exe

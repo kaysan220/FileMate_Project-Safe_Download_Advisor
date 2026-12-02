@@ -39,13 +39,13 @@ Rincian `test_sinkron_frontend.py`:
 | Kelas | Yang diuji |
 |-------|------------|
 | `TesKontrakFrontend` (14) | Request **persis seperti `game.js` / `result.js` / `leaderboard.js` / `dashboard.js`**: alur main sampai simpan & feedback, kunci jawaban tidak terkirim di awal, `/inspect`, batas simpan per IP, sanitasi nama & feedback, urutan & limit leaderboard, statistik dashboard, endpoint lama `/api/submit-*` menjawab 404, cap waktu di ekspor CSV |
-| `TesAdmin` (3) | Menu Satgas: buat password, login, logout, `401` tanpa login, ekspor CSV ber-BOM, kosongkan data, penundaan setelah 5x password salah, password disimpan sebagai PBKDF2 |
+| `TesAdmin` (13) | Menu Satgas: login dengan password dari `.env`, logout, `401` tanpa login, `503` jika password belum diatur, rute setup/recovery/reset tidak ada, ekspor CSV ber-BOM, kosongkan data, penundaan setelah 5x salah, blokir IP di salah ke-35 (hanya dibuka skrip), kunci global sementara, `.env` hanya berisi PBKDF2, skrip `atur_password_admin.py` |
 | `TesUtilitasLinuxAPI` (4) | `/api/hash` & `/api/inspect`: nama berbahaya `400`, hash sama dengan isi file, field respons, perintah gagal `503` tanpa detail |
 | `TesLogika` (5) | `nilai()`, batas `kategori_risiko()`, `sensor_nama()` (termasuk idempoten), `sanitasi_teks_csv()` |
 | `TesCapWaktu` (2) | Format cap waktu & zona WIB |
 | `TesDataSinkron` (6) | Kunci jawaban tidak ada di file frontend, kode SHA-256 skenario HASH, file dummy lengkap & isinya sesuai `buat_dummy.py`, id unik |
 
-Tes recovery & reset password cadangan (`/api/admin/recovery`, `/reset`) ada di `TesAdmin` (`tests/test_sinkron_frontend.py`).
+Tes skrip server `backend/atur_password_admin.py` (atur password, `--buka-kunci`) juga ada di `TesAdmin` (`tests/test_sinkron_frontend.py`).
 
 ### 2.1 Pola fixture
 
@@ -57,9 +57,9 @@ from backend.app.common import kiriman
 # Database sementara
 app = create_app({"TESTING": True, "DB_PATH": str(tmp / "test.db")})
 
-# File admin sementara (password & penundaan login)
-mock.patch.object(auth, "PASSWORD_PATH", str(tmp / "admin_password.json"))
+# File penundaan login sementara + password admin dari .env palsu
 mock.patch.object(auth, "LOCK_PATH", str(tmp / "admin_lock.json"))
+mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": auth.buat_hash_password(sha256_hex)})
 
 # Batas kiriman per IP disimpan di memori -> kosongkan tiap tes
 kiriman.reset_batas_kiriman()

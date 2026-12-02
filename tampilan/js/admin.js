@@ -2,17 +2,16 @@
    ADMIN.JS — Menu Maintainer Tim Satgas (Ctrl + Shift + L) — 0% Emoji
 
    Semua data & pengecekan password ada di SERVER (/api/admin/*):
-     GET  /api/admin/status                 -> sudah ada password? sedang ditunda?
-     POST /api/admin/setup    {password_hash}                      (pertama kali)
+     GET  /api/admin/status                 -> password sudah diatur? sedang ditunda / diblokir?
      POST /api/admin/login    {password_hash}
-     POST /api/admin/recovery {recovery_hash}                      (lupa password, langkah 1)
-     POST /api/admin/reset    {recovery_hash, new_password_hash}   (lupa password, langkah 2)
      POST /api/admin/logout
      GET  /api/admin/feedback?limit=        -> daftar masukan responden
      GET  /api/admin/export/<scores|feedback> -> unduh CSV
      POST /api/admin/clear/<scores|feedback>  -> kosongkan data di server
                                                 (scores juga mereset nomor peserta ke peserta-001)
 
+   Web HANYA bisa login. Membuat / mengganti / lupa password dilakukan tim
+   backend langsung di server: python backend/atur_password_admin.py
    Browser hanya mengirim SHA-256(password), tidak pernah password asli.
    Login berhasil -> server memberi cookie sesi (HttpOnly, tidak bisa dibaca JS).
    Sesi habis (401) -> otomatis kembali ke form login.
@@ -29,7 +28,6 @@ const ADMIN_SVGS = {
     alert: `<svg class="svg-inline" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
 };
 
-const ADMIN_MIN_PANJANG_PASSWORD = 8;
 const ADMIN_LIMIT_FEEDBACK = 200;
 const ADMIN_JENIS_DATA = {
     scores: { label: 'Papan Peringkat (Leaderboard)', pendek: 'Leaderboard', csv: 'CSV Skor' },
@@ -231,73 +229,34 @@ async function promptMaintainerAccess() {
     if (!hasil.ok) {
         // 429 = sedang ditunda karena terlalu banyak password salah
         if (hasil.status === 429) return adminTampilkanTerkunci(hasil.body);
-        return adminBukaModal(`${ADMIN_SVGS.alert} Menu Satgas`, `
-            <p style="font-size: 0.86rem; color: var(--text-secondary);">${escapeHTML(adminPesanError(hasil))}</p>
-            ${adminFooter(`<button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>`)}
-        `);
+        return adminTampilkanPesan(adminPesanError(hasil));
     }
 
-    adminCadanganTersedia = !!info.has_recovery;
-    if (!info.has_password) return adminTampilkanSetup();
-    if (info.require_recovery) return adminTampilkanTerkunci(info);
-    return adminTampilkanLogin(info);
+    if (!info.has_password) return adminTampilkanPesan('Password admin belum diatur di server. Hubungi tim backend.');
+    if (info.blocked) return adminTampilkanTerkunci(info);
+    return adminTampilkanLogin();
 }
 
-// ---------------------------------------------------------
-// 2. Buat password pertama kali
-// ---------------------------------------------------------
-function adminTampilkanSetup() {
-    adminBukaModal(`${ADMIN_SVGS.lock} Buat Password Maintainer`, `
-        <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
-            Server ini belum punya password maintainer. Buat password baru (minimal ${ADMIN_MIN_PANJANG_PASSWORD} karakter).
-            Password disimpan di server dalam bentuk hash, bukan teks asli.
-        </p>
-        ${adminInputPassword('adminPwBaru', 'Password baru...')}
-        ${adminInputPassword('adminPwUlang', 'Ulangi password baru...', 'adminKirimSetup()')}
-        ${adminFooter(`
-            <button class="btn btn-ghost btn-sm" onclick="closeModal()">Batal</button>
-            <button class="btn btn-primary btn-sm" onclick="adminKirimSetup()">Simpan Password</button>
-        `)}
+/** Modal berisi satu pesan + tombol Tutup (error server, password belum diatur, dll). */
+function adminTampilkanPesan(pesan) {
+    return adminBukaModal(`${ADMIN_SVGS.alert} Menu Satgas`, `
+        <p style="font-size: 0.86rem; color: var(--text-secondary); line-height: 1.55;">${escapeHTML(pesan)}</p>
+        ${adminFooter(`<button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>`)}
     `);
-    adminFokus('adminPwBaru');
-}
-
-function adminCekPasswordBaru(baru, ulang) {
-    if (baru.length < ADMIN_MIN_PANJANG_PASSWORD) return `Password minimal ${ADMIN_MIN_PANJANG_PASSWORD} karakter.`;
-    if (baru !== ulang) return 'Kedua password tidak sama.';
-    return '';
-}
-
-async function adminKirimSetup() {
-    const baru = document.getElementById('adminPwBaru').value;
-    const ulang = document.getElementById('adminPwUlang').value;
-    const salah = adminCekPasswordBaru(baru, ulang);
-    if (salah) return adminTampilkanError(salah);
-
-    adminSetSibuk(true);
-    const hasil = await adminRequest('POST', '/api/admin/setup', { password_hash: await adminSha256Hex(baru) });
-    if (hasil.ok) {
-        showToastNotification(`<strong style="color: var(--safe);">Password maintainer berhasil dibuat.</strong>`);
-        return openFeedbackViewer();
-    }
-    adminSetSibuk(false);
-    if (hasil.status === 409) return promptMaintainerAccess(); // sudah dibuat orang lain -> ke form login
-    adminTampilkanError(adminPesanError(hasil));
 }
 
 // ---------------------------------------------------------
-// 3. Login
+// 2. Login — satu-satunya form password di web.
+//    Password hanya bisa dibuat / diganti / di-reset oleh tim backend
+//    langsung di server (python backend/atur_password_admin.py).
 // ---------------------------------------------------------
-function adminTampilkanLogin(info) {
-    adminCadanganTersedia = !!(info && info.has_recovery);
-    const tombolLupa = `<button class="btn btn-ghost btn-sm" style="margin-right: auto;" onclick="adminTampilkanReset()">Lupa password?</button>`;
+function adminTampilkanLogin() {
     adminBukaModal(`${ADMIN_SVGS.lock} Akses Maintainer Tim Satgas`, `
         <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
             Masukkan password maintainer untuk melihat rekap masukan responden dan mengelola data di server.
         </p>
         ${adminInputPassword('adminPwLogin', 'Password maintainer...', 'adminKirimLogin()')}
         ${adminFooter(`
-            ${tombolLupa}
             <button class="btn btn-ghost btn-sm" onclick="closeModal()">Batal</button>
             <button class="btn btn-primary btn-sm" onclick="adminKirimLogin()">Masuk</button>
         `)}
@@ -314,138 +273,31 @@ async function adminKirimLogin() {
     if (hasil.ok) return openFeedbackViewer();
 
     adminSetSibuk(false);
-    // 423 = wajib password cadangan, 429 = ditunda sementara
+    // 423 = IP ini diblokir, 429 = ditunda sementara
     if (hasil.status === 423 || hasil.status === 429) return adminTampilkanTerkunci(hasil.body);
-    if (hasil.status === 409) return adminTampilkanSetup(); // password belum pernah dibuat
+    if (hasil.status === 503) return adminTampilkanPesan(adminPesanError(hasil)); // password belum diatur
     input.value = '';
     input.focus();
     adminTampilkanError(adminPesanError(hasil));
 }
 
 // ---------------------------------------------------------
-// 4. Ditunda / wajib password cadangan
+// 3. Ditunda (sementara) / diblokir (dibuka tim backend di server)
 // ---------------------------------------------------------
 function adminTampilkanTerkunci(info) {
     info = info || {};
-    const wajibCadangan = !!info.require_recovery;
-    const pesan = info.message || (wajibCadangan
-        ? 'Login password ditutup karena terlalu banyak percobaan salah. Gunakan password cadangan.'
+    const pesan = info.message || (info.blocked
+        ? 'Akses dari perangkat/jaringan ini diblokir karena terlalu banyak password salah. Hubungi tim backend untuk membukanya.'
         : `Terlalu banyak password salah. Coba lagi dalam ${adminFormatDurasi(info.retry_after)}.`);
 
     adminBukaModal(`${ADMIN_SVGS.alert} Akses Maintainer Ditunda`, `
         <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">${escapeHTML(pesan)}</p>
-        ${adminFooter(`
-            ${wajibCadangan ? `<button class="btn btn-primary btn-sm" onclick="adminTampilkanReset()">Pakai Password Cadangan</button>` : ''}
-            <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
-        `)}
+        ${adminFooter(`<button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>`)}
     `);
 }
 
 // ---------------------------------------------------------
-// 5. Lupa password -> atur ulang (2 langkah)
-//    Langkah 1: verifikasi password cadangan tim  (POST /api/admin/recovery)
-//    Langkah 2: buat password maintainer baru     (POST /api/admin/reset)
-//    Server menyimpan password baru sebagai hash PBKDF2 + salt (bukan teks asli).
-// ---------------------------------------------------------
-let adminCadanganTersedia = true;   // diisi dari /api/admin/status (has_recovery)
-let adminRecoveryHashSementara = ''; // SHA-256 password cadangan, hanya selama langkah 2
-
-function adminTampilkanReset() {
-    adminRecoveryHashSementara = '';
-    if (!adminCadanganTersedia) {
-        return adminBukaModal(`${ADMIN_SVGS.alert} Lupa Password Maintainer`, `
-            <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">
-                Fitur atur ulang password belum aktif karena <strong>password cadangan tim</strong> belum diatur di server.
-                Minta tim backend menjalankan perintah berikut di server, lalu restart server Python:
-            </p>
-            <pre class="mono" style="margin-top: 10px; padding: 10px 12px; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.8rem; white-space: pre-wrap;">python backend/atur_password_cadangan.py</pre>
-            ${adminFooter(`<button class="btn btn-ghost btn-sm" onclick="promptMaintainerAccess()">Kembali</button>`)}
-        `);
-    }
-    adminBukaModal(`${ADMIN_SVGS.lock} Lupa Password — Langkah 1 dari 2`, `
-        <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
-            Masukkan <strong>password cadangan tim</strong> untuk membuktikan bahwa kamu anggota Tim Satgas.
-            Password cadangan hanya disimpan di server dalam bentuk hash.
-        </p>
-        ${adminInputPassword('adminPwCadangan', 'Password cadangan tim...', 'adminKirimCadangan()')}
-        ${adminFooter(`
-            <button class="btn btn-ghost btn-sm" onclick="promptMaintainerAccess()">Kembali</button>
-            <button class="btn btn-primary btn-sm" onclick="adminKirimCadangan()">Verifikasi</button>
-        `)}
-    `);
-    adminFokus('adminPwCadangan');
-}
-
-async function adminKirimCadangan() {
-    const input = document.getElementById('adminPwCadangan');
-    if (!input || !input.value) return adminTampilkanError('Password cadangan belum diisi.');
-
-    adminSetSibuk(true);
-    const recoveryHash = await adminSha256Hex(input.value);
-    const hasil = await adminRequest('POST', '/api/admin/recovery', { recovery_hash: recoveryHash });
-    if (hasil.ok) {
-        adminRecoveryHashSementara = recoveryHash;
-        return adminTampilkanPasswordBaru();
-    }
-    adminSetSibuk(false);
-    if (hasil.status === 503) {
-        adminCadanganTersedia = false;
-        return adminTampilkanReset();
-    }
-    input.value = '';
-    input.focus();
-    adminTampilkanError(adminPesanError(hasil));
-}
-
-function adminTampilkanPasswordBaru() {
-    if (!adminRecoveryHashSementara) return adminTampilkanReset();
-    adminBukaModal(`${ADMIN_SVGS.lock} Lupa Password — Langkah 2 dari 2`, `
-        <p style="font-size: 0.86rem; color: var(--safe); margin-bottom: 8px; font-weight: 600;">
-            Password cadangan terverifikasi.
-        </p>
-        <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
-            Buat password maintainer baru (minimal ${ADMIN_MIN_PANJANG_PASSWORD} karakter). Password lama tidak berlaku lagi,
-            dan password baru disimpan di server dalam bentuk hash, bukan teks asli.
-        </p>
-        ${adminInputPassword('adminPwBaru', 'Password baru...')}
-        ${adminInputPassword('adminPwUlang', 'Ulangi password baru...', 'adminKirimReset()')}
-        ${adminFooter(`
-            <button class="btn btn-ghost btn-sm" onclick="adminTampilkanReset()">Kembali</button>
-            <button class="btn btn-primary btn-sm" onclick="adminKirimReset()">Simpan Password Baru</button>
-        `)}
-    `);
-    adminFokus('adminPwBaru');
-}
-
-async function adminKirimReset() {
-    if (!adminRecoveryHashSementara) return adminTampilkanReset();
-    const baru = document.getElementById('adminPwBaru').value;
-    const ulang = document.getElementById('adminPwUlang').value;
-    const salah = adminCekPasswordBaru(baru, ulang);
-    if (salah) return adminTampilkanError(salah);
-
-    adminSetSibuk(true);
-    const hasil = await adminRequest('POST', '/api/admin/reset', {
-        recovery_hash: adminRecoveryHashSementara,
-        new_password_hash: await adminSha256Hex(baru)
-    });
-    if (hasil.ok) {
-        adminRecoveryHashSementara = '';
-        showToastNotification(`<strong style="color: var(--safe);">Password maintainer berhasil diatur ulang.</strong>`);
-        return openFeedbackViewer();
-    }
-    adminSetSibuk(false);
-    // 401 = password cadangan sudah diganti di server -> ulangi langkah 1
-    if (hasil.status === 401 || hasil.status === 503) {
-        adminRecoveryHashSementara = '';
-        showToastNotification(`<strong style="color: var(--warning);">${escapeHTML(adminPesanError(hasil))}</strong>`);
-        return adminTampilkanReset();
-    }
-    adminTampilkanError(adminPesanError(hasil));
-}
-
-// ---------------------------------------------------------
-// 6. Menu Satgas (WAJIB login) — data diambil dari server
+// 4. Menu Satgas (WAJIB login) — data diambil dari server
 // ---------------------------------------------------------
 async function adminSesiHabis(hasil) {
     // 401 = sesi berakhir / belum login, 429 = ditunda -> sesi dicabut server
@@ -523,7 +375,7 @@ function adminFormatWaktu(teks) {
 }
 
 // ---------------------------------------------------------
-// 7. Unduh CSV dari server
+// 5. Unduh CSV dari server
 // ---------------------------------------------------------
 async function adminUnduhCSV(jenis) {
     let res;
@@ -555,7 +407,7 @@ async function adminUnduhCSV(jenis) {
 }
 
 // ---------------------------------------------------------
-// 8. Kosongkan data di server (Reset Leaderboard / Reset Masukan)
+// 6. Kosongkan data di server (Reset Leaderboard / Reset Masukan)
 // ---------------------------------------------------------
 function adminKonfirmasiKosongkan(jenis) {
     const info = ADMIN_JENIS_DATA[jenis];
@@ -599,7 +451,7 @@ async function adminKosongkan(jenis) {
 }
 
 // ---------------------------------------------------------
-// 9. Keluar
+// 7. Keluar
 // ---------------------------------------------------------
 async function adminKeluar() {
     await adminRequest('POST', '/api/admin/logout');
