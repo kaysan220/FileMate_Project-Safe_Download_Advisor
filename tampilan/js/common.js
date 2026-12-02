@@ -121,7 +121,10 @@ function openTeamCredits() {
 
 function closeModal() {
     const backdrop = document.getElementById('modalBackdrop');
-    if (backdrop) backdrop.classList.remove('open');
+    if (!backdrop) return;
+    backdrop.classList.remove('open');
+    // Password menu Satgas tidak boleh tertinggal di kolom tersembunyi (lihat admin.js)
+    backdrop.querySelectorAll('.pin-input-clean').forEach(el => { el.value = ''; });
 }
 
 document.addEventListener('DOMContentLoaded', () => {

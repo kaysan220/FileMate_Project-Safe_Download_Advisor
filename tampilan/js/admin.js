@@ -122,10 +122,18 @@ function adminPesanError(hasil, cadangan) {
 function adminBukaModal(judulHtml, isiHtml) {
     const backdrop = document.getElementById('modalBackdrop');
     if (!backdrop) return false;
+    adminKosongkanPassword(); // isi lama dihapus dulu agar browser tidak menawarkan "simpan password"
     document.getElementById('modalTitle').innerHTML = judulHtml;
     document.getElementById('modalContent').innerHTML = isiHtml;
     backdrop.classList.add('open');
+    // Jaga-jaga jika browser tetap menyisipkan password tersimpan saat kolom baru muncul
+    setTimeout(adminKosongkanPassword, 30);
     return true;
+}
+
+/** Mengosongkan semua kolom password di modal (termasuk yang sedang ditampilkan sebagai teks). */
+function adminKosongkanPassword() {
+    document.querySelectorAll('#modalContent .pin-input-clean').forEach(el => { el.value = ''; });
 }
 
 function adminFokus(id) {
@@ -150,10 +158,21 @@ function adminSetSibuk(sibuk) {
     document.querySelectorAll('#modalContent button, #modalContent input').forEach(el => { el.disabled = sibuk; });
 }
 
+// Kolom password SELALU kosong setiap menu dibuka (tidak diisi otomatis oleh browser):
+//   - autocomplete="new-password": Chrome/Edge/Firefox tidak mengisi password tersimpan
+//     (autocomplete="off" diabaikan browser untuk kolom password)
+//   - readonly sampai kolom difokus/disentuh: autofill saat kolom muncul ditolak
+//   - name acak + data-*-ignore: password manager pihak ketiga (LastPass, 1Password,
+//     Bitwarden) tidak mengenali kolom ini sebagai form login
+//   - adminKosongkanPassword() dipanggil saat modal dibuka, berganti tampilan, & ditutup
 function adminInputPassword(id, placeholder, onEnter) {
+    const nama = `fm-${id}-${Math.random().toString(36).slice(2, 8)}`;
     return `
         <div class="password-field" style="margin-bottom: 8px;">
-            <input type="password" id="${id}" class="pin-input-clean" placeholder="${placeholder}" autocomplete="off"${onEnter ? ` onkeydown="if(event.key==='Enter') ${onEnter}"` : ''}>
+            <input type="password" id="${id}" name="${nama}" class="pin-input-clean" placeholder="${placeholder}"
+                autocomplete="new-password" autocapitalize="off" spellcheck="false" readonly
+                data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+                onfocus="this.removeAttribute('readonly')" onpointerdown="this.removeAttribute('readonly')"${onEnter ? ` onkeydown="if(event.key==='Enter') ${onEnter}"` : ''}>
             <button type="button" class="password-toggle" onclick="adminToggleLihatPassword('${id}', this)" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password">${ADMIN_SVGS.mata}</button>
         </div>
     `;
