@@ -1,0 +1,295 @@
+# DATA SCHEMA — FileMate
+
+Dokumen ini menjelaskan semua data yang dipakai FileMate *(diperbarui 01/12/2026)*:
+
+1. **`data/skenario.json`** — bank soal (dibaca saja, dikelola tim).
+2. **`data/filemate.db`** — database SQLite untuk skor & feedback.
+3. **State di memori** — sesi simulasi & batas kiriman per IP.
+4. **Data admin** — file JSON password & penundaan login.
+5. **CSV ekspor** — dibuat saat admin mengunduh data.
+
+---
+
+## 1. `skenario.json`
+
+Lokasi: `data/skenario.json` (`Config.SKENARIO_PATH`). Dibaca oleh `backend/app/simulation/scenario.py`.
+
+Bank soal **hanya ada di server**. Frontend tidak menyimpan salinan soal; tes
+`test_kunci_jawaban_tidak_ada_di_frontend` memastikan isi kunci jawaban tidak muncul di `page/` & `tampilan/`.
+Setelah mengubah soal, jalankan:
+
+```bash
+python data/buat_dummy.py                          # buat ulang file dummy + hash
+python -m unittest tests.test_sinkron_frontend -v  # cek id unik, file dummy lengkap, kode hash
+```
+
+### 1.1 Struktur tingkat atas
+
+```json
+{
+  "SPOOFING": [ <Skenario>, ... ],
+  "HASH":     [ <Skenario>, ... ],
+  "FATIGUE":  [ <Skenario>, ... ]
+}
+```
+Setiap sesi mengambil **1 skenario acak per kategori**. Kategori yang kosong dilewati.
+Isi saat ini: SPOOFING 4, HASH 3, FATIGUE 3 skenario (47 file, 23 malware).
+
+### 1.2 Objek Skenario
+
+| Field         | Tipe     | Wajib | Publik* | Keterangan |
+|---------------|----------|-------|---------|------------|
+| `id`          | string   | ✔     | ✔       | Unik di seluruh bank, mis. `hash_app_edit_01` |
+| `type`        | string   | ✔     | ✔       | `SPOOFING` \| `HASH` \| `FATIGUE` |
+| `title`       | string   | ✔     | ✔       | Judul kasus |
+| `story`       | string   | ✔     | ✔       | Narasi kasus |
+| `path`        | string   | ✔     | ✔       | Folder palsu, mis. `~/Downloads/Aplikasi_Edit_Video/` |
+| `hintAuthor`  | string   |       | ✔       | Nama pemberi hint |
+| `hintText`    | string   |       | ✘       | Isi hint — hanya lewat `/hint` (penalti) |
+| `goodEnding`  | string (HTML) |  | ✘       | Ditampilkan jika tidak ada malware yang dibuka |
+| `badEnding`   | string (HTML) |  | ✘       | Ditampilkan jika ada malware yang dibuka |
+| `lessonTitle` | string   |       | ✘       | Judul pelajaran — dikirim lewat `/decide` saat skenario selesai |
+| `lessonBody`  | string (HTML) |  | ✘       | Isi pelajaran — idem |
+| `realLifeTip` | string (HTML) |  | ✘       | Tips dunia nyata — idem |
+| `files`       | File[]   | ✔     | ✔       | Daftar file dalam skenario |
+
+\* **Publik** = ikut dikirim ke browser oleh `versi_publik()` saat `/api/session/start`.
+
+### 1.3 Objek File
+
+| Field           | Tipe          | Wajib | Publik | Keterangan |
+|-----------------|---------------|-------|--------|------------|
+| `id`            | string        | ✔     | ✔      | Unik di seluruh bank, mis. `aw5_f1` |
+| `shownName`     | string        | ✔     | ✔      | Nama yang terlihat pengguna (bisa menyamar) |
+| `realName`      | string        | ✔     | ✔      | Nama file fisik di `data/dummy_files/` |
+| `fakeExt`       | string\|null  |       | ✔      | Ekstensi palsu (mis. `.pdf` pada `.pdf.exe`) |
+| `realExt`       | string        | ✔     | ✔      | Ekstensi asli |
+| `mime`          | string        | ✔     | ✔      | MIME type asli |
+| `magicBytes`    | string        | ✔     | ✔      | Deskripsi header, mis. `"50 4B 03 04 (Arsip ZIP)"` |
+| `payloadStatus` | string        |       | ✘      | Hasil "X-Ray" (praktis membocorkan jawaban) — dikirim lewat `/inspect` (xray) & `/decide` |
+| `perm`          | string        | ✔     | ✔      | Permission gaya `ls -l`, mis. `-rwxr-xr-x` |
+| `size`          | string        |       | ✔      | Ukuran tampilan, mis. `"24.5 MB"` |
+| `hash`          | string (64 hex)| ✔    | ✔      | SHA-256 **asli** file dummy, ditulis oleh `buat_dummy.py` (sama dengan hasil `/api/hash`) |
+| `expectedHash`  | string\|null  |       | ✔      | SHA-256 "resmi developer". File aman: sama dengan `hash`. Malware: sengaja berbeda 8 karakter. `null` = tidak ada kode resmi untuk dicocokkan |
+| `isMalware`     | boolean       | ✔     | ✘      | **Kunci jawaban** — hanya di server |
+
+### 1.4 Contoh
+
+```json
+{
+  "id": "hash_app_edit_01",
+  "type": "HASH",
+  "title": "Unduhan Aplikasi Edit Video & Filter dari Blog Tidak Resmi",
+  "story": "...",
+  "path": "~/Downloads/Aplikasi_Edit_Video/",
+  "hintAuthor": "Tim Edukasi FileMate",
+  "hintText": "...",
+  "goodEnding": "🎬 <strong>...</strong> ...",
+  "badEnding": "🎬 <strong>...</strong> ...",
+  "lessonTitle": "...",
+  "lessonBody": "...",
+  "realLifeTip": "...",
+  "files": [
+    {
+      "id": "aw5_f1",
+      "shownName": "Aplikasi_Edit_Video_Pro.zip",
+      "realName": "Aplikasi_Edit_Video_Pro.zip",
+      "fakeExt": null,
+      "realExt": ".zip",
+      "mime": "application/zip",
+      "magicBytes": "50 4B 03 04 (Arsip ZIP)",
+      "payloadStatus": "Kode SHA-256 Tidak Cocok! (File Disisipi Ransomware)",
+      "perm": "-rw-r--r--",
+      "size": "24.5 MB",
+      "hash": "b614fbbeafc08f0e45392241ba9e2ec5a803a109f4fc7506602f5b434d5a1239",
+      "expectedHash": "b614fbbeafc08f0e4539224100000000a803a109f4fc7506602f5b434d5a1239",
+      "isMalware": true
+    }
+  ]
+}
+```
+
+### 1.5 Aturan penulisan skenario
+- `id` skenario dan `id` file **harus unik** di seluruh bank (state sesi memakai `id` sebagai kunci).
+- `realName` harus ada sebagai file di `data/dummy_files/` agar `/api/inspect` & `/api/hash` berhasil.
+- `python data/buat_dummy.py` menghapus isi `data/dummy_files/`, membuat ulang file dummy aman berisi
+  header sesuai `magicBytes` (`%PDF`, `FF D8 FF`, `89 50 4E 47`, `50 4B 03 04`, `#!/bin/sh`, `4D 5A`,
+  lainnya teks), mengatur `chmod 755`/`644` sesuai `perm`, lalu **menulis ulang** `hash` dan
+  `expectedHash` di `skenario.json`.
+- Field HTML (`goodEnding`, `badEnding`, `lessonBody`, `realLifeTip`) hanya boleh memakai tag sederhana
+  (`<strong>`, `<em>`, `<br>`, `<code>`) dan **tidak boleh** berisi masukan pengguna.
+- File dummy **tidak boleh** berisi kode berbahaya sungguhan — hanya header (magic bytes) simulasi.
+
+---
+
+## 2. Database SQLite
+
+Lokasi: `data/filemate.db` (bisa diganti lewat env `DB_PATH`). Skema ada di `SKEMA` pada
+`backend/app/db.py`; tabel dibuat otomatis saat server pertama kali dijalankan. Semua query ada di
+`leaderboard/repository.py` dan `feedback/repository.py` dan memakai parameter `?`.
+
+### 2.1 Tabel `scores`
+
+```sql
+CREATE TABLE IF NOT EXISTS scores (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    kode_peserta     TEXT,
+    nama_anonim      TEXT    NOT NULL,
+    skor             INTEGER NOT NULL CHECK (skor BETWEEN 0 AND 100),
+    waktu            TEXT    NOT NULL,
+    kategori_risiko  TEXT    NOT NULL CHECK (kategori_risiko IN ('RENDAH','SEDANG','TINGGI')),
+    created_at       TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
+```
+
+| Kolom             | Contoh                | Keterangan |
+|-------------------|-----------------------|------------|
+| `kode_peserta`    | `peserta-001`         | Nomor urut mulai simulasi (maks. 999); ditampilkan di leaderboard. Database lama ditambah kolom ini otomatis (`db._migrasi`) |
+| `nama_anonim`     | `R****T`              | Hasil `sensor_nama()` — nama asli **tidak pernah** disimpan |
+| `skor`            | `85`                  | 0–100 |
+| `waktu`           | `01:45`               | Durasi bermain `mm:ss` |
+| `kategori_risiko` | `RENDAH`              | `>80` RENDAH, `51–80` SEDANG, `≤50` TINGGI |
+| `created_at`      | `2026-12-01 14:30:05` | Cap waktu simpan (WIB), diisi `common/waktu.cap_waktu()` |
+
+### 2.1b Tabel `pengaturan` (penghitung peserta)
+
+```sql
+CREATE TABLE IF NOT EXISTS pengaturan (kunci TEXT PRIMARY KEY, nilai INTEGER NOT NULL);
+```
+
+Baris `jumlah_peserta` = nomor peserta terakhir yang diberikan saat `POST /api/session/start`.
+Mencapai 999 → sesi baru ditolak sampai admin menekan **Reset Leaderboard** di menu Satgas, yang
+menghapus semua baris `scores` sekaligus mengembalikan penghitung ini ke nol (nomor berikutnya `peserta-001`).
+
+### 2.2 Tabel `feedback`
+
+```sql
+CREATE TABLE IF NOT EXISTS feedback (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    inisial_anonim   TEXT    NOT NULL,
+    skor             INTEGER NOT NULL,
+    pesan            TEXT    NOT NULL,
+    created_at       TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+```
+
+| Kolom            | Contoh                     | Keterangan |
+|------------------|----------------------------|------------|
+| `inisial_anonim` | `R****T`                   | Maks 10 karakter |
+| `skor`           | `80`                       | Skor pengguna saat memberi feedback |
+| `pesan`          | `Simulasinya membantu!`    | Sudah disanitasi, maks 300 karakter |
+| `created_at`     | `2026-12-01 14:30:05`      | Cap waktu simpan (WIB) |
+
+Kode responden **tidak disimpan**, tetapi dibentuk dari `id`: `P{id:02d}` → `P01`, `P02`, …
+Setelah admin mengosongkan tabel, nomor mulai lagi dari `P01`.
+
+### 2.3 Diagram
+
+```
+┌────────────────────────┐      ┌────────────────────────┐
+│ scores                 │      │ feedback               │
+├────────────────────────┤      ├────────────────────────┤
+│ id  PK                 │      │ id  PK                 │
+│ nama_anonim            │      │ inisial_anonim         │
+│ skor        0..100     │      │ skor                   │
+│ waktu       mm:ss      │      │ pesan       ≤300 char  │
+│ kategori_risiko        │      │ created_at             │
+│ created_at             │      └────────────────────────┘
+└────────────────────────┘
+```
+Kedua tabel sengaja **tidak berelasi** — feedback bersifat anonim dan tidak ditautkan ke skor.
+
+> Database yang dibuat versi lama mungkin masih punya tabel `meta` (penanda impor CSV). Tabel itu
+> tidak dipakai lagi dan aman dibiarkan. Penyimpanan CSV (`data/hasil.csv`, `data/feedback_user.csv`)
+> sudah dihapus pada 01/12/2026.
+
+---
+
+## 3. State di Memori
+
+### 3.1 Sesi simulasi
+Disimpan di dict `_sesi` dan `_hasil` pada `backend/app/simulation/service.py`, dilindungi
+`threading.Lock`. **Tidak** disimpan ke database.
+
+```python
+_sesi[session_id] = {
+    "nama":      "R****T",
+    "mulai":     1763100000.0,                  # time.time()
+    "skenario":  {scenario_id: <Skenario lengkap>},
+    "urutan":    [scenario_id, ...],            # urutan tampilan
+    "file":      {file_id: {"scenario_id": ..., "isMalware": bool,
+                            "payloadStatus": "...", "realName": "..."}},
+    "keputusan": {file_id: "open" | "delete"},
+    "urutan_keputusan": [file_id, ...],         # untuk riwayat di halaman hasil
+    "diperiksa": {file_id, ...},                # set: file yang sudah di-/inspect
+    "impulsif":  0,                             # keputusan tanpa inspeksi
+    "hint":      {scenario_id, ...},            # set
+}
+
+_hasil[session_id] = {                          # setelah /finish, menunggu /save & /feedback
+    "selesai":  1763100300.0,
+    "hasil":    {score, risk_category, time, mistakes, history, scenarios, ...},
+    "nama":     None | "R****T",                # terisi setelah /save (1x)
+    "feedback": False | True,                   # True setelah /feedback (1x)
+}
+```
+- `session_id`: `secrets.token_urlsafe(16)`.
+- `_sesi` & `_hasil` kedaluwarsa setelah `SESSION_TTL_DETIK` (3600 detik); dibersihkan setiap kali sesi baru dibuat.
+- Maksimal `MAKS_SESI_AKTIF` (500) sesi.
+- `/finish` memindahkan sesi dari `_sesi` ke `_hasil`.
+
+### 3.2 Batas kiriman per IP
+`backend/app/common/kiriman.py` menyimpan `_riwayat[(jenis, ip)] = [timestamp, ...]` untuk
+`/api/session/<sid>/save` (`jenis="skor"`) dan `/api/session/<sid>/feedback` (`jenis="feedback"`).
+Hilang saat restart.
+
+---
+
+## 4. Data Admin (file JSON, tidak boleh di-commit)
+
+Dikelola `backend/app/admin/auth.py`. Lokasi bisa diganti lewat env `ADMIN_LOCK_PATH` (dipakai tes).
+Hash password admin tidak disimpan di `data/`, melainkan di `ADMIN_PASSWORD_HASH` (`.env`), diatur lewat `python backend/atur_password_admin.py`.
+
+| File | Isi |
+|------|-----|
+| `data/admin_lock.json` | hitungan password salah per IP & global, waktu tunda (IP dengan ≥ 35 salah = diblokir) |
+
+---
+
+## 5. Ekspor CSV
+
+Dibuat oleh `backend/app/admin/export.py` lewat `GET /api/admin/export/<scores|feedback>` (menu Satgas).
+CSV tidak disimpan di server; isinya dibuat dari database saat diunduh. Setiap sel teks disanitasi ulang
+dengan `sanitasi_teks_csv()`. File diawali BOM UTF-8 agar terbaca benar di Excel.
+
+| Jenis      | Nama file (waktu ekspor, WIB)          | Header |
+|------------|----------------------------------------|--------|
+| `scores`   | `hasil_2026-12-01_14-30-05.csv`         | `kode_peserta,nama_anonim,skor,durasi_main,kategori_risiko,jam_simpan,tanggal_simpan` |
+| `feedback` | `feedback_user_2026-12-01_14-30-05.csv` | `kode_responden,inisial_anonim,skor,jam_input,tanggal_input,saran_dan_masukan` |
+
+- `jam_*` = `jam:menit:detik` (`14:30:05`), `tanggal_*` = `tanggal-bulan-tahun` (`01-12-2026`).
+- `durasi_main` = lama bermain `mm:ss` (kolom `waktu` di tabel `scores`).
+- Baris tanpa cap waktu yang valid → `jam_*` dan `tanggal_*` kosong.
+
+---
+
+## 6. Aturan Skor (referensi)
+
+Dari `backend/app/scoring/calculator.py`:
+
+| Komponen                     | Nilai |
+|------------------------------|-------|
+| Skor awal                    | 100   |
+| Membuka malware              | −15 per file |
+| Menghapus file aman          | −5 per file |
+| Memakai hint                 | −5 per skenario (sekali per kasus) |
+| File yang belum diputuskan saat `/finish` | dianggap dibuka |
+| Batas bawah                  | 0     |
+
+| Skor   | Kategori risiko |
+|--------|-----------------|
+| 81–100 | RENDAH          |
+| 51–80  | SEDANG          |
+| 0–50   | TINGGI          |

@@ -1,0 +1,1 @@
+Simulasi File Teks/Script Pelatihan FileMate - Slip_Gaji_Karyawan.pdf.vbs
