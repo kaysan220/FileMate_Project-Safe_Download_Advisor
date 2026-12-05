@@ -189,5 +189,5 @@ kategori risiko, dan 3 masukan utama di laporan.
 | Tanggal | Penguji | Lingkup | Hasil |
 |---------|---------|---------|-------|
 | 14/11/2026 | Kaysan | Smoke test semua endpoint via Flask test client (Windows) | Semua endpoint merespons sesuai kontrak; path traversal ditolak (`400`); keputusan ganda `409`; admin tanpa login `401`; endpoint tak dikenal `404` JSON |
-| 21/11/2026 | Kaysan (dibantu Claude) | `python -m unittest tests.test_linux_utils tests.test_sinkron_frontend` (Windows, Python 3.10, Node 26) | **48 tes OK, 3 di-skip**. Kedua server (saat itu `app.py` & `backend/`) menjawab identik |
-| 01/12/2026 | Kaysan (dibantu Claude) | `python -m unittest discover -s tests` setelah penyatuan backend (Windows, Python 3.10.6) | **63 tes OK, 8 di-skip** (tes Linux asli & symlink) |
+| 21/11/2026 | Kaysan | `python -m unittest tests.test_linux_utils tests.test_sinkron_frontend` (Windows, Python 3.10, Node 26) | **48 tes OK, 3 di-skip**. Kedua server (saat itu `app.py` & `backend/`) menjawab identik |
+| 01/12/2026 | Kaysan | `python -m unittest discover -s tests` setelah penyatuan backend (Windows, Python 3.10.6) | **63 tes OK, 8 di-skip** (tes Linux asli & symlink) |
