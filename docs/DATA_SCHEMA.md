@@ -146,7 +146,7 @@ CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
 
 | Kolom             | Contoh                | Keterangan |
 |-------------------|-----------------------|------------|
-| `kode_peserta`    | `peserta-001`         | Nomor urut mulai simulasi (maks. 999); ditampilkan di leaderboard. Database lama ditambah kolom ini otomatis (`db._migrasi`) |
+| `kode_peserta`    | `peserta-001`         | Nomor peserta yang dipesan saat mulai simulasi (nomor terkecil yang kosong, maks. 999; nomor peserta yang batal dipakai ulang); ditampilkan di leaderboard. Database lama ditambah kolom ini otomatis (`db._migrasi`) |
 | `nama_anonim`     | `R****T`              | Hasil `sensor_nama()` — nama asli **tidak pernah** disimpan |
 | `skor`            | `85`                  | 0–100 |
 | `waktu`           | `01:45`               | Durasi bermain `mm:ss` |
@@ -159,9 +159,10 @@ CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
 CREATE TABLE IF NOT EXISTS pengaturan (kunci TEXT PRIMARY KEY, nilai INTEGER NOT NULL);
 ```
 
-Baris `jumlah_peserta` = nomor peserta terakhir yang diberikan saat `POST /api/session/start`.
-Mencapai 999 → sesi baru ditolak sampai admin menekan **Reset Leaderboard** di menu Satgas, yang
-menghapus semua baris `scores` sekaligus mengembalikan penghitung ini ke nol (nomor berikutnya `peserta-001`).
+Baris `jumlah_peserta` adalah penghitung versi lama dan **tidak dipakai lagi** (hanya dihapus saat reset).
+Nomor peserta kini dihitung dari `scores.kode_peserta` + nomor yang sedang dipesan sesi berjalan (di memori),
+sehingga nomor peserta yang batal dipakai ulang. Nomor 1–999 terpakai semua → sesi baru ditolak sampai admin menekan **Reset Leaderboard** di menu Satgas, yang
+menghapus semua baris `scores` sehingga nomor berikutnya kembali `peserta-001`.
 
 ### 2.2 Tabel `feedback`
 

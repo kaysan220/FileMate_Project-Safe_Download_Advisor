@@ -122,7 +122,10 @@ Logika di `backend/app/simulation/service.py`. State sesi disimpan di memori: TT
 
 ### 4.1 `POST /api/session/start`
 Body boleh kosong; `{ "username": "..." }` opsional.
-Setiap sesi mendapat nomor peserta sesuai urutan mulai (`participant_code`: `peserta-001` … `peserta-999`).
+Sesi memesan nomor peserta **terkecil yang masih kosong** (`participant_code`: `peserta-001` … `peserta-999`)
+dan langsung ditampilkan ke pemain; nomor yang sama tercatat di leaderboard & database setelah selesai.
+Nomor dianggap terpakai bila sudah ada di tabel `scores` atau sedang dipesan sesi yang belum selesai.
+Pemain keluar sebelum selesai → `game.js` memanggil `/cancel` (4.1b) sehingga nomornya dipakai peserta berikutnya.
 Bila sudah 999 peserta → `409 "Peserta sudah maksimal 999, harap reset jumlah peserta."`
 (`game.js` menampilkan popup; admin menekan **Reset Leaderboard** = `POST /api/admin/clear/scores`,
 yang menghapus semua skor dan mengembalikan nomor peserta ke `peserta-001`).
@@ -197,10 +200,20 @@ Jika `scenario_done: true`, ditambah `ending_type` (`good`/`bad`), `ending`, `le
 **Request** `{ "scenario_id": "hash_app_edit_01" }` — penalti −5 **sekali per skenario**.
 **Respons `200`** `{ "scenario_id", "hint_author", "hint_text", "hints_used", "current_score" }`.
 
+### 4.1a `GET /api/session/next-participant`
+Pratinjau nomor peserta untuk form registrasi `{ "participant_code": "peserta-002" }` (`null` bila kuota 999 habis).
+Belum memesan nomor; nomor baru dipesan saat `/start`.
+
+### 4.1b `POST /api/session/<sid>/cancel`
+Pemain keluar/refresh/tutup tab sebelum `/finish` (dikirim `game.js` saat `pagehide`).
+Sesi dihapus dan nomor pesertanya kosong lagi. **Respons `200`** `{ "cancelled": true }`
+(`false` bila sesi sudah selesai/tidak ada; nomor sesi yang sudah selesai tidak dilepas).
+
 ### 4.5 `POST /api/session/<sid>/finish`
 Menghitung skor akhir (file yang belum diputuskan dianggap `open`). **Belum** menyimpan ke leaderboard.
+`participant_code` = nomor yang dipesan saat `/start`.
 **Respons `200`** `{ score, risk_category, time, seconds, malware_opened, false_alarm, hints_used,
-mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...] }`.
+mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...], participant_code }`.
 
 ### 4.6 `GET /api/session/<sid>/result`
 Hasil `/finish` + `saved`, `masked_name`, `participant_code`, `feedback_sent`. Kedaluwarsa 1 jam setelah selesai (`404`).

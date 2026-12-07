@@ -2,7 +2,9 @@
    GAME.JS — Engine Lab Simulasi, Onboarding Nama Awal, & 3 Variasi Ending
 
    Kunci jawaban & skor HANYA ada di server (/api/session/*):
-     POST /api/session/start            -> 3 skenario TANPA kunci jawaban
+     GET  /api/session/next-participant -> pratinjau nomor peserta di form nama
+     POST /api/session/start            -> 3 skenario TANPA kunci jawaban + nomor peserta
+     POST /api/session/<sid>/cancel     -> keluar sebelum selesai: nomor peserta dilepas
      POST /api/session/<sid>/inspect    -> bukti X-Ray 1 file (setelah diperiksa)
      POST /api/session/<sid>/decide     -> benar/salah, skor terbaru, ending kasus
      POST /api/session/<sid>/hint       -> teks hint (penalti dihitung server)
@@ -18,7 +20,8 @@ let secondsElapsed = 0;
 let sessionTimerInterval = null;
 let currentAgentRawName = '';
 let currentAgentMaskedName = 'A****M';
-let currentParticipantCode = '';   // peserta-001 dst. (diberikan server sesuai urutan mulai)
+let currentParticipantCode = '';   // peserta-001 dst. (dipesan server saat mulai, dilepas bila batal)
+let sessionFinished = false;       // true setelah /finish -> sesi tidak dibatalkan saat pindah halaman
 let isNavigatingIntentionally = false;
 let gameRequestBusy = false;
 let ransomTimerInterval = null;
@@ -132,8 +135,12 @@ function promptAgentNameAtStart() {
     `;
     document.getElementById('modalContent').innerHTML = `
         <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55; margin-bottom: 14px;">
-            Sebelum memulai 3 Kasus Investigasi, masukkan nama panggilanmu. Demi privasi, namamu <strong>otomatis disamarkan (Pseudonimisasi)</strong> dan di Papan Peringkat kamu tampil sebagai <strong>nomor peserta</strong> sesuai urutan mulai (contoh: <span class="mono">peserta-001</span>).
+            Sebelum memulai 3 Kasus Investigasi, masukkan nama panggilanmu. Demi privasi, namamu <strong>otomatis disamarkan (Pseudonimisasi)</strong> dan di Papan Peringkat kamu tampil sebagai <strong>nomor peserta</strong>. Jika kamu keluar sebelum selesai, nomormu dibatalkan dan dipakai peserta berikutnya.
         </p>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.85rem;">
+            <span style="color: var(--text-muted);">Nomor peserta kamu:</span>
+            <strong id="nextParticipantCode" class="mono" style="color: var(--accent); background: var(--bg-subtle); padding: 2px 10px; border-radius: 4px; border: 1px solid var(--border-color);">…</strong>
+        </div>
         <div style="background: var(--bg-subtle); padding: 14px; border-radius: 10px; border: 1px solid var(--border-color);">
             <label style="font-size: 0.78rem; color: var(--text-muted); display: block; margin-bottom: 6px;">
                 Nama Panggilan / Inisial Agen:
@@ -153,11 +160,31 @@ function promptAgentNameAtStart() {
         <div id="startAgentError" style="color: var(--danger); font-size: 0.8rem; margin-top: 8px; min-height: 18px; text-align: right;"></div>
     `;
     backdrop.classList.add('open');
+    loadNextParticipantCode();
 
     setTimeout(() => {
         const inp = document.getElementById('startAgentInput');
         if (inp) inp.focus();
     }, 80);
+}
+
+/** Pratinjau nomor peserta; nomor baru benar-benar dipesan saat klik Mulai. */
+async function loadNextParticipantCode() {
+    const el = document.getElementById('nextParticipantCode');
+    if (!el) return;
+    const hasil = await apiFetchJSON('/api/session/next-participant');
+    const kode = hasil && hasil.data ? hasil.data.participant_code : null;
+    el.textContent = kode || (hasil ? 'Kuota penuh' : '–');
+}
+
+/** Pemain keluar/refresh/tutup tab sebelum selesai -> nomor pesertanya dilepas di server. */
+function cancelActiveSession() {
+    if (!sessionId || sessionFinished) return;
+    const sid = sessionId;
+    sessionId = null;
+    try {
+        fetch(`/api/session/${encodeURIComponent(sid)}/cancel`, { method: 'POST', keepalive: true });
+    } catch (e) { /* abaikan; sesi tetap kedaluwarsa sendiri setelah 1 jam */ }
 }
 
 function updateLiveMaskedPreview(val) {
@@ -205,8 +232,8 @@ async function confirmStartAgentSession() {
 
     const data = hasil.body.data;
     sessionId = data.session_id;
+    sessionFinished = false;
     currentParticipantCode = data.participant_code || '';
-    localStorage.setItem('filemate_participant_code', currentParticipantCode);
     localStorage.setItem('filemate_session_id', sessionId);
     sessionScenarios = {};
     data.scenarios.forEach((scen, index) => {
@@ -298,6 +325,9 @@ function initSandboxSession() {
             }
         });
     });
+
+    // pagehide = keluar halaman (navigasi, refresh, tutup tab) -> batalkan sesi yang belum selesai
+    window.addEventListener('pagehide', cancelActiveSession);
 
     window.addEventListener('beforeunload', (e) => {
         if (!isNavigatingIntentionally) {
@@ -1288,6 +1318,7 @@ function nextScenario() {
                 return;
             }
             clearInterval(sessionTimerInterval);
+            sessionFinished = true;
             isNavigatingIntentionally = true;
             window.location.href = 'result.html';
         });

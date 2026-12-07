@@ -7,7 +7,9 @@
 # Endpoint yang dipanggil frontend (tampilan/js/):
 #     GET  /api/dashboard-stats             (dashboard.js)
 #     GET  /api/leaderboard                 (leaderboard.js)
-#     POST /api/session/start               (game.js)  -> skenario TANPA kunci jawaban
+#     GET  /api/session/next-participant    (game.js)  -> pratinjau nomor peserta
+#     POST /api/session/start               (game.js)  -> skenario TANPA kunci jawaban + nomor peserta
+#     POST /api/session/<sid>/cancel        (game.js)  -> batal: nomor peserta dilepas
 #     POST /api/session/<sid>/inspect       (game.js)  {file_id, tool}
 #     POST /api/session/<sid>/decide        (game.js)  {file_id, action}
 #     POST /api/session/<sid>/hint          (game.js)  {scenario_id}
@@ -48,7 +50,7 @@ from backend.app.common.sanitize import sanitasi_teks_csv, sensor_nama  # noqa: 
 from backend.app.feedback import repository as feedback_repo  # noqa: E402
 from backend.app.leaderboard import repository as skor_repo  # noqa: E402
 from backend.app.scoring.calculator import kategori_risiko, nilai  # noqa: E402
-from backend.app.simulation import linux_utils  # noqa: E402
+from backend.app.simulation import linux_utils, service  # noqa: E402
 
 SKENARIO_JSON = os.path.join(ROOT, "data", "skenario.json")
 TEAM_DATA_JS = os.path.join(ROOT, "tampilan", "js", "team_data.js")
@@ -61,6 +63,10 @@ class _DasarServer(unittest.TestCase):
     def setUp(self):
         kiriman.reset_batas_kiriman()
         self.addCleanup(kiriman.reset_batas_kiriman)
+        # Sesi di memori ikut memesan nomor peserta -> mulai tiap tes dari kosong
+        for simpanan in (service._sesi, service._hasil):
+            simpanan.clear()
+            self.addCleanup(simpanan.clear)
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         p = mock.patch.object(auth, "LOCK_PATH", os.path.join(self.tmp, "admin_lock.json"))
@@ -132,28 +138,61 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(disimpan, ["A****M", "S****P"])
 
     # ---------------- nomor peserta ----------------
-    def test_nomor_peserta_sesuai_urutan_mulai(self):
-        kode = [self.mulai_sesi()["participant_code"] for _ in range(3)]
-        self.assertEqual(kode, ["peserta-001", "peserta-002", "peserta-003"])
-        sid = self.mulai_sesi()["session_id"]
-        self.sesi(sid, "finish")
+    def test_nomor_peserta_dipesan_saat_mulai(self):
+        self.assertEqual(self.client.get("/api/session/next-participant").get_json()["data"],
+                         {"participant_code": "peserta-001"})
+        sesi = self.mulai_sesi()
+        self.assertEqual(sesi["participant_code"], "peserta-001")
+        self.assertEqual(self.client.get("/api/session/next-participant").get_json()["data"]["participant_code"],
+                         "peserta-002")
+        sid = sesi["session_id"]
+        self.assertEqual(self.sesi(sid, "finish").get_json()["data"]["participant_code"], "peserta-001")
         self.assertEqual(self.client.get(f"/api/session/{sid}/result").get_json()["data"]["participant_code"],
-                         "peserta-004")
+                         "peserta-001")
         simpan = self.sesi(sid, "save", {"username": "Rohit"}).get_json()["data"]
-        self.assertEqual((simpan["participant_code"], simpan["masked_name"]), ("peserta-004", "R****T"))
+        self.assertEqual((simpan["participant_code"], simpan["masked_name"]), ("peserta-001", "R****T"))
         with sqlite3.connect(self.db) as conn:
             self.assertEqual(conn.execute("SELECT kode_peserta, nama_anonim FROM scores").fetchall(),
-                             [("peserta-004", "R****T")])
+                             [("peserta-001", "R****T")])
+        self.assertEqual(self.client.get("/api/leaderboard").get_json()[0]["name"], "peserta-001")
+
+    def test_nomor_peserta_batal_dipakai_ulang(self):
+        _, hasil = self.sesi_selesai(username="Rohit")
+        self.assertEqual(hasil["participant_code"], "peserta-001")
+        batal = self.mulai_sesi()
+        self.assertEqual(batal["participant_code"], "peserta-002")
+        r = self.sesi(batal["session_id"], "cancel")
+        self.assertEqual(r.get_json()["data"], {"cancelled": True})
+        self.assertEqual(self.sesi(batal["session_id"], "finish").status_code, 404)   # sesi sudah dihapus
+        self.assertEqual(self.sesi(batal["session_id"], "cancel").get_json()["data"], {"cancelled": False})
+        # Peserta baru mendapat peserta-002 lagi, bukan peserta-003
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-002")
+        # Sesi yang sudah selesai tidak bisa dibatalkan (nomornya tetap)
+        self.assertEqual(self.sesi_selesai()[1]["participant_code"], "peserta-003")
+
+    def test_peserta_berjalan_bersamaan_tidak_bentrok(self):
+        a, b = self.mulai_sesi(), self.mulai_sesi()
+        self.assertEqual((a["participant_code"], b["participant_code"]), ("peserta-001", "peserta-002"))
+        self.sesi(a["session_id"], "cancel")
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-001")
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-003")
 
     def test_peserta_maksimal_999(self):
         with sqlite3.connect(self.db) as conn:
-            conn.execute("INSERT INTO pengaturan (kunci, nilai) VALUES ('jumlah_peserta', 998)")
-        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-999")
+            conn.executemany("INSERT INTO scores (kode_peserta, nama_anonim, skor, waktu, kategori_risiko) "
+                             "VALUES (?, 'A****M', 80, '01:00', 'RENDAH')",
+                             [(f"peserta-{i:03d}",) for i in range(1, 999)])
+        terakhir = self.mulai_sesi()
+        self.assertEqual(terakhir["participant_code"], "peserta-999")
+        self.assertIsNone(self.client.get("/api/session/next-participant").get_json()["data"]["participant_code"])
         r = self.client.post("/api/session/start", json={"username": "Rohit"})
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.get_json()["message"], "Peserta sudah maksimal 999, harap reset jumlah peserta.")
+        self.sesi(terakhir["session_id"], "cancel")           # batal -> nomor 999 kosong lagi
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-999")
         with self.app.app_context():
-            self.assertEqual(skor_repo.reset_jumlah_peserta(), 999)
+            skor_repo.hapus_semua_skor()
+            skor_repo.reset_jumlah_peserta()
         self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-001")
 
     def test_batas_simpan_skor_per_ip(self):
@@ -377,11 +416,14 @@ class TesAdmin(_DasarServer):
                          {"cleared": "scores", "deleted": 0})
         self.assertEqual(self.client.post("/api/admin/clear/peserta").status_code, 404)  # sudah digabung
         # Reset Leaderboard ikut mereset nomor peserta
-        self.client.post("/api/session/start", json={})
-        self.client.post("/api/session/start", json={})
+        def simpan_baru():
+            sid = self.client.post("/api/session/start", json={}).get_json()["data"]["session_id"]
+            self.client.post(f"/api/session/{sid}/finish", json={})
+            return self.client.post(f"/api/session/{sid}/save", json={"username": "Rohit"}).get_json()["data"]
+        simpan_baru()
+        simpan_baru()
         self.client.post("/api/admin/clear/scores")
-        mulai = self.client.post("/api/session/start", json={}).get_json()["data"]
-        self.assertEqual(mulai["participant_code"], "peserta-001")
+        self.assertEqual(simpan_baru()["participant_code"], "peserta-001")
 
         self.client.post("/api/admin/logout")
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)

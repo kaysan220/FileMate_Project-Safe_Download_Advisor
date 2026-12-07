@@ -14,7 +14,7 @@ from flask import current_app, g
 SKEMA = """
 CREATE TABLE IF NOT EXISTS scores (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
-    kode_peserta     TEXT,                -- nomor urut mulai simulasi (peserta-001), tampil di leaderboard
+    kode_peserta     TEXT,                -- nomor peserta dipesan saat mulai (peserta-001), tampil di leaderboard
     nama_anonim      TEXT    NOT NULL,    -- nama pseudo (A****M), nama asli TIDAK disimpan
     skor             INTEGER NOT NULL CHECK (skor BETWEEN 0 AND 100),
     waktu            TEXT    NOT NULL,

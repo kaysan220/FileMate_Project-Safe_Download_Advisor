@@ -1,7 +1,9 @@
 # =====================================================================
 # RUTE SIMULASI (dipakai tampilan/js/game.js)
 #   Kunci jawaban & skor hanya di server:
-#     POST /api/session/start            -> 3 skenario versi publik
+#     GET  /api/session/next-participant -> pratinjau nomor peserta di form registrasi
+#     POST /api/session/start            -> 3 skenario versi publik + nomor peserta
+#     POST /api/session/<sid>/cancel     -> batal/keluar: nomor peserta dilepas
 #     POST /api/session/<sid>/inspect    {file_id, tool: xray|hash} -> bukti forensik 1 file
 #     POST /api/session/<sid>/decide     {file_id, action: open|delete}
 #     POST /api/session/<sid>/hint       {scenario_id}
@@ -37,6 +39,18 @@ def _tangani_sesi_error(e):
 def mulai():
     body = ambil_json()
     return sukses(service.mulai_sesi(body.get("username", "")), 201)
+
+
+@bp.get("/session/next-participant")
+def nomor_berikutnya():
+    """Pratinjau nomor peserta di form registrasi; null bila kuota 999 habis."""
+    return sukses({"participant_code": service.nomor_peserta_berikutnya()})
+
+
+@bp.post("/session/<sid>/cancel")
+def batal(sid):
+    """Pemain keluar/batal sebelum selesai -> nomor pesertanya dilepas untuk peserta berikutnya."""
+    return sukses({"cancelled": service.batalkan_sesi(sid)})
 
 
 @bp.post("/session/<sid>/inspect")
