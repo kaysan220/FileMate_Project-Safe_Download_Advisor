@@ -1,5 +1,7 @@
 from ast import main
 import random
+import json
+import os
 # Logika inti program backend 
 
 # baca skenario
@@ -16,6 +18,96 @@ import random
 #Data skenario (rohit)
 #baca skenario(nama_berkas) - fungsi membuka file json daftar soal
 #validasi soal (daftar) - memastikan konsistensi format file, nama_asli, bahaya, alasan, saran
+
+def baca_skenario(nama_berkas: str) -> list:
+    """Membuka skenario.json (dict per kategori) dan mengubahnya menjadi list skenario."""
+    try:
+        with open(nama_berkas, "r", encoding="utf-8") as berkas:
+            data = json.load(berkas)
+    except (FileNotFoundError, PermissionError, OSError, json.JSONDecodeError) as error:
+        print(f"Gagal membaca file skenario '{nama_berkas}': {error}")
+        return []
+
+    if not isinstance(data, dict):
+        print("Format skenario.json harus berupa object/dictionary kategori (SPOOFING, HASH, FATIGUE).")
+        return []
+
+    daftar_skenario = []
+    dummy_dir = os.path.join(os.path.dirname(os.path.abspath(nama_berkas)), "dummy_files")
+
+    for kategori, items in data.items():
+        if not isinstance(items, list):
+            continue
+        for sken in items:
+            if isinstance(sken, dict):
+                salinan = dict(sken)
+                salinan.setdefault("kategori", kategori)
+                salinan.setdefault("type", kategori)
+
+                files_terolah = []
+                for f_info in salinan.get("files", []):
+                    if isinstance(f_info, dict):
+                        f_copy = dict(f_info)
+                        real_name = f_copy.get("realName", "")
+                        if real_name:
+                            f_copy.setdefault("dummyPath", os.path.join(dummy_dir, real_name))
+                        files_terolah.append(f_copy)
+                salinan["files"] = files_terolah
+                daftar_skenario.append(salinan)
+
+    return daftar_skenario
+
+def validasi_soal(daftar: list) -> list:
+    """Memvalidasi struktur skenario dan daftar files dari skenario.json."""
+    if not isinstance(daftar, list) or not daftar:
+        return []
+
+    wajib_teks = ["id", "title", "story"]
+    wajib_file = ["realName", "magicBytes", "payloadStatus"]
+    soal_valid = []
+
+    for idx, sken in enumerate(daftar, start=1):
+        if not isinstance(sken, dict):
+            print(f"Skenario ke-{idx} diabaikan: bukan dictionary.")
+            continue
+
+        if not all(isinstance(sken.get(k), str) and sken.get(k).strip() for k in wajib_teks):
+            print(f"Skenario ke-{idx} diabaikan: field id/title/story tidak lengkap.")
+            continue
+
+        files = sken.get("files")
+        if not isinstance(files, list) or not files:
+            print(f"Skenario [{sken['id']}] diabaikan: 'files' kosong atau bukan list.")
+            continue
+
+        files_valid = []
+        file_lengkap = True
+        for f_idx, f_info in enumerate(files, start=1):
+            if not isinstance(f_info, dict):
+                print(f"Skenario [{sken['id']}] file ke-{f_idx} bukan dictionary.")
+                file_lengkap = False
+                break
+
+            if not all(isinstance(f_info.get(k), str) and f_info.get(k).strip() for k in wajib_file):
+                print(f"Skenario [{sken['id']}] file ke-{f_idx} kurang field realName/magicBytes/payloadStatus.")
+                file_lengkap = False
+                break
+
+            if not isinstance(f_info.get("isMalware"), bool):
+                print(f"Skenario [{sken['id']}] file '{f_info['realName']}' harus memiliki boolean 'isMalware'.")
+                file_lengkap = False
+                break
+
+            files_valid.append(f_info)
+
+        if not file_lengkap:
+            continue
+
+        tersusun = dict(sken)
+        tersusun["files"] = files_valid
+        soal_valid.append(tersusun)
+
+    return soal_valid
 
 #Menu
 def minta_nama() -> str:
@@ -88,7 +180,8 @@ def pilihan_menu() -> str:
         print("Pilihan tidak valid. masukkan angka 0-3.")
 
 def mulai_simulasi() -> None:
-    daftar_soal = []
+    path_skenario = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "skenario.json")
+    daftar_soal = validasi_soal(baca_skenario(path_skenario))
     if not daftar_soal:
         print("skenario belum tersedia. silahkan hubungin admin")
         return
@@ -112,9 +205,9 @@ def mulai_simulasi() -> None:
     #tambahkan juga catatan log hasil (yazid)
 
 
-    def main() -> None:
-        try:
-         while True:
+def main() -> None:
+    try:
+        while True:
             pilihan = pilihan_menu()
             if pilihan == "0":
                 print("Terima kasih telah menggunakan FILEMATE CLI. Sampai jumpa!")
@@ -125,8 +218,8 @@ def mulai_simulasi() -> None:
                 mulai_simulasi()
             elif pilihan == "3":
                 print("Panduan penggunaan akan segera tersedia.")
-        except KeyboardInterrupt:
-            print("\nProgram dihentikan. user menekan Ctrl+C. Terima kasih telah menggunakan FILEMATE CLI.")
+    except KeyboardInterrupt:
+        print("\nProgram dihentikan. user menekan Ctrl+C. Terima kasih telah menggunakan FILEMATE CLI.")
 
 if __name__ == "__main__":
     main()
