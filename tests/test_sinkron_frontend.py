@@ -7,7 +7,13 @@
 # Endpoint yang dipanggil frontend (tampilan/js/):
 #     GET  /api/dashboard-stats             (dashboard.js)
 #     GET  /api/leaderboard                 (leaderboard.js)
+<<<<<<< HEAD
 #     POST /api/session/start               (game.js)  -> skenario TANPA kunci jawaban
+=======
+#     GET  /api/session/next-participant    (game.js)  -> pratinjau nomor peserta
+#     POST /api/session/start               (game.js)  -> skenario TANPA kunci jawaban + nomor peserta
+#     POST /api/session/<sid>/cancel        (game.js)  -> batal: nomor peserta dilepas
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 #     POST /api/session/<sid>/inspect       (game.js)  {file_id, tool}
 #     POST /api/session/<sid>/decide        (game.js)  {file_id, action}
 #     POST /api/session/<sid>/hint          (game.js)  {scenario_id}
@@ -31,6 +37,10 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+<<<<<<< HEAD
+=======
+import time
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -47,7 +57,11 @@ from backend.app.common.sanitize import sanitasi_teks_csv, sensor_nama  # noqa: 
 from backend.app.feedback import repository as feedback_repo  # noqa: E402
 from backend.app.leaderboard import repository as skor_repo  # noqa: E402
 from backend.app.scoring.calculator import kategori_risiko, nilai  # noqa: E402
+<<<<<<< HEAD
 from backend.app.simulation import linux_utils  # noqa: E402
+=======
+from backend.app.simulation import linux_utils, service  # noqa: E402
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 SKENARIO_JSON = os.path.join(ROOT, "data", "skenario.json")
 TEAM_DATA_JS = os.path.join(ROOT, "tampilan", "js", "team_data.js")
@@ -60,12 +74,28 @@ class _DasarServer(unittest.TestCase):
     def setUp(self):
         kiriman.reset_batas_kiriman()
         self.addCleanup(kiriman.reset_batas_kiriman)
+<<<<<<< HEAD
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         for nama, berkas in (("PASSWORD_PATH", "admin_password.json"), ("LOCK_PATH", "admin_lock.json")):
             p = mock.patch.object(auth, nama, os.path.join(self.tmp, berkas))
             p.start()
             self.addCleanup(p.stop)
+=======
+        # Sesi di memori ikut memesan nomor peserta -> mulai tiap tes dari kosong
+        for simpanan in (service._sesi, service._hasil):
+            simpanan.clear()
+            self.addCleanup(simpanan.clear)
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        p = mock.patch.object(auth, "LOCK_PATH", os.path.join(self.tmp, "admin_lock.json"))
+        p.start()
+        self.addCleanup(p.stop)
+        # Abaikan ADMIN_PASSWORD_HASH dari .env developer; tiap tes mengatur sendiri.
+        p = mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": ""})
+        p.start()
+        self.addCleanup(p.stop)
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
         self.db = os.path.join(self.tmp, "test.db")
         self.app = create_app({"TESTING": True, "DB_PATH": self.db})
         self.client = self.app.test_client()
@@ -128,6 +158,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(disimpan, ["A****M", "S****P"])
 
     # ---------------- nomor peserta ----------------
+<<<<<<< HEAD
     def test_nomor_peserta_sesuai_urutan_mulai(self):
         kode = [self.mulai_sesi()["participant_code"] for _ in range(3)]
         self.assertEqual(kode, ["peserta-001", "peserta-002", "peserta-003"])
@@ -150,6 +181,63 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(r.get_json()["message"], "Peserta sudah maksimal 999, harap reset jumlah peserta.")
         with self.app.app_context():
             self.assertEqual(skor_repo.reset_jumlah_peserta(), 999)
+=======
+    def test_nomor_peserta_dipesan_saat_mulai(self):
+        self.assertEqual(self.client.get("/api/session/next-participant").get_json()["data"],
+                         {"participant_code": "peserta-001"})
+        sesi = self.mulai_sesi()
+        self.assertEqual(sesi["participant_code"], "peserta-001")
+        self.assertEqual(self.client.get("/api/session/next-participant").get_json()["data"]["participant_code"],
+                         "peserta-002")
+        sid = sesi["session_id"]
+        self.assertEqual(self.sesi(sid, "finish").get_json()["data"]["participant_code"], "peserta-001")
+        self.assertEqual(self.client.get(f"/api/session/{sid}/result").get_json()["data"]["participant_code"],
+                         "peserta-001")
+        simpan = self.sesi(sid, "save", {"username": "Rohit"}).get_json()["data"]
+        self.assertEqual((simpan["participant_code"], simpan["masked_name"]), ("peserta-001", "R****T"))
+        with sqlite3.connect(self.db) as conn:
+            self.assertEqual(conn.execute("SELECT kode_peserta, nama_anonim FROM scores").fetchall(),
+                             [("peserta-001", "R****T")])
+        self.assertEqual(self.client.get("/api/leaderboard").get_json()[0]["name"], "peserta-001")
+
+    def test_nomor_peserta_batal_dipakai_ulang(self):
+        _, hasil = self.sesi_selesai(username="Rohit")
+        self.assertEqual(hasil["participant_code"], "peserta-001")
+        batal = self.mulai_sesi()
+        self.assertEqual(batal["participant_code"], "peserta-002")
+        r = self.sesi(batal["session_id"], "cancel")
+        self.assertEqual(r.get_json()["data"], {"cancelled": True})
+        self.assertEqual(self.sesi(batal["session_id"], "finish").status_code, 404)   # sesi sudah dihapus
+        self.assertEqual(self.sesi(batal["session_id"], "cancel").get_json()["data"], {"cancelled": False})
+        # Peserta baru mendapat peserta-002 lagi, bukan peserta-003
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-002")
+        # Sesi yang sudah selesai tidak bisa dibatalkan (nomornya tetap)
+        self.assertEqual(self.sesi_selesai()[1]["participant_code"], "peserta-003")
+
+    def test_peserta_berjalan_bersamaan_tidak_bentrok(self):
+        a, b = self.mulai_sesi(), self.mulai_sesi()
+        self.assertEqual((a["participant_code"], b["participant_code"]), ("peserta-001", "peserta-002"))
+        self.sesi(a["session_id"], "cancel")
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-001")
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-003")
+
+    def test_peserta_maksimal_999(self):
+        with sqlite3.connect(self.db) as conn:
+            conn.executemany("INSERT INTO scores (kode_peserta, nama_anonim, skor, waktu, kategori_risiko) "
+                             "VALUES (?, 'A****M', 80, '01:00', 'RENDAH')",
+                             [(f"peserta-{i:03d}",) for i in range(1, 999)])
+        terakhir = self.mulai_sesi()
+        self.assertEqual(terakhir["participant_code"], "peserta-999")
+        self.assertIsNone(self.client.get("/api/session/next-participant").get_json()["data"]["participant_code"])
+        r = self.client.post("/api/session/start", json={"username": "Rohit"})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.get_json()["message"], "Peserta sudah maksimal 999, harap reset jumlah peserta.")
+        self.sesi(terakhir["session_id"], "cancel")           # batal -> nomor 999 kosong lagi
+        self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-999")
+        with self.app.app_context():
+            skor_repo.hapus_semua_skor()
+            skor_repo.reset_jumlah_peserta()
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
         self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-001")
 
     def test_batas_simpan_skor_per_ip(self):
@@ -341,6 +429,7 @@ class TesAdmin(_DasarServer):
     HASH_BENAR = hashlib.sha256(b"password-admin-uji").hexdigest()
     HASH_SALAH = hashlib.sha256(b"salah").hexdigest()
 
+<<<<<<< HEAD
     def login(self, h):
         return self.client.post("/api/admin/login", json={"password_hash": h})
 
@@ -353,6 +442,29 @@ class TesAdmin(_DasarServer):
         r = self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
         self.assertEqual(r.get_json(), {"status": "ok", "data": {"logged_in": True}})
         self.assertEqual(self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR}).status_code, 409)
+=======
+    def login(self, h, ip="127.0.0.1"):
+        return self.client.post("/api/admin/login", json={"password_hash": h},
+                                environ_base={"REMOTE_ADDR": ip})
+
+    def pasang_password(self, client_hash=None):
+        """Seperti hasil `python backend/atur_password_admin.py` (hash di .env)."""
+        nilai = auth.buat_hash_password(client_hash or self.HASH_BENAR)
+        p = mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": nilai})
+        p.start()
+        self.addCleanup(p.stop)
+        return nilai
+
+    def test_alur_login_dan_data(self):
+        self.pasang_password()
+        st = self.client.get("/api/admin/status").get_json()["data"]
+        self.assertTrue(st["has_password"])
+        self.assertFalse(st["blocked"])
+        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)  # belum login
+
+        r = self.login(self.HASH_BENAR)
+        self.assertEqual(r.get_json(), {"status": "ok", "data": {"logged_in": True}})
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
         self.assertEqual(self.client.get("/api/admin/feedback").get_json(), {"status": "ok", "data": []})
 
         unduh = self.client.get("/api/admin/export/scores")
@@ -364,11 +476,22 @@ class TesAdmin(_DasarServer):
                          {"cleared": "scores", "deleted": 0})
         self.assertEqual(self.client.post("/api/admin/clear/peserta").status_code, 404)  # sudah digabung
         # Reset Leaderboard ikut mereset nomor peserta
+<<<<<<< HEAD
         self.client.post("/api/session/start", json={})
         self.client.post("/api/session/start", json={})
         self.client.post("/api/admin/clear/scores")
         mulai = self.client.post("/api/session/start", json={}).get_json()["data"]
         self.assertEqual(mulai["participant_code"], "peserta-001")
+=======
+        def simpan_baru():
+            sid = self.client.post("/api/session/start", json={}).get_json()["data"]["session_id"]
+            self.client.post(f"/api/session/{sid}/finish", json={})
+            return self.client.post(f"/api/session/{sid}/save", json={"username": "Rohit"}).get_json()["data"]
+        simpan_baru()
+        simpan_baru()
+        self.client.post("/api/admin/clear/scores")
+        self.assertEqual(simpan_baru()["participant_code"], "peserta-001")
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
         self.client.post("/api/admin/logout")
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)
@@ -376,9 +499,45 @@ class TesAdmin(_DasarServer):
         self.assertEqual(self.login(self.HASH_BENAR).status_code, 200)
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 200)
 
+<<<<<<< HEAD
     def test_password_salah_ke_5_ditunda(self):
         self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
         self.client.post("/api/admin/logout")
+=======
+    def test_tanpa_password_di_env_login_ditolak_503(self):
+        st = self.client.get("/api/admin/status").get_json()["data"]
+        self.assertFalse(st["has_password"])
+        r = self.login(self.HASH_BENAR)
+        self.assertEqual(r.status_code, 503)
+        self.assertIn("belum diatur", r.get_json()["message"])
+
+    def test_tidak_ada_rute_buat_ganti_lupa_password(self):
+        self.pasang_password()
+        for rute in ("/api/admin/setup", "/api/admin/recovery", "/api/admin/reset"):
+            r = self.client.post(rute, json={"password_hash": self.HASH_SALAH,
+                                             "recovery_hash": self.HASH_SALAH,
+                                             "new_password_hash": self.HASH_SALAH})
+            self.assertIn(r.status_code, (404, 405), rute)
+        self.assertEqual(self.login(self.HASH_SALAH).status_code, 401)   # password tetap yang di .env
+        self.assertEqual(self.login(self.HASH_BENAR).status_code, 200)
+
+    def test_env_hanya_berisi_pbkdf2(self):
+        nilai = self.pasang_password()
+        self.assertTrue(nilai.startswith(f"pbkdf2_sha256${auth.PBKDF2_ITERASI}$"))
+        self.assertNotIn(self.HASH_BENAR, nilai)        # yang disimpan PBKDF2, bukan hash dari browser
+        # Dua kali atur password yang sama -> salt berbeda
+        self.assertNotEqual(nilai, auth.buat_hash_password(self.HASH_BENAR))
+
+    def test_format_env_salah_dianggap_belum_diatur(self):
+        for nilai in ("", "asal", self.HASH_BENAR, "pbkdf2_sha256$x$00$" + self.HASH_BENAR,
+                      "pbkdf2_sha256$1000$zz$" + self.HASH_BENAR):
+            with mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": nilai}):
+                self.assertFalse(auth.sudah_ada_password(), nilai)
+                self.assertFalse(auth.cek_password(self.HASH_BENAR), nilai)
+
+    def test_password_salah_ke_5_ditunda(self):
+        self.pasang_password()
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
         kode = [self.login(self.HASH_SALAH).status_code for _ in range(5)]
         self.assertEqual(kode, [401, 401, 401, 401, 429])
         # Selama ditunda, SEMUA /api/admin/* menjawab 429 + Retry-After
@@ -387,6 +546,7 @@ class TesAdmin(_DasarServer):
         self.assertTrue(1 <= int(r.headers["Retry-After"]) <= 30)
         self.assertEqual(self.login(self.HASH_BENAR).status_code, 429)
 
+<<<<<<< HEAD
     def test_password_tidak_disimpan_apa_adanya(self):
         self.client.post("/api/admin/setup", json={"password_hash": self.HASH_BENAR})
         with open(auth.PASSWORD_PATH, encoding="utf-8") as f:
@@ -460,6 +620,115 @@ class TesAdmin(_DasarServer):
         self.pasang_cadangan(skrip.buat_recovery_hash(self.HASH_CADANGAN))
         self.assertEqual(int(os.environ["ADMIN_RECOVERY_HASH"].split("$")[1]), auth.PBKDF2_ITERASI)
         self.assertTrue(auth.cek_password_cadangan(self.HASH_CADANGAN))
+=======
+    def _isi_lock(self, data):
+        auth._tulis_json_atomik(auth.LOCK_PATH, data)
+
+    def test_ip_diblokir_hanya_dibuka_lewat_skrip(self):
+        self.pasang_password()
+        sekarang = time.time()
+        self._isi_lock({"ip": {"10.0.0.9": {"gagal": auth.BATAS_BLOKIR_IP - 1, "terkunci_sampai": 0,
+                                             "terakhir": sekarang}}})
+        r = self.login(self.HASH_SALAH, ip="10.0.0.9")
+        self.assertEqual(r.status_code, 423)
+        self.assertTrue(r.get_json()["blocked"])
+        # Password benar pun ditolak dari IP itu, juga setelah lewat 24 jam
+        self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.9").status_code, 423)
+        with mock.patch.object(auth.time, "time", return_value=sekarang + 3 * 24 * 3600):
+            self.assertTrue(auth.status_kunci("10.0.0.9")["diblokir"])
+        # Admin di IP lain tetap bisa masuk
+        self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.1").status_code, 200)
+        # Skrip server (--buka-kunci) membuka blokir
+        auth.reset_kunci_login()
+        self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.9").status_code, 200)
+
+    def test_kunci_global_hanya_sementara(self):
+        self.pasang_password()
+        sekarang = time.time()
+        # Salah ke-150 dari banyak IP -> semua orang ditunda 1 jam, BUKAN ditutup permanen
+        self._isi_lock({"global": {"gagal": 149, "terkunci_sampai": 0, "terakhir": sekarang}})
+        r = self.login(self.HASH_SALAH, ip="10.1.1.1")
+        self.assertEqual(r.status_code, 429)
+        self.assertFalse(r.get_json()["blocked"])
+        self.assertEqual(r.get_json()["lock_scope"], "global")
+        self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.1").status_code, 429)
+        st = auth.status_kunci("10.0.0.1")
+        self.assertTrue(3500 <= st["sisa_detik"] <= 3600)
+        self.assertFalse(st["diblokir"])
+        # Setelah 1 jam login dibuka lagi otomatis
+        with mock.patch.object(auth.time, "time", return_value=sekarang + 3601):
+            self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.1").status_code, 200)
+
+    def test_tahap_tunda_global(self):
+        self.assertIsNone(auth._tunda_global(49))
+        self.assertEqual(auth._tunda_global(50), 5 * 60)
+        self.assertEqual(auth._tunda_global(100), 60 * 60)
+        self.assertEqual(auth._tunda_global(250), 60 * 60)
+        self.assertIsNone(auth._tunda_global(151))
+
+    def test_file_lock_format_lama_tetap_terbaca(self):
+        self._isi_lock({"global": {"gagal": 1, "terkunci_sampai": 0, "terakhir": time.time()},
+                        "ip": {}, "cadangan_ip": {"127.0.0.1": [1.0]}, "cadangan_global": [1.0]})
+        data = auth._baca_lock()
+        self.assertEqual(set(data), {"global", "ip"})
+        self.assertEqual(data["global"]["gagal"], 1)
+
+    def _muat_skrip(self):
+        import importlib.util
+        path = os.path.join(ROOT, "backend", "atur_password_admin.py")
+        spec = importlib.util.spec_from_file_location("atur_password_admin", path)
+        skrip = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(skrip)
+        return skrip
+
+    def test_skrip_server_mengatur_password_di_env(self):
+        skrip = self._muat_skrip()
+        env = os.path.join(self.tmp, ".env")
+        with open(env, "w", encoding="utf-8") as f:
+            f.write("# komentar\nADMIN_RECOVERY_HASH=lama\nCOOKIE_SECURE=1\nADMIN_PASSWORD_HASH=lama\n")
+        self._isi_lock({"ip": {"10.0.0.9": {"gagal": 99, "terkunci_sampai": 0, "terakhir": time.time()}}})
+        file_lama = os.path.join(self.tmp, "admin_password.json")
+        open(file_lama, "w").close()
+
+        jawaban = iter(["password-admin-uji", "password-admin-uji"])
+        with mock.patch.object(skrip, "ENV_PATH", env), \
+                mock.patch.object(skrip, "FILE_LAMA", (file_lama,)), \
+                mock.patch.object(skrip.getpass, "getpass", lambda *_: next(jawaban)), \
+                mock.patch.object(skrip, "reset_kunci_login", auth.reset_kunci_login), \
+                mock.patch("builtins.print"):
+            self.assertEqual(skrip.main(["skrip"]), 0)
+
+        with open(env, encoding="utf-8") as f:
+            isi = dict(b.split("=", 1) for b in f.read().splitlines() if "=" in b and not b.startswith("#"))
+        self.assertNotIn("ADMIN_RECOVERY_HASH", isi)          # sisa fitur lama dihapus
+        self.assertEqual(isi["COOKIE_SECURE"], "1")            # baris lain tidak tersentuh
+        self.assertEqual(len(isi["SECRET_KEY"]), 64)           # SECRET_KEY ditambahkan
+        self.assertFalse(os.path.exists(file_lama))
+        self.assertFalse(os.path.exists(auth.LOCK_PATH))       # blokir ikut dibuka
+        with mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": isi["ADMIN_PASSWORD_HASH"]}):
+            self.assertTrue(auth.cek_password(self.HASH_BENAR))
+            self.assertFalse(auth.cek_password(self.HASH_SALAH))
+
+    def test_skrip_menolak_password_pendek_atau_beda(self):
+        skrip = self._muat_skrip()
+        env = os.path.join(self.tmp, ".env")
+        for jawaban in (["pendek", "pendek"], ["password-satu", "password-dua"]):
+            it = iter(jawaban)
+            with mock.patch.object(skrip, "ENV_PATH", env), \
+                    mock.patch.object(skrip.getpass, "getpass", lambda *_: next(it)), \
+                    mock.patch.object(skrip, "reset_kunci_login", auth.reset_kunci_login), \
+                mock.patch("builtins.print"):
+                self.assertEqual(skrip.main(["skrip"]), 1)
+        self.assertFalse(os.path.exists(env))
+
+    def test_skrip_buka_kunci_saja(self):
+        skrip = self._muat_skrip()
+        self._isi_lock({"ip": {"10.0.0.9": {"gagal": 99, "terkunci_sampai": 0, "terakhir": time.time()}}})
+        with mock.patch.object(skrip, "reset_kunci_login", auth.reset_kunci_login), \
+                mock.patch("builtins.print"):
+            self.assertEqual(skrip.main(["skrip", "--buka-kunci"]), 0)
+        self.assertFalse(os.path.exists(auth.LOCK_PATH))
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 
 # ---------------------------------------------------------------------

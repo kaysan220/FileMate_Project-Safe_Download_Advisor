@@ -35,10 +35,17 @@ karena frontend membacanya apa adanya.
 | 405  | Metode HTTP salah |
 | 409  | Data sudah dikunci / sudah dikirim / password admin sudah/belum dibuat |
 | 413  | Body terlalu besar |
+<<<<<<< HEAD
 | 423  | Login admin ditutup, wajib password cadangan |
 | 429  | Terlalu banyak percobaan / kiriman |
 | 500  | Error server (detail hanya di log server) |
 | 503  | Server penuh (sesi) / perintah Linux gagal / password cadangan belum diatur |
+=======
+| 423  | Login admin dari IP ini diblokir (dibuka tim backend di server) |
+| 429  | Terlalu banyak percobaan / kiriman |
+| 500  | Error server (detail hanya di log server) |
+| 503  | Server penuh (sesi) / perintah Linux gagal / password admin belum diatur di server |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ---
 
@@ -59,10 +66,14 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/inspect?file=<nama>` | `simulation/routes.py` | – | – |
 | GET    | `/api/hash?file=<nama>` | `simulation/routes.py` | – | – |
 | GET    | `/api/admin/status` | `admin/routes.py` | – | `admin.js` |
+<<<<<<< HEAD
 | POST   | `/api/admin/setup` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/login` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/recovery` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/reset` | `admin/routes.py` | – | `admin.js` |
+=======
+| POST   | `/api/admin/login` | `admin/routes.py` | – | `admin.js` |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | POST   | `/api/admin/logout` | `admin/routes.py` | – | `admin.js` |
 | GET    | `/api/admin/feedback?limit=<n>` | `admin/routes.py` | admin | `admin.js` |
 | GET    | `/api/admin/export/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
@@ -125,7 +136,14 @@ Logika di `backend/app/simulation/service.py`. State sesi disimpan di memori: TT
 
 ### 4.1 `POST /api/session/start`
 Body boleh kosong; `{ "username": "..." }` opsional.
+<<<<<<< HEAD
 Setiap sesi mendapat nomor peserta sesuai urutan mulai (`participant_code`: `peserta-001` … `peserta-999`).
+=======
+Sesi memesan nomor peserta **terkecil yang masih kosong** (`participant_code`: `peserta-001` … `peserta-999`)
+dan langsung ditampilkan ke pemain; nomor yang sama tercatat di leaderboard & database setelah selesai.
+Nomor dianggap terpakai bila sudah ada di tabel `scores` atau sedang dipesan sesi yang belum selesai.
+Pemain keluar sebelum selesai → `game.js` memanggil `/cancel` (4.1b) sehingga nomornya dipakai peserta berikutnya.
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 Bila sudah 999 peserta → `409 "Peserta sudah maksimal 999, harap reset jumlah peserta."`
 (`game.js` menampilkan popup; admin menekan **Reset Leaderboard** = `POST /api/admin/clear/scores`,
 yang menghapus semua skor dan mengembalikan nomor peserta ke `peserta-001`).
@@ -200,10 +218,27 @@ Jika `scenario_done: true`, ditambah `ending_type` (`good`/`bad`), `ending`, `le
 **Request** `{ "scenario_id": "hash_app_edit_01" }` — penalti −5 **sekali per skenario**.
 **Respons `200`** `{ "scenario_id", "hint_author", "hint_text", "hints_used", "current_score" }`.
 
+<<<<<<< HEAD
 ### 4.5 `POST /api/session/<sid>/finish`
 Menghitung skor akhir (file yang belum diputuskan dianggap `open`). **Belum** menyimpan ke leaderboard.
 **Respons `200`** `{ score, risk_category, time, seconds, malware_opened, false_alarm, hints_used,
 mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...] }`.
+=======
+### 4.1a `GET /api/session/next-participant`
+Pratinjau nomor peserta untuk form registrasi `{ "participant_code": "peserta-002" }` (`null` bila kuota 999 habis).
+Belum memesan nomor; nomor baru dipesan saat `/start`.
+
+### 4.1b `POST /api/session/<sid>/cancel`
+Pemain keluar/refresh/tutup tab sebelum `/finish` (dikirim `game.js` saat `pagehide`).
+Sesi dihapus dan nomor pesertanya kosong lagi. **Respons `200`** `{ "cancelled": true }`
+(`false` bila sesi sudah selesai/tidak ada; nomor sesi yang sudah selesai tidak dilepas).
+
+### 4.5 `POST /api/session/<sid>/finish`
+Menghitung skor akhir (file yang belum diputuskan dianggap `open`). **Belum** menyimpan ke leaderboard.
+`participant_code` = nomor yang dipesan saat `/start`.
+**Respons `200`** `{ score, risk_category, time, seconds, malware_opened, false_alarm, hints_used,
+mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...], participant_code }`.
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ### 4.6 `GET /api/session/<sid>/result`
 Hasil `/finish` + `saved`, `masked_name`, `participant_code`, `feedback_sent`. Kedaluwarsa 1 jam setelah selesai (`404`).
@@ -265,19 +300,30 @@ Di Windows/macOS (pengembangan): `mime_linux: null` dan
 ## 6. Admin (Maintainer)
 
 Rute di `backend/app/admin/routes.py`, logika di `backend/app/admin/auth.py`. Frontend mengirim
+<<<<<<< HEAD
 **SHA-256(password)**, bukan password asli; server menyimpan PBKDF2-SHA256 (200.000 iterasi + salt)
 di `data/admin_password.json`. Login berhasil → cookie sesi `is_admin` (`HttpOnly`, `SameSite=Strict`),
+=======
+**SHA-256(password)**, bukan password asli; `.env` server hanya berisi PBKDF2-SHA256 (200.000 iterasi + salt)
+di `ADMIN_PASSWORD_HASH`. Web hanya bisa login: membuat, mengganti, dan lupa password hanya lewat
+`python backend/atur_password_admin.py` di server. Login berhasil → cookie sesi `is_admin` (`HttpOnly`, `SameSite=Strict`),
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 berakhir setelah 30 menit tidak aktif atau 8 jam sejak login.
 
 Selama penundaan aktif, **semua** `/api/admin/*` menjawab `429` (+ header `Retry-After`).
 
 | Endpoint | Request | Respons utama |
 |----------|---------|---------------|
+<<<<<<< HEAD
 | `GET /status` | – | `200 { has_password, has_recovery, retry_after, require_recovery, failed_attempts, lock_scope }` |
 | `POST /setup` | `{ password_hash }` | `200 { logged_in: true }`; `409` sudah ada; `400` format hash |
 | `POST /login` | `{ password_hash }` | `200 { logged_in: true }`; `401` salah; `429` ditunda; `423` wajib cadangan; `409` belum dibuat |
 | `POST /recovery` | `{ recovery_hash }` | `200 { valid: true }`; `401`; `429`; `503` cadangan belum diatur |
 | `POST /reset` | `{ recovery_hash, new_password_hash }` | `200 { logged_in: true }`; `400`; `401`; `429`; `503` |
+=======
+| `GET /status` | – | `200 { has_password, retry_after, blocked, failed_attempts, lock_scope }` |
+| `POST /login` | `{ password_hash }` | `200 { logged_in: true }`; `401` salah; `429` ditunda; `423` IP diblokir; `503` password belum diatur di server |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | `POST /logout` | – | `200 { logged_in: false }` |
 | `GET /feedback?limit=100` | – | `200 [ { kode_responden, inisial_anonim, skor, waktu_input, pesan } ]` (terbaru dulu, limit 1–1000) |
 | `GET /export/<scores\|feedback>` | – | file CSV UTF-8 + BOM; jenis lain `404` |

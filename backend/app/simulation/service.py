@@ -6,11 +6,20 @@
 # "open"/"delete" per file, server yang menilai & menghitung skor.
 #
 # Alur:
+<<<<<<< HEAD
 #   mulai_sesi()     -> 3 skenario versi publik (tanpa kunci jawaban)
+=======
+#   mulai_sesi()     -> 3 skenario versi publik (tanpa kunci jawaban) + memesan nomor
+#                       peserta terkecil yang kosong (peserta-001 dst.)
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 #   periksa()        -> catat file diperiksa (X-Ray / SHA-256); X-Ray mengirim bukti
 #                       forensik file ITU saja (status ancaman + payload)
 #   putuskan()       -> nilai 1 keputusan; jika 1 skenario selesai, kirim ending + pembahasan
 #   minta_hint()     -> teks hint (penalti dihitung 1x per skenario)
+<<<<<<< HEAD
+=======
+#   batalkan_sesi()  -> pemain keluar sebelum selesai: sesi & nomornya dilepas
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 #   selesaikan()     -> skor akhir, diagnosis per jenis, riwayat; hasil disimpan sementara
 #   ambil_hasil()    -> hasil akhir untuk ditampilkan di result.html
 #   simpan_hasil()   -> hasil yang sudah selesai disimpan 1x ke leaderboard
@@ -67,6 +76,38 @@ def _ambil(sid):
     return data
 
 
+<<<<<<< HEAD
+=======
+def _nomor_terpakai():
+    """Nomor di leaderboard + nomor yang dipesan sesi berjalan / hasil yang belum disimpan.
+    Hasil yang sudah disimpan cukup dihitung dari database, jadi setelah Reset Leaderboard
+    nomornya ikut kosong. Dipanggil di dalam _kunci agar dua peserta tidak dapat nomor sama."""
+    terpakai = skor_repo.nomor_tersimpan()
+    belum_disimpan = [d for d in _hasil.values() if d["nama"] is None]
+    for d in list(_sesi.values()) + belum_disimpan:
+        nomor = skor_repo.nomor_dari_kode(d.get("kode_peserta"))
+        if nomor is not None:
+            terpakai.add(nomor)
+    return terpakai
+
+
+def nomor_peserta_berikutnya():
+    """Pratinjau nomor untuk form registrasi (belum dipesan; dipesan saat mulai_sesi)."""
+    with _kunci:
+        _bersihkan_kedaluwarsa(time.time())
+        try:
+            return skor_repo.format_kode_peserta(skor_repo.nomor_kosong_terkecil(_nomor_terpakai()))
+        except skor_repo.PesertaPenuhError:
+            return None
+
+
+def batalkan_sesi(sid):
+    """Pemain keluar sebelum selesai -> sesi & nomor pesertanya dihapus (nomor dipakai ulang)."""
+    with _kunci:
+        return _sesi.pop(str(sid or ""), None) is not None
+
+
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 def _format_waktu(detik):
     detik = max(0, int(detik))
     return f"{detik // 60:02d}:{detik % 60:02d}"
@@ -124,9 +165,16 @@ def mulai_sesi(username=""):
         _bersihkan_kedaluwarsa(sekarang)
         if len(_sesi) >= current_app.config["MAKS_SESI_AKTIF"]:
             raise SesiError("Server sedang penuh, coba lagi beberapa saat.", 503)
+<<<<<<< HEAD
         # Nomor peserta sesuai urutan mulai simulasi (maks. 999, lalu admin wajib reset)
         try:
             kode_peserta = skor_repo.ambil_nomor_peserta()
+=======
+        # Nomor peserta dipesan saat mulai (langsung tampil ke pemain). Bila pemain batal,
+        # nomor dilepas dan dipakai peserta berikutnya, jadi nomor di leaderboard tetap berurutan.
+        try:
+            kode_peserta = skor_repo.format_kode_peserta(skor_repo.nomor_kosong_terkecil(_nomor_terpakai()))
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
         except skor_repo.PesertaPenuhError as e:
             raise SesiError(str(e), 409) from e
         _sesi[sid] = {
@@ -294,6 +342,10 @@ def selesaikan(sid):
         "mistakes": kesalahan,
         "history": riwayat,
         "scenarios": ringkasan,
+<<<<<<< HEAD
+=======
+        "participant_code": data["kode_peserta"],
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
     }
     with _kunci:
         _hasil[sid] = {

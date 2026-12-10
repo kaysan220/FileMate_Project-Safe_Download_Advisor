@@ -1,22 +1,38 @@
 # =====================================================================
 # RUTE MAINTAINER (ADMIN)
+<<<<<<< HEAD
 #   GET  /api/admin/status           -> {has_password, retry_after, require_recovery}
 #   POST /api/admin/setup            {password_hash}           (hanya jika belum ada password)
 #   POST /api/admin/login            {password_hash}
 #   POST /api/admin/recovery         {recovery_hash}           (cek password cadangan)
 #   POST /api/admin/reset            {recovery_hash, new_password_hash}
 #   POST /api/admin/logout
+=======
+#   GET  /api/admin/status           -> {has_password, retry_after, blocked}
+#   POST /api/admin/login            {password_hash}
+#   POST /api/admin/logout
+#   (Tidak ada rute buat / ganti / lupa password: semuanya hanya lewat
+#    `python backend/atur_password_admin.py` di server.)
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 #   GET  /api/admin/feedback?limit=
 #   GET  /api/admin/export/<scores|feedback>   -> unduh CSV
 #   POST /api/admin/clear/<scores|feedback>    -> kosongkan leaderboard (sekaligus reset nomor peserta
 #                                                 ke peserta-001) / feedback
 #   (feedback, export & clear WAJIB login: cookie sesi is_admin)
 # KEAMANAN (logikanya di admin/auth.py, file ini hanya rute HTTP):
+<<<<<<< HEAD
 #   - Frontend mengirim SHA-256(password); server menyimpan PBKDF2 dari hash itu
 #   - Perbandingan constant-time (hmac.compare_digest)
 #   - Per IP: password salah ke-5/15/25 -> tunda 30 dtk / 5 mnt / 1 jam;
 #     ke-35 -> IP itu wajib password cadangan. Ada juga batas global &
 #     hitungan yang kedaluwarsa setelah 24 jam tanpa salah.
+=======
+#   - Frontend mengirim SHA-256(password); .env hanya berisi PBKDF2 dari hash itu
+#   - Perbandingan constant-time (hmac.compare_digest)
+#   - Per IP: password salah ke-5/15/25 -> tunda 30 dtk / 5 mnt / 1 jam;
+#     ke-35 -> IP itu diblokir sampai skrip dijalankan di server. Ada juga
+#     penundaan global sementara & hitungan yang kedaluwarsa setelah 24 jam.
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 #     Selama ditunda, SEMUA endpoint /api/admin/* menjawab 429.
 #   - Sesi admin berakhir setelah 30 menit tidak aktif (maks. 8 jam).
 #   - IP asli di balik proxy: ProxyFix (PROXY_COUNT di .env, lihat __init__.py).
@@ -75,16 +91,20 @@ def status():
     return _jawab(admin_auth.rute_status(_ip()))
 
 
+<<<<<<< HEAD
 @bp.post("/setup")
 def setup():
     return _jawab(admin_auth.rute_setup(ambil_json().get("password_hash")), login_berhasil=True)
 
 
+=======
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 @bp.post("/login")
 def login():
     return _jawab(admin_auth.rute_login(_ip(), ambil_json().get("password_hash")), login_berhasil=True)
 
 
+<<<<<<< HEAD
 @bp.post("/recovery")
 def cek_cadangan():
     return _jawab(admin_auth.rute_recovery(_ip(), ambil_json().get("recovery_hash")))
@@ -99,6 +119,8 @@ def reset_password():
     )
 
 
+=======
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 @bp.post("/logout")
 def logout():
     session.clear()
@@ -131,7 +153,11 @@ def kosongkan_data(jenis):
     """Reset data dari menu Satgas: 'scores' (leaderboard + jumlah peserta) atau 'feedback'."""
     if jenis == "scores":
         jumlah = skor_repo.hapus_semua_skor()
+<<<<<<< HEAD
         skor_repo.reset_jumlah_peserta()   # leaderboard kosong -> nomor peserta mulai lagi dari peserta-001
+=======
+        skor_repo.reset_jumlah_peserta()   # leaderboard kosong -> nomor peserta berikutnya peserta-001
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
     elif jenis == "feedback":
         jumlah = feedback_repo.hapus_semua_feedback()
     else:

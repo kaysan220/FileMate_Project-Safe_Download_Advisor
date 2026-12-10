@@ -146,7 +146,11 @@ CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
 
 | Kolom             | Contoh                | Keterangan |
 |-------------------|-----------------------|------------|
+<<<<<<< HEAD
 | `kode_peserta`    | `peserta-001`         | Nomor urut mulai simulasi (maks. 999); ditampilkan di leaderboard. Database lama ditambah kolom ini otomatis (`db._migrasi`) |
+=======
+| `kode_peserta`    | `peserta-001`         | Nomor peserta yang dipesan saat mulai simulasi (nomor terkecil yang kosong, maks. 999; nomor peserta yang batal dipakai ulang); ditampilkan di leaderboard. Database lama ditambah kolom ini otomatis (`db._migrasi`) |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | `nama_anonim`     | `R****T`              | Hasil `sensor_nama()` — nama asli **tidak pernah** disimpan |
 | `skor`            | `85`                  | 0–100 |
 | `waktu`           | `01:45`               | Durasi bermain `mm:ss` |
@@ -159,9 +163,16 @@ CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
 CREATE TABLE IF NOT EXISTS pengaturan (kunci TEXT PRIMARY KEY, nilai INTEGER NOT NULL);
 ```
 
+<<<<<<< HEAD
 Baris `jumlah_peserta` = nomor peserta terakhir yang diberikan saat `POST /api/session/start`.
 Mencapai 999 → sesi baru ditolak sampai admin menekan **Reset Leaderboard** di menu Satgas, yang
 menghapus semua baris `scores` sekaligus mengembalikan penghitung ini ke nol (nomor berikutnya `peserta-001`).
+=======
+Baris `jumlah_peserta` adalah penghitung versi lama dan **tidak dipakai lagi** (hanya dihapus saat reset).
+Nomor peserta kini dihitung dari `scores.kode_peserta` + nomor yang sedang dipesan sesi berjalan (di memori),
+sehingga nomor peserta yang batal dipakai ulang. Nomor 1–999 terpakai semua → sesi baru ditolak sampai admin menekan **Reset Leaderboard** di menu Satgas, yang
+menghapus semua baris `scores` sehingga nomor berikutnya kembali `peserta-001`.
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ### 2.2 Tabel `feedback`
 
@@ -249,6 +260,7 @@ Hilang saat restart.
 
 ## 4. Data Admin (file JSON, tidak boleh di-commit)
 
+<<<<<<< HEAD
 Dikelola `backend/app/admin/auth.py`. Lokasi bisa diganti lewat env `ADMIN_PASSWORD_PATH` /
 `ADMIN_LOCK_PATH` (dipakai tes).
 
@@ -256,6 +268,14 @@ Dikelola `backend/app/admin/auth.py`. Lokasi bisa diganti lewat env `ADMIN_PASSW
 |------|-----|
 | `data/admin_password.json` | `algoritma`, `iterasi` (200000), `salt`, `hash` PBKDF2, `diperbarui` |
 | `data/admin_lock.json` | hitungan password salah per IP & global, waktu tunda, percobaan password cadangan |
+=======
+Dikelola `backend/app/admin/auth.py`. Lokasi bisa diganti lewat env `ADMIN_LOCK_PATH` (dipakai tes).
+Hash password admin tidak disimpan di `data/`, melainkan di `ADMIN_PASSWORD_HASH` (`.env`), diatur lewat `python backend/atur_password_admin.py`.
+
+| File | Isi |
+|------|-----|
+| `data/admin_lock.json` | hitungan password salah per IP & global, waktu tunda (IP dengan ≥ 35 salah = diblokir) |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ---
 

@@ -77,7 +77,11 @@ PROGRAM FileMate                                   // python backend/wsgi.py
         simulation/  : /api/session/start, /inspect, /decide, /hint, /finish,
                        /result, /save, /feedback, /api/inspect, /api/hash
         leaderboard/ : /api/leaderboard, /api/dashboard-stats
+<<<<<<< HEAD
         admin/       : /api/admin/status, /setup, /login, /recovery, /reset, /logout,
+=======
+        admin/       : /api/admin/status, /login, /logout,
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                        /feedback, /export/<jenis>, /clear/<jenis>
 
     JALANKAN server
@@ -931,6 +935,7 @@ Endpoint lama `/api/submit-score` dan `/api/submit-feedback`, yang menerima skor
 
 Sumber: [backend/app/admin/auth.py](../backend/app/admin/auth.py) (logika), [backend/app/admin/routes.py](../backend/app/admin/routes.py) (rute)
 
+<<<<<<< HEAD
 Browser hanya mengirim `SHA-256(password)`. Server menyimpan hasil PBKDF2-SHA256 dari hash itu dengan salt acak, bukan password aslinya.
 
 ```text
@@ -946,6 +951,25 @@ AKHIR FUNGSI
 FUNGSI cek_password(client_hash) -> boolean
     data <- BACA "data/admin_password.json"
     JIKA data tidak ada MAKA KEMBALIKAN SALAH
+=======
+Browser hanya mengirim `SHA-256(password)`. Hash password admin disimpan di `.env` (`ADMIN_PASSWORD_HASH`) sebagai PBKDF2-SHA256 dari hash itu dengan salt acak, bukan password aslinya. Web hanya menyediakan form login. Membuat, mengganti, dan lupa password dilakukan tim backend di server dengan `python backend/atur_password_admin.py`.
+
+```text
+PROSEDUR atur_password_admin()                    // skrip di server, bukan di web
+    password <- KETIK tersembunyi, dua kali (minimal 8 karakter)
+    client_hash <- SHA256(password)               // sama dengan yang dikirim admin.js
+    salt <- 16 byte acak (heksadesimal)
+    hash <- PBKDF2_SHA256(client_hash, salt, 200000 iterasi)
+    TULIS "ADMIN_PASSWORD_HASH=pbkdf2_sha256$200000$" + salt + "$" + hash ke .env
+    HAPUS "data/admin_lock.json"                  // semua penundaan & blokir dibuka
+    // server di-restart; .env yang sama disalin ke setiap server
+AKHIR PROSEDUR
+
+
+FUNGSI cek_password(client_hash) -> boolean
+    data <- URAI ADMIN_PASSWORD_HASH dari .env
+    JIKA data tidak ada / formatnya salah MAKA KEMBALIKAN SALAH
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
     hasil <- PBKDF2_SHA256(client_hash, data.salt, data.iterasi)
     KEMBALIKAN BANDINGKAN_WAKTU_KONSTAN(hasil, data.hash)   // cegah timing attack
 AKHIR FUNGSI
@@ -956,6 +980,7 @@ Aturan penundaan login:
 | Lapis | Salah ke- | Akibat |
 |-------|-----------|--------|
 | Per IP | 5 / 15 / 25 | Ditunda 30 detik / 5 menit / 1 jam |
+<<<<<<< HEAD
 | Per IP | 35 | IP itu wajib memakai password cadangan |
 | Global | 50 / 100 | Semua IP ditunda 5 menit / 1 jam |
 | Global | 150 | Login password ditutup untuk semua orang |
@@ -977,6 +1002,29 @@ FUNGSI rute_login(ip, password_hash) -> (body, kode_http)
         st <- catat_gagal_login(ip)               // naikkan hitungan IP & global
         JIKA st.wajib_cadangan MAKA
             KEMBALIKAN ("Login ditutup. Gunakan password cadangan", 423)
+=======
+| Per IP | 35 | IP itu diblokir sampai `python backend/atur_password_admin.py --buka-kunci` dijalankan di server |
+| Global | 50 | Semua IP ditunda 5 menit |
+| Global | 100, 150, 200, … | Semua IP ditunda 1 jam, lalu dibuka lagi otomatis (tidak pernah permanen) |
+
+Hitungan kembali ke 0 setelah 24 jam tanpa percobaan salah, kecuali IP yang sudah diblokir.
+
+```text
+FUNGSI rute_login(ip, password_hash) -> (body, kode_http)
+    JIKA ADMIN_PASSWORD_HASH belum diatur MAKA
+        KEMBALIKAN ("Password admin belum diatur di server", 503)
+    AKHIR JIKA
+
+    st <- status_kunci(ip)
+    JIKA st.diblokir MAKA
+        KEMBALIKAN ("Akses dari IP ini diblokir. Hubungi tim backend", 423)
+    AKHIR JIKA
+
+    JIKA BUKAN cek_password(password_hash) MAKA
+        st <- catat_gagal_login(ip)               // naikkan hitungan IP & global
+        JIKA st.diblokir MAKA
+            KEMBALIKAN ("Akses dari IP ini diblokir. Hubungi tim backend", 423)
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
         SELAIN JIKA st.sisa_detik > 0 MAKA
             KEMBALIKAN ("Password salah. Akses ditunda " + durasi, 429)
         SELAIN ITU
@@ -997,7 +1045,14 @@ PROSEDUR catat_gagal_login(ip)
         JIKA e_ip.gagal ∈ {5, 15, 25} MAKA
             e_ip.terkunci_sampai <- WAKTU_SEKARANG + durasi tahap
         AKHIR JIKA
+<<<<<<< HEAD
         LAKUKAN hal yang sama untuk hitungan global (tahap 50, 100)
+=======
+        global.gagal <- global.gagal + 1
+        JIKA global.gagal kelipatan 50 MAKA
+            global.terkunci_sampai <- WAKTU_SEKARANG + (5 menit JIKA global.gagal = 50, SELAIN ITU 1 jam)
+        AKHIR JIKA
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
         SIMPAN ke "data/admin_lock.json"
     AKHIR KUNCI
 AKHIR PROSEDUR
@@ -1013,6 +1068,7 @@ FUNGSI cek_sesi_admin(sesi) -> boolean
     sesi.admin_aktif <- sekarang                  // perpanjang masa aktif
     KEMBALIKAN BENAR
 AKHIR FUNGSI
+<<<<<<< HEAD
 
 
 FUNGSI rute_reset(ip, recovery_hash, hash_baru) -> (body, kode_http)
@@ -1032,6 +1088,8 @@ FUNGSI rute_reset(ip, recovery_hash, hash_baru) -> (body, kode_http)
     HAPUS semua hitungan salah & penundaan
     KEMBALIKAN ({logged_in: BENAR}, 200)
 AKHIR FUNGSI
+=======
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 ```
 
 Setelah login, admin dapat membaca feedback, mengunduh CSV (`scores` atau `feedback`), dan mengosongkan data. Ketiga rute itu memeriksa `cek_sesi_admin()` lebih dulu dan menjawab `401` jika sesi sudah berakhir.

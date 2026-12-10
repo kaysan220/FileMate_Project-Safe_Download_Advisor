@@ -91,7 +91,11 @@ Sistem terdiri dari dua bagian:
 │ common/      responses · sanitize · kiriman (batas per IP) · waktu        │
 └───────┬──────────────────────────┬──────────────────────────┬────────────┘
         ▼                          ▼                          ▼
+<<<<<<< HEAD
  data/filemate.db           data/skenario.json         data/admin_password.json
+=======
+ data/filemate.db           data/skenario.json         data/admin_lock.json
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
  (scores, feedback)         data/dummy_files/ (baca)   data/admin_lock.json, .env
 ```
 
@@ -120,7 +124,11 @@ FileMate/
 │
 ├── backend/                      ← SERVER (satu-satunya)
 │   ├── wsgi.py                   ← titik masuk: python backend/wsgi.py / gunicorn
+<<<<<<< HEAD
 │   ├── atur_password_cadangan.py ← skrip pengisi ADMIN_RECOVERY_HASH & SECRET_KEY di .env
+=======
+│   ├── atur_password_admin.py ← skrip server: atur/ganti/lupa password admin (.env) & buka blokir
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 │   ├── requirements.txt
 │   └── app/
 │       ├── __init__.py           ← create_app(): merakit server
@@ -137,7 +145,11 @@ FileMate/
 │   ├── skenario.json             ← bank soal, satu-satunya sumber soal
 │   ├── dummy_files/              ← 47 file latihan aman
 │   ├── buat_dummy.py             ← pembuat ulang file dummy + hash
+<<<<<<< HEAD
 │   └── (dibuat otomatis, tidak di-commit) filemate.db, admin_password.json, admin_lock.json
+=======
+│   └── (dibuat otomatis, tidak di-commit) filemate.db, admin_lock.json
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 │
 ├── page/                         ← 5 halaman HTML
 ├── tampilan/                     ← css/ dan js/
@@ -155,7 +167,11 @@ FileMate/
 | File | Kegunaan |
 |------|----------|
 | `wsgi.py` | Titik masuk server. Pengembangan: `python backend/wsgi.py` (http://127.0.0.1:5000). Produksi: `gunicorn --chdir backend -w 1 --threads 4 wsgi:app`. Mode debug hanya jika `FLASK_DEBUG=1`. |
+<<<<<<< HEAD
 | `atur_password_cadangan.py` | Skrip CLI: password cadangan diketik tersembunyi (min. 12 karakter) + konfirmasi, hash PBKDF2-nya disimpan ke `.env`, sekaligus menambah `SECRET_KEY` acak bila belum ada. Fungsi hash diambil dari `app/admin/auth.py` (tidak ada salinan terpisah); aplikasi Flask tidak dijalankan. |
+=======
+| `atur_password_admin.py` | Skrip CLI di server, satu-satunya cara membuat / mengganti / me-reset password admin: password diketik tersembunyi (min. 8 karakter) + konfirmasi, hash PBKDF2-nya disimpan ke `ADMIN_PASSWORD_HASH` di `.env`, `SECRET_KEY` acak ditambahkan bila belum ada, dan semua penundaan/blokir login dihapus. `--buka-kunci` hanya membuka blokir. Fungsi hash diambil dari `app/admin/auth.py`; aplikasi Flask tidak dijalankan. |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | `requirements.txt` | Flask 3.x dan gunicorn (hanya non-Windows). |
 
 ### 5.2 `backend/app/` — inti aplikasi
@@ -188,8 +204,13 @@ FileMate/
 
 | File | Kegunaan |
 |------|----------|
+<<<<<<< HEAD
 | `routes.py` | Blueprint `/api/admin`: status, setup, login, recovery, reset, logout, feedback, export, clear. Selama penundaan, semua request ditolak `429`. |
 | `auth.py` | Logika password admin (murni Python): PBKDF2-SHA256 200.000 iterasi + salt di `data/admin_password.json`, `hmac.compare_digest`, penundaan per IP & global di `data/admin_lock.json`, password cadangan dari `ADMIN_RECOVERY_HASH`, sesi 30 menit idle / 8 jam maksimal. |
+=======
+| `routes.py` | Blueprint `/api/admin`: status, login, logout, feedback, export, clear (tidak ada rute buat/ganti/lupa password). Selama penundaan, semua request ditolak `429`. |
+| `auth.py` | Logika password admin (murni Python): PBKDF2-SHA256 200.000 iterasi + salt dari `ADMIN_PASSWORD_HASH` di `.env`, `hmac.compare_digest`, penundaan per IP (blokir di salah ke-35) & penundaan global sementara di `data/admin_lock.json`, sesi 30 menit idle / 8 jam maksimal. |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | `export.py` | SQLite → CSV unduhan (`hasil_<waktu>.csv`, `feedback_user_<waktu>.csv`), setiap sel disanitasi ulang. |
 
 ### 5.6 `common/` — alat bantu bersama
@@ -209,7 +230,11 @@ FileMate/
 | `dummy_files/` | 47 file latihan **aman** (hanya header beberapa byte), satu per file skenario, agar `file`, `sha256sum`, `ls -l` bisa dijalankan sungguhan. |
 | `buat_dummy.py` | Membuat ulang file dummy sesuai magic bytes, mengatur `chmod 755/644`, lalu menulis hash asli (dan `expectedHash`) ke `skenario.json`. |
 | `filemate.db` | (otomatis) Skor & feedback. |
+<<<<<<< HEAD
 | `admin_password.json`, `admin_lock.json` | (otomatis) Hash password admin & status penundaan login. |
+=======
+| `admin_lock.json` | (otomatis) Status penundaan & blokir login admin. |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ### 5.8 `page/` dan `tampilan/` — frontend
 
@@ -284,7 +309,11 @@ POST /api/session/<sid>/feedback  {message}  → simpan 1x ke tabel feedback (in
 - **Leaderboard**: `index.html` → `GET /api/leaderboard` → `top_skor()` (urut skor tertinggi, lalu waktu tercepat).
 - **Dashboard**: `GET /api/dashboard-stats` → jumlah skenario/file/malware dari `skenario.json` + total sesi, rata-rata skor & sebaran risiko dari tabel `scores`.
 - **Inspeksi file dummy**: `GET /api/inspect?file=` dan `GET /api/hash?file=` → perintah Linux asli terhadap `data/dummy_files/` (fallback Python di Windows). Belum dipanggil frontend.
+<<<<<<< HEAD
 - **Admin**: `GET /api/admin/status` → `setup`/`login` (SHA-256 password) → cookie sesi `is_admin` → `feedback` / `export/<scores|feedback>` / `clear/<scores|feedback>` → `logout`. Lupa password: `recovery` + `reset` dengan password cadangan dari `.env`.
+=======
+- **Admin**: `GET /api/admin/status` → `login` (SHA-256 password) → cookie sesi `is_admin` → `feedback` / `export/<scores|feedback>` / `clear/<scores|feedback>` → `logout`. Buat / ganti / lupa password: `python backend/atur_password_admin.py` di server (tidak ada di web).
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ---
 
@@ -304,7 +333,11 @@ POST /api/session/<sid>/feedback  {message}  → simpan 1x ke tabel feedback (in
 | GET | `/api/dashboard-stats` | `leaderboard/routes.py` | `dashboard.js` |
 | GET | `/api/inspect?file=` | `simulation/routes.py` | – |
 | GET | `/api/hash?file=` | `simulation/routes.py` | – |
+<<<<<<< HEAD
 | GET/POST | `/api/admin/status`, `setup`, `login`, `recovery`, `reset`, `logout` | `admin/routes.py` | `admin.js` |
+=======
+| GET/POST | `/api/admin/status`, `login`, `logout` | `admin/routes.py` | `admin.js` |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | GET/POST | `/api/admin/feedback`, `export/<jenis>`, `clear/<jenis>` (wajib login) | `admin/routes.py` | `admin.js` |
 
 Format respons: sukses `{"status":"ok","data":...}`, gagal `{"status":"error","message":"..."}`
@@ -321,8 +354,13 @@ Detail tiap endpoint: [API_CONTRACT.md](API_CONTRACT.md).
 | `data/filemate.db` → tabel `feedback` | Masukan responden (inisial, skor, pesan, cap waktu) | `feedback/repository.py` |
 | Memori proses (`_sesi`, `_hasil`) | State sesi simulasi (TTL 1 jam, maks 500) | `simulation/service.py` — wajib **1 worker** |
 | Memori proses (`_riwayat`) | Hitungan kiriman per IP | `common/kiriman.py` |
+<<<<<<< HEAD
 | `data/admin_password.json`, `data/admin_lock.json` | Hash password admin, status penundaan login | `admin/auth.py` |
 | `.env` (tidak di-commit) | `SECRET_KEY`, `ADMIN_RECOVERY_HASH`, `COOKIE_SECURE`, `PROXY_COUNT`, `SUBMIT_*`, `ZONA_WAKTU_JAM`, `DB_PATH`, `SERVE_STATIC` | manual / `atur_password_cadangan.py` |
+=======
+| `data/admin_lock.json` | Status penundaan & blokir login admin | `admin/auth.py` |
+| `.env` (tidak di-commit) | `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, `COOKIE_SECURE`, `PROXY_COUNT`, `SUBMIT_*`, `ZONA_WAKTU_JAM`, `DB_PATH`, `SERVE_STATIC` | manual / `atur_password_admin.py` |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | `localStorage` browser | Tema, nama agen, ID sesi | frontend |
 
 CSV **tidak lagi dipakai sebagai penyimpanan**. CSV hanya dibuat saat admin menekan "Unduh CSV"
@@ -343,7 +381,11 @@ CSV **tidak lagi dipakai sebagai penyimpanan**. CSV hanya dibuat saat admin mene
 | XSS | `escapeHTML()` di frontend, buang `< >` di server | `common.js`, `common/sanitize.py` |
 | CSV injection | Awalan `= + - @` diberi `'`, disanitasi ulang saat ekspor | `common/sanitize.py`, `admin/export.py` |
 | Privasi nama | Sensor `R****T` | `sensor_nama()` |
+<<<<<<< HEAD
 | Brute force admin | Penundaan bertahap per IP & global, batas password cadangan, PBKDF2 + `compare_digest` | `admin/auth.py` |
+=======
+| Brute force admin | Penundaan bertahap per IP (blokir di salah ke-35) & global (sementara), PBKDF2 + `compare_digest`, tidak ada ganti/reset password lewat web | `admin/auth.py` |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | Pembajakan sesi / CSRF admin | Cookie HttpOnly, SameSite=Strict, Secure (opsional), idle 30 menit | `config.py`, `admin/auth.py` |
 | IP palsu di balik proxy | ProxyFix sesuai `PROXY_COUNT` | `__init__.py` |
 | Clickjacking / MIME sniffing | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` | `__init__.py` |
@@ -388,7 +430,11 @@ Tanda: ✅ selesai, ⬜ belum. Saat menyelesaikan pekerjaan, ubah ⬜ menjadi �
 | Pakai `/api/inspect` & `/api/hash` di frontend | ⬜ |
 | Content-Security-Policy (SECURITY.md K-07) | ⬜ |
 | `deployment/nginx.conf` & `deployment/filemate.service` (panduannya sudah ada di NGINX_KEAMANAN_ADMIN.md) | ⬜ |
+<<<<<<< HEAD
 | Tes recovery/reset password cadangan | ✅ |
+=======
+| Tes login dari `.env`, blokir IP, kunci global sementara, skrip `atur_password_admin.py` | ✅ |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | `CHANGELOG.md` | ⬜ |
 
 Rencana lama yang **sengaja tidak dipakai** (supaya tidak dikerjakan ulang):
@@ -417,6 +463,10 @@ Ringkasan saja; detail tiap langkah ada di riwayat git.
 | 01/12/2026 | `/api/submit-score` & `/api/submit-feedback` dihapus permanen; cap waktu WIB (`common/waktu.py`); bank soal 10 skenario / 47 file | Skor hanya lewat sesi; data ekspor mencatat jam & tanggal |
 | 01/12/2026 | **Penyatuan backend.** `app.py` dihapus; modul `core/` yang masih dibutuhkan dipindah (`admin_auth.py` → `admin/auth.py`, `linux_utils.py` → `simulation/linux_utils.py`, `proxy.py` → `__init__.py`, `env.py` → `config.py`, `atur_password_cadangan.py` → `backend/`); `core/algorithms.py` & `core/admin_data.py` (versi CSV) dihapus karena sudah ada padanannya di `backend/`; CSV lama & impor CSV dihapus; dokumen arsitektur & panduan digabung | Satu sumber kode & data, struktur lebih mudah dibaca |
 | 02/12/2026 | **Perapian frontend.** `common.js` (±1000 baris) dipecah: `common.js` (semua halaman), `dashboard.js`, `guide.js`, `forensic_desk.js`; `scenario_data.js` diganti nama `team_data.js`; `atur_password_cadangan.py` memakai `buat_recovery_hash` dari `admin/auth.py` (bukan salinan) | Tiap halaman hanya memuat kode yang dipakainya; iterasi PBKDF2 tidak bisa lagi berbeda antara skrip & server |
+<<<<<<< HEAD
+=======
+| 02/12/2026 | **Password admin hanya diatur di server.** Hash password admin pindah ke `ADMIN_PASSWORD_HASH` di `.env` (diatur sekali lewat `python backend/atur_password_admin.py`, berlaku di semua server yang memakai `.env` yang sama). Rute `setup`, `recovery`, `reset` dan password cadangan (`ADMIN_RECOVERY_HASH`) dihapus; web hanya menampilkan form login. Salah ke-35 dari satu IP → IP diblokir sampai skrip dijalankan; kunci global jadi penundaan sementara (tidak pernah permanen) | Password tidak perlu dibuat ulang tiap deploy; orang tanpa akses server tidak bisa mengganti password; penyerang tidak bisa mengunci admin selamanya |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ---
 
@@ -432,7 +482,11 @@ python backend/wsgi.py                  # → http://127.0.0.1:5000 (redirect ke
 SERVE_STATIC=0 gunicorn --chdir backend -w 1 --threads 4 -b 127.0.0.1:5000 wsgi:app
 
 # Utilitas
+<<<<<<< HEAD
 python backend/atur_password_cadangan.py   # isi password cadangan admin & SECRET_KEY ke .env
+=======
+python backend/atur_password_admin.py      # atur / ganti / lupa password admin & SECRET_KEY di .env
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 python data/buat_dummy.py                  # buat ulang file dummy + hash dari skenario.json
 python -m unittest discover -s tests -v    # semua tes
 ```

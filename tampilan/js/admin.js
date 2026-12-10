@@ -2,17 +2,27 @@
    ADMIN.JS — Menu Maintainer Tim Satgas (Ctrl + Shift + L) — 0% Emoji
 
    Semua data & pengecekan password ada di SERVER (/api/admin/*):
+<<<<<<< HEAD
      GET  /api/admin/status                 -> sudah ada password? sedang ditunda?
      POST /api/admin/setup    {password_hash}                      (pertama kali)
      POST /api/admin/login    {password_hash}
      POST /api/admin/recovery {recovery_hash}                      (lupa password, langkah 1)
      POST /api/admin/reset    {recovery_hash, new_password_hash}   (lupa password, langkah 2)
+=======
+     GET  /api/admin/status                 -> password sudah diatur? sedang ditunda / diblokir?
+     POST /api/admin/login    {password_hash}
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
      POST /api/admin/logout
      GET  /api/admin/feedback?limit=        -> daftar masukan responden
      GET  /api/admin/export/<scores|feedback> -> unduh CSV
      POST /api/admin/clear/<scores|feedback>  -> kosongkan data di server
                                                 (scores juga mereset nomor peserta ke peserta-001)
 
+<<<<<<< HEAD
+=======
+   Web HANYA bisa login. Membuat / mengganti / lupa password dilakukan tim
+   backend langsung di server: python backend/atur_password_admin.py
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
    Browser hanya mengirim SHA-256(password), tidak pernah password asli.
    Login berhasil -> server memberi cookie sesi (HttpOnly, tidak bisa dibaca JS).
    Sesi habis (401) -> otomatis kembali ke form login.
@@ -29,7 +39,10 @@ const ADMIN_SVGS = {
     alert: `<svg class="svg-inline" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
 };
 
+<<<<<<< HEAD
 const ADMIN_MIN_PANJANG_PASSWORD = 8;
+=======
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 const ADMIN_LIMIT_FEEDBACK = 200;
 const ADMIN_JENIS_DATA = {
     scores: { label: 'Papan Peringkat (Leaderboard)', pendek: 'Leaderboard', csv: 'CSV Skor' },
@@ -231,6 +244,7 @@ async function promptMaintainerAccess() {
     if (!hasil.ok) {
         // 429 = sedang ditunda karena terlalu banyak password salah
         if (hasil.status === 429) return adminTampilkanTerkunci(hasil.body);
+<<<<<<< HEAD
         return adminBukaModal(`${ADMIN_SVGS.alert} Menu Satgas`, `
             <p style="font-size: 0.86rem; color: var(--text-secondary);">${escapeHTML(adminPesanError(hasil))}</p>
             ${adminFooter(`<button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>`)}
@@ -474,6 +488,105 @@ async function openFeedbackViewer() {
         `);
     }
 
+=======
+        return adminTampilkanPesan(adminPesanError(hasil));
+    }
+
+    if (!info.has_password) return adminTampilkanPesan('Password admin belum diatur di server. Hubungi tim backend.');
+    if (info.blocked) return adminTampilkanTerkunci(info);
+    return adminTampilkanLogin();
+}
+
+/** Modal berisi satu pesan + tombol Tutup (error server, password belum diatur, dll). */
+function adminTampilkanPesan(pesan) {
+    return adminBukaModal(`${ADMIN_SVGS.alert} Menu Satgas`, `
+        <p style="font-size: 0.86rem; color: var(--text-secondary); line-height: 1.55;">${escapeHTML(pesan)}</p>
+        ${adminFooter(`<button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>`)}
+    `);
+}
+
+// ---------------------------------------------------------
+// 2. Login — satu-satunya form password di web.
+//    Password hanya bisa dibuat / diganti / di-reset oleh tim backend
+//    langsung di server (python backend/atur_password_admin.py).
+// ---------------------------------------------------------
+function adminTampilkanLogin() {
+    adminBukaModal(`${ADMIN_SVGS.lock} Akses Maintainer Tim Satgas`, `
+        <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
+            Masukkan password maintainer untuk melihat rekap masukan responden dan mengelola data di server.
+        </p>
+        ${adminInputPassword('adminPwLogin', 'Password maintainer...', 'adminKirimLogin()')}
+        ${adminFooter(`
+            <button class="btn btn-ghost btn-sm" onclick="closeModal()">Batal</button>
+            <button class="btn btn-primary btn-sm" onclick="adminKirimLogin()">Masuk</button>
+        `)}
+    `);
+    adminFokus('adminPwLogin');
+}
+
+async function adminKirimLogin() {
+    const input = document.getElementById('adminPwLogin');
+    if (!input || !input.value) return adminTampilkanError('Password belum diisi.');
+
+    adminSetSibuk(true);
+    const hasil = await adminRequest('POST', '/api/admin/login', { password_hash: await adminSha256Hex(input.value) });
+    if (hasil.ok) return openFeedbackViewer();
+
+    adminSetSibuk(false);
+    // 423 = IP ini diblokir, 429 = ditunda sementara
+    if (hasil.status === 423 || hasil.status === 429) return adminTampilkanTerkunci(hasil.body);
+    if (hasil.status === 503) return adminTampilkanPesan(adminPesanError(hasil)); // password belum diatur
+    input.value = '';
+    input.focus();
+    adminTampilkanError(adminPesanError(hasil));
+}
+
+// ---------------------------------------------------------
+// 3. Ditunda (sementara) / diblokir (dibuka tim backend di server)
+// ---------------------------------------------------------
+function adminTampilkanTerkunci(info) {
+    info = info || {};
+    const pesan = info.message || (info.blocked
+        ? 'Akses dari perangkat/jaringan ini diblokir karena terlalu banyak password salah. Hubungi tim backend untuk membukanya.'
+        : `Terlalu banyak password salah. Coba lagi dalam ${adminFormatDurasi(info.retry_after)}.`);
+
+    adminBukaModal(`${ADMIN_SVGS.alert} Akses Maintainer Ditunda`, `
+        <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">${escapeHTML(pesan)}</p>
+        ${adminFooter(`<button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>`)}
+    `);
+}
+
+// ---------------------------------------------------------
+// 4. Menu Satgas (WAJIB login) — data diambil dari server
+// ---------------------------------------------------------
+async function adminSesiHabis(hasil) {
+    // 401 = sesi berakhir / belum login, 429 = ditunda -> sesi dicabut server
+    if (hasil.status === 401 || hasil.status === 429) {
+        showToastNotification(`<strong style="color: var(--warning);">${escapeHTML(adminPesanError(hasil))}</strong>`);
+        await promptMaintainerAccess();
+        return true;
+    }
+    return false;
+}
+
+async function openFeedbackViewer() {
+    adminBukaModal(`${ADMIN_SVGS.tool} Menu Satgas — Rekap Masukan`, `
+        <p style="font-size: 0.86rem; color: var(--text-muted); padding: 12px 0;">Memuat data dari server...</p>
+    `);
+
+    const hasil = await adminRequest('GET', `/api/admin/feedback?limit=${ADMIN_LIMIT_FEEDBACK}`);
+    if (await adminSesiHabis(hasil)) return;
+    if (!hasil.ok) {
+        return adminBukaModal(`${ADMIN_SVGS.alert} Menu Satgas`, `
+            <p style="font-size: 0.86rem; color: var(--text-secondary);">${escapeHTML(adminPesanError(hasil))}</p>
+            ${adminFooter(`
+                <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
+                <button class="btn btn-primary btn-sm" onclick="openFeedbackViewer()">Coba Lagi</button>
+            `)}
+        `);
+    }
+
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
     const feedbacks = Array.isArray(hasil.body.data) ? hasil.body.data : [];
     let listHtml = '';
     if (feedbacks.length === 0) {
@@ -523,7 +636,11 @@ function adminFormatWaktu(teks) {
 }
 
 // ---------------------------------------------------------
+<<<<<<< HEAD
 // 7. Unduh CSV dari server
+=======
+// 5. Unduh CSV dari server
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 // ---------------------------------------------------------
 async function adminUnduhCSV(jenis) {
     let res;
@@ -555,7 +672,11 @@ async function adminUnduhCSV(jenis) {
 }
 
 // ---------------------------------------------------------
+<<<<<<< HEAD
 // 8. Kosongkan data di server (Reset Leaderboard / Reset Masukan)
+=======
+// 6. Kosongkan data di server (Reset Leaderboard / Reset Masukan)
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 // ---------------------------------------------------------
 function adminKonfirmasiKosongkan(jenis) {
     const info = ADMIN_JENIS_DATA[jenis];
@@ -599,7 +720,11 @@ async function adminKosongkan(jenis) {
 }
 
 // ---------------------------------------------------------
+<<<<<<< HEAD
 // 9. Keluar
+=======
+// 7. Keluar
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 // ---------------------------------------------------------
 async function adminKeluar() {
     await adminRequest('POST', '/api/admin/logout');

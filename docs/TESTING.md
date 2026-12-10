@@ -39,13 +39,21 @@ Rincian `test_sinkron_frontend.py`:
 | Kelas | Yang diuji |
 |-------|------------|
 | `TesKontrakFrontend` (14) | Request **persis seperti `game.js` / `result.js` / `leaderboard.js` / `dashboard.js`**: alur main sampai simpan & feedback, kunci jawaban tidak terkirim di awal, `/inspect`, batas simpan per IP, sanitasi nama & feedback, urutan & limit leaderboard, statistik dashboard, endpoint lama `/api/submit-*` menjawab 404, cap waktu di ekspor CSV |
+<<<<<<< HEAD
 | `TesAdmin` (3) | Menu Satgas: buat password, login, logout, `401` tanpa login, ekspor CSV ber-BOM, kosongkan data, penundaan setelah 5x password salah, password disimpan sebagai PBKDF2 |
+=======
+| `TesAdmin` (13) | Menu Satgas: login dengan password dari `.env`, logout, `401` tanpa login, `503` jika password belum diatur, rute setup/recovery/reset tidak ada, ekspor CSV ber-BOM, kosongkan data, penundaan setelah 5x salah, blokir IP di salah ke-35 (hanya dibuka skrip), kunci global sementara, `.env` hanya berisi PBKDF2, skrip `atur_password_admin.py` |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | `TesUtilitasLinuxAPI` (4) | `/api/hash` & `/api/inspect`: nama berbahaya `400`, hash sama dengan isi file, field respons, perintah gagal `503` tanpa detail |
 | `TesLogika` (5) | `nilai()`, batas `kategori_risiko()`, `sensor_nama()` (termasuk idempoten), `sanitasi_teks_csv()` |
 | `TesCapWaktu` (2) | Format cap waktu & zona WIB |
 | `TesDataSinkron` (6) | Kunci jawaban tidak ada di file frontend, kode SHA-256 skenario HASH, file dummy lengkap & isinya sesuai `buat_dummy.py`, id unik |
 
+<<<<<<< HEAD
 Tes recovery & reset password cadangan (`/api/admin/recovery`, `/reset`) ada di `TesAdmin` (`tests/test_sinkron_frontend.py`).
+=======
+Tes skrip server `backend/atur_password_admin.py` (atur password, `--buka-kunci`) juga ada di `TesAdmin` (`tests/test_sinkron_frontend.py`).
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ### 2.1 Pola fixture
 
@@ -57,9 +65,15 @@ from backend.app.common import kiriman
 # Database sementara
 app = create_app({"TESTING": True, "DB_PATH": str(tmp / "test.db")})
 
+<<<<<<< HEAD
 # File admin sementara (password & penundaan login)
 mock.patch.object(auth, "PASSWORD_PATH", str(tmp / "admin_password.json"))
 mock.patch.object(auth, "LOCK_PATH", str(tmp / "admin_lock.json"))
+=======
+# File penundaan login sementara + password admin dari .env palsu
+mock.patch.object(auth, "LOCK_PATH", str(tmp / "admin_lock.json"))
+mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": auth.buat_hash_password(sha256_hex)})
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 # Batas kiriman per IP disimpan di memori -> kosongkan tiap tes
 kiriman.reset_batas_kiriman()
@@ -189,5 +203,10 @@ kategori risiko, dan 3 masukan utama di laporan.
 | Tanggal | Penguji | Lingkup | Hasil |
 |---------|---------|---------|-------|
 | 14/11/2026 | Kaysan | Smoke test semua endpoint via Flask test client (Windows) | Semua endpoint merespons sesuai kontrak; path traversal ditolak (`400`); keputusan ganda `409`; admin tanpa login `401`; endpoint tak dikenal `404` JSON |
+<<<<<<< HEAD
 | 21/11/2026 | Kaysan (dibantu Claude) | `python -m unittest tests.test_linux_utils tests.test_sinkron_frontend` (Windows, Python 3.10, Node 26) | **48 tes OK, 3 di-skip**. Kedua server (saat itu `app.py` & `backend/`) menjawab identik |
 | 01/12/2026 | Kaysan (dibantu Claude) | `python -m unittest discover -s tests` setelah penyatuan backend (Windows, Python 3.10.6) | **63 tes OK, 8 di-skip** (tes Linux asli & symlink) |
+=======
+| 21/11/2026 | Kaysan | `python -m unittest tests.test_linux_utils tests.test_sinkron_frontend` (Windows, Python 3.10, Node 26) | **48 tes OK, 3 di-skip**. Kedua server (saat itu `app.py` & `backend/`) menjawab identik |
+| 01/12/2026 | Kaysan | `python -m unittest discover -s tests` setelah penyatuan backend (Windows, Python 3.10.6) | **63 tes OK, 8 di-skip** (tes Linux asli & symlink) |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587

@@ -81,7 +81,11 @@ Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, sal
 | Variabel | Kegunaan |
 |----------|----------|
 | `SECRET_KEY` | Kunci cookie sesi admin. Jika kosong, dibuat acak setiap server dijalankan |
+<<<<<<< HEAD
 | `ADMIN_RECOVERY_HASH` | Hash password cadangan admin. Isi lewat `python backend/atur_password_cadangan.py` |
+=======
+| `ADMIN_PASSWORD_HASH` | Hash password admin. Diatur sekali lewat `python backend/atur_password_admin.py` (juga untuk ganti atau lupa password), lalu salin `.env` ke setiap server. Web hanya menyediakan form login |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 | `COOKIE_SECURE` | Isi `1` jika situs diakses lewat HTTPS |
 | `PROXY_COUNT` | Jumlah reverse proxy tepercaya. Kosongkan di komputer lokal |
 | `SUBMIT_BATAS_PER_IP` | Batas kiriman skor dan masukan per IP (bawaan 5) |
@@ -90,7 +94,11 @@ Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, sal
 | `DB_PATH` | Lokasi database (bawaan `data/filemate.db`) |
 | `SERVE_STATIC` | Isi `0` jika halaman disajikan Nginx di server produksi |
 
+<<<<<<< HEAD
 Jangan pernah meng-commit file `.env`. Untuk pemasangan di server, lihat [panduan Nginx dan keamanan admin](docs/NGINX_KEAMANAN_ADMIN.md).
+=======
+Jangan pernah meng-commit file `.env`. Untuk pemasangan di server, lihat [panduan Nginx dan keamanan admin](docs/NGINX_KEAMANAN_ADMIN.md). Untuk password admin, lihat [panduan password admin](docs/PANDUAN_PASSWORD_ADMIN.md).
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ## Teknologi
 
@@ -145,6 +153,10 @@ Daftar celah keamanan yang diketahui ada di [SECURITY.md](docs/SECURITY.md).
 | [PSEUDOCODE.md](docs/PSEUDOCODE.md) | Alur logika program dalam bentuk pseudocode |
 | [PANDUAN_TIM.md](docs/PANDUAN_TIM.md) | Pembagian tugas dan panduan tiap anggota tim |
 | [NGINX_KEAMANAN_ADMIN.md](docs/NGINX_KEAMANAN_ADMIN.md) | Pemasangan Nginx dan keamanan login admin |
+<<<<<<< HEAD
+=======
+| [PANDUAN_PASSWORD_ADMIN.md](docs/PANDUAN_PASSWORD_ADMIN.md) | Cara mengatur, mengganti, dan me-reset password admin, serta membuka blokir login |
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 ## Tim
 

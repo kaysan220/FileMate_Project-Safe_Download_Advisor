@@ -25,7 +25,11 @@
                     "payloadStatus": "Malware Pencuri OTP & M-Banking",
                     "perm": "-rwxr-xr-x",
                     "size": "1.5 MB",
+<<<<<<< HEAD
                     "hash": "cd40ed6f91a70ab0524059d9a39771d36fdb392094791802a5b2d78dacd9f0d7",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -40,7 +44,11 @@
                     "payloadStatus": "Trojan Penyadap Layar & Pesan",
                     "perm": "-rwxr-xr-x",
                     "size": "680 KB",
+<<<<<<< HEAD
                     "hash": "cbec0ed8704a87346717948b03cb16a325053addb6add7d775f9418e3372f0f0",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -55,8 +63,13 @@
                     "payloadStatus": "Bersih (Dokumen Undangan Asli)",
                     "perm": "-rw-r--r--",
                     "size": "320 KB",
+<<<<<<< HEAD
                     "hash": "bc31a7b22e4f4e28247d160377cbce12c5ecbb9337b578d1de27e874860f0b62",
                     "expectedHash": "bc31a7b22e4f4e28247d160377cbce12c5ecbb9337b578d1de27e874860f0b62",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 }
             ]
@@ -86,7 +99,11 @@
                     "payloadStatus": "Skrip Pengunduh Virus Pencuri Password",
                     "perm": "-rwxr-xr-x",
                     "size": "18 KB",
+<<<<<<< HEAD
                     "hash": "e633dec56b7002cd00bb8497a7d2fae2a78437a76cc4a64e575e8609c863e7f2",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -101,7 +118,11 @@
                     "payloadStatus": "Malware Mata-Mata (Spyware)",
                     "perm": "-rwxr-xr-x",
                     "size": "810 KB",
+<<<<<<< HEAD
                     "hash": "63a172e8917848513f4b59109a31cb40c5cd48a3f52bbace1910b76ddb1fce93",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -116,8 +137,13 @@
                     "payloadStatus": "Bersih (Panduan Resmi Ekspedisi)",
                     "perm": "-rw-r--r--",
                     "size": "450 KB",
+<<<<<<< HEAD
                     "hash": "bfb9ed962c378425a91c4df7f3d44319210d7585a061ac67fb2a4e9c80624432",
                     "expectedHash": "bfb9ed962c378425a91c4df7f3d44319210d7585a061ac67fb2a4e9c80624432",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 }
             ]
@@ -147,7 +173,11 @@
                     "payloadStatus": "Trojan Pencuri Akun M-Banking & E-Wallet",
                     "perm": "-rwxr-xr-x",
                     "size": "1.3 MB",
+<<<<<<< HEAD
                     "hash": "1deb867d4f8827c27e907c1715624dd75fada47d1f606bf349cadb5840d31679",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -162,7 +192,11 @@
                     "payloadStatus": "Malware Perekam Ketikan Keyboard",
                     "perm": "-rwxr-xr-x",
                     "size": "760 KB",
+<<<<<<< HEAD
                     "hash": "0cad0db02b36de27869d66f658b7a074d74439c49018743f952cc5764506f387",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -177,8 +211,13 @@
                     "payloadStatus": "Bersih (Dokumen Resmi Bank)",
                     "perm": "-rw-r--r--",
                     "size": "540 KB",
+<<<<<<< HEAD
                     "hash": "a7a60244f3d2ee79ae081d7a4ffa8d1a6261de43301cf9808a2656461c66592a",
                     "expectedHash": "a7a60244f3d2ee79ae081d7a4ffa8d1a6261de43301cf9808a2656461c66592a",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 },
                 {
@@ -192,7 +231,11 @@
                     "payloadStatus": "Bersih (Gambar PNG Asli)",
                     "perm": "-rw-r--r--",
                     "size": "290 KB",
+<<<<<<< HEAD
                     "hash": "2ec4125f8bf77c5daf64ef5077e36e910e0ae60d698046596d0f1d4bbdac58de",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 }
@@ -223,7 +266,11 @@
                     "payloadStatus": "Skrip Pengendali Perangkat Jarak Jauh",
                     "perm": "-rwxr-xr-x",
                     "size": "22 KB",
+<<<<<<< HEAD
                     "hash": "ad9b6075610c9c14d3455605f7577a5be1663f25325eab596c6919dca8fb776a",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -238,7 +285,11 @@
                     "payloadStatus": "Trojan Pencuri Data Pribadi",
                     "perm": "-rwxr-xr-x",
                     "size": "890 KB",
+<<<<<<< HEAD
                     "hash": "15d41906205c9f16bda649d97bdb491596332e40e841d40f5ec6e6012da02c1b",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -253,7 +304,72 @@
                     "payloadStatus": "Bersih (Dokumen Informasi Resmi)",
                     "perm": "-rw-r--r--",
                     "size": "410 KB",
+<<<<<<< HEAD
                     "hash": "d3d33d28257f6e7e270ff6c06e975f1694c42efe207a8638523c80fcb8e17658",
+=======
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": false
+                }
+            ]
+        },
+        {
+            "id": "spoof_bitly_05",
+            "type": "SPOOFING",
+            "title": "Berkas Pengumuman & Panduan dari Tautan Pemendek (bit.ly)",
+            "story": "Sebuah pesan berantai membagikan tautan pemendek (bit.ly) yang diklaim berisi daftar penerima bantuan biaya kuliah dan buku panduannya. Saat dibuka, terunduh 3 berkas ke foldermu. Pastikan tidak ada file aplikasi yang menyamar!",
+            "path": "~/Downloads/Berkas_Tautan_Bitly/",
+            "hintAuthor": "Tim Satgas Salah Download",
+            "hintText": "Tautan pemendek seperti bit.ly menyembunyikan alamat situs tujuan yang sebenarnya. Cek setiap berkas dengan 'X-Ray Inspect'—waspadai file berizin eksekusi (-rwxr-xr-x)!",
+            "goodEnding": "  <strong>Ending Skenario Ini (Keputusan Tepat!):</strong> Kamu berhasil menggagalkan pencurian data dari tautan pemendek palsu dan hanya membuka buku panduan PDF yang sah!",
+            "badEnding": "  <strong>Ending Skenario Ini (Insiden Terjadi!):</strong><br>  <strong>Detik ke-04:</strong> Trojan aktif saat daftar penerima palsu (.pdf.scr) dibuka.<br>  <strong>Menit ke-11:</strong> Antivirus mendeteksi trojan pencuri akun (infostealer) di sistemmu!",
+            "lessonTitle": "Risiko Mengunduh File Langsung dari Tautan Pemendek (bit.ly)",
+            "lessonBody": "Penyerang memanfaatkan tautan pemendek agar pengguna tidak melihat bahwa file diunduh dari situs mencurigakan dan memakai ekstensi ganda <code>.pdf.scr</code>.",
+            "realLifeTip": "Selalu verifikasi pengumuman beasiswa atau bantuan kuliah langsung melalui situs resmi kampus atau kementerian terkait.",
+            "files": [
+                {
+                    "id": "pbl4_f1",
+                    "shownName": "Daftar_Penerima_Beasiswa_2026.pdf ",
+                    "realName": "Daftar_Penerima_Beasiswa_2026.pdf.scr",
+                    "fakeExt": ".pdf",
+                    "realExt": ".scr",
+                    "mime": "application/x-msdownload",
+                    "magicBytes": "4D 5A / MZ (Program Aplikasi Berbahaya!)",
+                    "payloadStatus": "Trojan Infostealer (Terdeteksi di VirusTotal)",
+                    "perm": "-rwxr-xr-x",
+                    "size": "1.4 MB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": true
+                },
+                {
+                    "id": "pbl4_f2",
+                    "shownName": "Poster_Syarat_Pendaftaran.jpg",
+                    "realName": "Poster_Syarat_Pendaftaran.jpg",
+                    "fakeExt": null,
+                    "realExt": ".jpg",
+                    "mime": "application/x-msdownload (Mismatch!)",
+                    "magicBytes": "4D 5A / MZ (Aplikasi menyamar jadi foto .jpg!)",
+                    "payloadStatus": "Malware Pencuri Session Cookies",
+                    "perm": "-rwxr-xr-x",
+                    "size": "860 KB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": true
+                },
+                {
+                    "id": "pbl4_f3",
+                    "shownName": "Buku_Panduan_Beasiswa_Resmi.pdf",
+                    "realName": "Buku_Panduan_Beasiswa_Resmi.pdf",
+                    "fakeExt": null,
+                    "realExt": ".pdf",
+                    "mime": "application/pdf",
+                    "magicBytes": "%PDF-1.7 (Dokumen PDF Asli)",
+                    "payloadStatus": "Bersih (Dokumen PDF Resmi)",
+                    "perm": "-rw-r--r--",
+                    "size": "470 KB",
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 }
@@ -286,8 +402,13 @@
                     "payloadStatus": "Kode SHA-256 Tidak Cocok! (File Disisipi Ransomware)",
                     "perm": "-rw-r--r--",
                     "size": "24.5 MB",
+<<<<<<< HEAD
                     "hash": "b614fbbeafc08f0e45392241ba9e2ec5a803a109f4fc7506602f5b434d5a1239",
                     "expectedHash": "b614fbbeafc08f0e4539224100000000a803a109f4fc7506602f5b434d5a1239",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": true
                 },
                 {
@@ -301,8 +422,13 @@
                     "payloadStatus": "Bersih (Kode SHA-256 100% Cocok dengan Situs Resmi)",
                     "perm": "-rw-r--r--",
                     "size": "6.4 MB",
+<<<<<<< HEAD
                     "hash": "0fef99bc984dea3eed6a8595253425c27776717d7088de125bb1dca6bb71506e",
                     "expectedHash": "0fef99bc984dea3eed6a8595253425c27776717d7088de125bb1dca6bb71506e",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 },
                 {
@@ -316,8 +442,13 @@
                     "payloadStatus": "Bersih (Buku Panduan Aman)",
                     "perm": "-rw-r--r--",
                     "size": "920 KB",
+<<<<<<< HEAD
                     "hash": "a7c2a57225f9abcfb5ac629f4981efbe93d01eb7ac999fbf808ec7606b1a5a93",
                     "expectedHash": "a7c2a57225f9abcfb5ac629f4981efbe93d01eb7ac999fbf808ec7606b1a5a93",
+=======
+                    "hash": "",
+                    "expectedHash": null,
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 }
             ]
@@ -347,8 +478,13 @@
                     "payloadStatus": "Bersih (Kode SHA-256 100% Sesuai Situs Resmi)",
                     "perm": "-rw-r--r--",
                     "size": "12.1 MB",
+<<<<<<< HEAD
                     "hash": "54e0ceaf4143ca27c1581dc7339a3284feaa1dca2ccb33920d34d518a3cc5a65",
                     "expectedHash": "54e0ceaf4143ca27c1581dc7339a3284feaa1dca2ccb33920d34d518a3cc5a65",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 },
                 {
@@ -362,8 +498,13 @@
                     "payloadStatus": "Kode SHA-256 Tidak Cocok! (Disisipi Pencuri Akun)",
                     "perm": "-rwxr-xr-x",
                     "size": "5.3 MB",
+<<<<<<< HEAD
                     "hash": "d237a45e06723b0fc086a90f16b636862fb48e89af6ebd7a50673a672545479a",
                     "expectedHash": "d237a45e06723b0fc086a90f000000002fb48e89af6ebd7a50673a672545479a",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": true
                 },
                 {
@@ -377,8 +518,13 @@
                     "payloadStatus": "Bersih (Gambar Poster Aman)",
                     "perm": "-rw-r--r--",
                     "size": "430 KB",
+<<<<<<< HEAD
                     "hash": "e60cfbceb9bc5cf5d38ceb4287b11e4faba4d43b26e2b77db941240cf57a68db",
                     "expectedHash": "e60cfbceb9bc5cf5d38ceb4287b11e4faba4d43b26e2b77db941240cf57a68db",
+=======
+                    "hash": "",
+                    "expectedHash": null,
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 }
             ]
@@ -408,8 +554,13 @@
                     "payloadStatus": "Kode SHA-256 Tidak Cocok! (File Palsu Pencuri Data)",
                     "perm": "-rw-r--r--",
                     "size": "8.7 MB",
+<<<<<<< HEAD
                     "hash": "35b8411272262dccbf986a785734bd0e9119ba0e6863de2161d3b1228efb1c76",
                     "expectedHash": "35b8411272262dccbf986a78000000f09119ba0e6863de2161d3b1228efb1c76",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": true
                 },
                 {
@@ -423,8 +574,13 @@
                     "payloadStatus": "Bersih (Kode SHA-256 100% Identik)",
                     "perm": "-rw-r--r--",
                     "size": "3.1 MB",
+<<<<<<< HEAD
                     "hash": "a2b042adda83fa40b7fe86f0485693c5c861ae52599adc366594d4f901b15621",
                     "expectedHash": "a2b042adda83fa40b7fe86f0485693c5c861ae52599adc366594d4f901b15621",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 },
                 {
@@ -438,8 +594,74 @@
                     "payloadStatus": "Bersih (Dokumen Panduan Aman)",
                     "perm": "-rw-r--r--",
                     "size": "480 KB",
+<<<<<<< HEAD
                     "hash": "9394fc6b8d13d86bcd7b6e28718dd824e6f474e0f80517e1f9121bd62c7fcbc0",
                     "expectedHash": "9394fc6b8d13d86bcd7b6e28718dd824e6f474e0f80517e1f9121bd62c7fcbc0",
+=======
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": false
+                }
+            ]
+        },
+        {
+            "id": "hash_game_crack_04",
+            "type": "HASH",
+            "title": "Installer Game PC Crack & Patch Bahasa dari Situs Ilegal",
+            "story": "Untuk hiburan di waktu luang, kamu mengunduh paket game PC versi crack beserta patch terjemahan bahasa Indonesia dari situs berbagi file ilegal. Komunitas resmi merilis kode SHA-256 untuk memastikan file bebas dari sisipan virus. Cocokkan sebelum diekstrak!",
+            "path": "~/Downloads/Game_Crack_Repack/",
+            "hintAuthor": "Tim Satgas Salah Download",
+            "hintText": "Game crack merupakan salah satu sarang utama infostealer yang mencuri akun email dan media sosial mahasiswa. Cek kecocokan SHA-256 kedua file ZIP!",
+            "goodEnding": "  <strong>Ending Skenario Ini (Keputusan Tepat!):</strong> Kamu berhasil menolak file game crack yang sudah disisipi infostealer dan menjaga seluruh akun pribadimu tetap aman!",
+            "badEnding": "  <strong>Ending Skenario Ini (Insiden Terjadi!):</strong><br>  Kamu mengekstrak dan memasang game crack yang kode keasliannya palsu.<br>  Seluruh kata sandi yang tersimpan di browser dan akun game milikmu dicuri!",
+            "lessonTitle": "Risiko Infostealer di Balik Game Crack & Repack Ilegal",
+            "lessonBody": "Pelaku kejahatan siber sering menempelkan malware pencuri kata sandi (infostealer) ke dalam paket game crack yang dicari mahasiswa.",
+            "realLifeTip": "Gunakan platform distribusi game resmi seperti Steam, Epic Games Store, atau itch.io yang menyediakan banyak game gratis legal dan aman.",
+            "files": [
+                {
+                    "id": "pbl7_f1",
+                    "shownName": "Game_PC_Full_Crack_Repack.zip",
+                    "realName": "Game_PC_Full_Crack_Repack.zip",
+                    "fakeExt": null,
+                    "realExt": ".zip",
+                    "mime": "application/zip",
+                    "magicBytes": "50 4B 03 04 (Arsip ZIP)",
+                    "payloadStatus": "Hash SHA-256 Tidak Cocok! (Disisipi Infostealer)",
+                    "perm": "-rw-r--r--",
+                    "size": "24.0 MB",
+                    "hash": "",
+                    "expectedHash": "",
+                    "isMalware": true
+                },
+                {
+                    "id": "pbl7_f2",
+                    "shownName": "Patch_Bahasa_Indonesia_Komunitas.zip",
+                    "realName": "Patch_Bahasa_Indonesia_Komunitas.zip",
+                    "fakeExt": null,
+                    "realExt": ".zip",
+                    "mime": "application/zip",
+                    "magicBytes": "50 4B 03 04 (Arsip ZIP)",
+                    "payloadStatus": "Bersih (Hash SHA-256 100% Identik)",
+                    "perm": "-rw-r--r--",
+                    "size": "4.6 MB",
+                    "hash": "",
+                    "expectedHash": "",
+                    "isMalware": false
+                },
+                {
+                    "id": "pbl7_f3",
+                    "shownName": "Catatan_Spesifikasi_Minimum.txt",
+                    "realName": "Catatan_Spesifikasi_Minimum.txt",
+                    "fakeExt": null,
+                    "realExt": ".txt",
+                    "mime": "text/plain",
+                    "magicBytes": "ASCII Text (Catatan Teks Biasa)",
+                    "payloadStatus": "Bersih (Teks Biasa)",
+                    "perm": "-rw-r--r--",
+                    "size": "7 KB",
+                    "hash": "",
+                    "expectedHash": null,
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 }
             ]
@@ -471,7 +693,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "310 KB",
+<<<<<<< HEAD
                     "hash": "8918181a6a95158631dc3c9b1cd26b2856ef3030028899eed4aa8db141eca9e8",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -486,7 +712,11 @@
                     "payloadStatus": "Skrip Pengambil Alih Akun Chat",
                     "perm": "-rwxr-xr-x",
                     "size": "19 KB",
+<<<<<<< HEAD
                     "hash": "64f273cc12417c154726276ad9f848db84dad60037064bc07c81203f2ad41379",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -501,7 +731,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "2.3 MB",
+<<<<<<< HEAD
                     "hash": "ba9ba6f005b88090c328715a1899825576972db6806888f0df3f7015079160b3",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -516,7 +750,11 @@
                     "payloadStatus": "Trojan Penyadap Kontak & SMS",
                     "perm": "-rwxr-xr-x",
                     "size": "720 KB",
+<<<<<<< HEAD
                     "hash": "ffbf8029374bb98a21a28c157d6a1f149c40335c3343df61b3986d8230ad9b49",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -531,7 +769,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "210 KB",
+<<<<<<< HEAD
                     "hash": "3ff4585b1a36f326a8937573e8129b2c2c0c4f8756090a43abebbf3a52a882f8",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -546,7 +788,11 @@
                     "payloadStatus": "Skrip Perusak Pengaturan Sistem",
                     "perm": "-rwxr-xr-x",
                     "size": "12 KB",
+<<<<<<< HEAD
                     "hash": "471317f56693b462fd49de4ff4caa8c37f7d760e04f55432f468797b2bb7021d",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -561,8 +807,13 @@
                     "payloadStatus": "Bersih (Sesuai Kode Keaslian Loket)",
                     "perm": "-rw-r--r--",
                     "size": "460 KB",
+<<<<<<< HEAD
                     "hash": "519ebb126f859fa6b12e2d7bcfa1033d8e4c3bef56268ce06eff469885750ae5",
                     "expectedHash": "519ebb126f859fa6b12e2d7bcfa1033d8e4c3bef56268ce06eff469885750ae5",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 },
                 {
@@ -576,7 +827,11 @@
                     "payloadStatus": "Malware Pencuri Sandi Browser",
                     "perm": "-rwxr-xr-x",
                     "size": "1.6 MB",
+<<<<<<< HEAD
                     "hash": "70109f5786c3e5d11bae1d8571f199ccbea3a7ca5eadf2ee4f8efaa2e8159dbe",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 }
@@ -607,8 +862,13 @@
                     "payloadStatus": "Bersih (Dokumen Asli Milikmu)",
                     "perm": "-rw-r--r--",
                     "size": "520 KB",
+<<<<<<< HEAD
                     "hash": "6553d223feb4049ca44840c6642e179017dd043f5132e7431f9160ef3e9013ba",
                     "expectedHash": "6553d223feb4049ca44840c6642e179017dd043f5132e7431f9160ef3e9013ba",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 },
                 {
@@ -622,7 +882,11 @@
                     "payloadStatus": "Virus Pengganda Diri di Flashdisk",
                     "perm": "-rwxr-xr-x",
                     "size": "1.7 MB",
+<<<<<<< HEAD
                     "hash": "26ccdb88d5737d41a45abb69761a4d7921ce51a43f58767812b0a4b1c7ffb7dc",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -637,7 +901,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "1.2 MB",
+<<<<<<< HEAD
                     "hash": "4ea26590261b785b0bad6d40e9f1181f21801a6ae152e610cb89ffc4bd893e60",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -652,7 +920,11 @@
                     "payloadStatus": "Malware Pencuri Dokumen Pribadi",
                     "perm": "-rwxr-xr-x",
                     "size": "880 KB",
+<<<<<<< HEAD
                     "hash": "96264bdb09b8ae2a5b11413ddb24cba9519e5411ebaeb36f2fab6a279ae85c1a",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -667,7 +939,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "9 KB",
+<<<<<<< HEAD
                     "hash": "491c4a6ee3a981f7ce34d11b3e4dd15806fc85d4abbd2e1333f02ca05d94d0d9",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -682,8 +958,13 @@
                     "payloadStatus": "Skrip Berbahaya (Kode SHA-256 Palsu!)",
                     "perm": "-rwxr-xr-x",
                     "size": "18 KB",
+<<<<<<< HEAD
                     "hash": "de90b3cb7c693906d4eca1349fbc43ab65a4dc1cdba9cb2042488d4ac628daa8",
                     "expectedHash": "de90b3cb7c693906d4eca1340000000065a4dc1cdba9cb2042488d4ac628daa8",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": true
                 },
                 {
@@ -697,7 +978,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "2.8 MB",
+<<<<<<< HEAD
                     "hash": "a972e05a42e2a92f4b5a3afdc05ae532052018d888dde9a68e91b4883e065479",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -712,7 +997,11 @@
                     "payloadStatus": "Skrip Pengunduh Trojan",
                     "perm": "-rwxr-xr-x",
                     "size": "20 KB",
+<<<<<<< HEAD
                     "hash": "f382bbb81ddc3cebbecad4d2afefe3bdfc1fcd0930fe1f424d769c460f62bd0e",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 }
@@ -743,7 +1032,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "840 KB",
+<<<<<<< HEAD
                     "hash": "2cb13106ac7a79088eddce6b2b1650053a99b4621c66d6b79a4f6307dff90254",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -758,7 +1051,11 @@
                     "payloadStatus": "Skrip Pencuri Cookie Login",
                     "perm": "-rwxr-xr-x",
                     "size": "15 KB",
+<<<<<<< HEAD
                     "hash": "058e1b1bc44fdb714fee3e8f295382dd43086fd34181e12ca6d642c3c62da4bd",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -773,7 +1070,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "650 KB",
+<<<<<<< HEAD
                     "hash": "db820ce13c02090e5675ed08a5f3d86e5d139de8fa81aedae96226e39016e04e",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -788,7 +1089,11 @@
                     "payloadStatus": "Malware Pencuri Akun E-Commerce",
                     "perm": "-rwxr-xr-x",
                     "size": "1.1 MB",
+<<<<<<< HEAD
                     "hash": "6eb8ad5eb922427f4a4be88915418d63ff8a62db5644576768a98b1b345560dc",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 },
@@ -803,8 +1108,13 @@
                     "payloadStatus": "Bersih (Sesuai Kode Keaslian Toko)",
                     "perm": "-rw-r--r--",
                     "size": "195 KB",
+<<<<<<< HEAD
                     "hash": "c0119da2a5526982addebac3b2f06ecf456ddf795b406236492d2ff321e921e1",
                     "expectedHash": "c0119da2a5526982addebac3b2f06ecf456ddf795b406236492d2ff321e921e1",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": false
                 },
                 {
@@ -818,7 +1128,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "8 KB",
+<<<<<<< HEAD
                     "hash": "db1c41e0dc3c865e674d612fbc86617b763e657505b86844d060569cee197788",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -833,8 +1147,13 @@
                     "payloadStatus": "Skrip Berbahaya (Kode SHA-256 Palsu!)",
                     "perm": "-rwxr-xr-x",
                     "size": "16 KB",
+<<<<<<< HEAD
                     "hash": "b9055a1f4d8521943f182557bb12a3f76d23e1b56127b946b35edb630496b938",
                     "expectedHash": "b9055a1f4d8521943f182557000000006d23e1b56127b946b35edb630496b938",
+=======
+                    "hash": "",
+                    "expectedHash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "isMalware": true
                 },
                 {
@@ -848,7 +1167,11 @@
                     "payloadStatus": "Bersih",
                     "perm": "-rw-r--r--",
                     "size": "310 KB",
+<<<<<<< HEAD
                     "hash": "738d2908f2b3572d6d9fe5ec3440c635fa8d74f37cb52270f50c8813d7849911",
+=======
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": false
                 },
@@ -861,9 +1184,166 @@
                     "mime": "application/x-msdownload",
                     "magicBytes": "4D 5A / MZ (Program Aplikasi Berbahaya!)",
                     "payloadStatus": "Malware Pencuri Saldo Dompet Digital",
+<<<<<<< HEAD
                     "perm": "-rwxr-xr-x",
                     "size": "1.9 MB",
                     "hash": "129d6de7cb8fe80da31175b661a58eae27dd9a6d649c46df85f0b913538ceb09",
+=======
+                    "perm": "-rwxr-xr-x",
+                    "size": "1.9 MB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": true
+                }
+            ]
+        },
+        {
+            "id": "fatigue_hiburan_04",
+            "type": "FATIGUE",
+            "title": "Folder Unduhan Film & Software Gratis dari Situs Ilegal (9 File)",
+            "story": "Saat mengunduh film dari situs streaming ilegal yang dipenuhi tombol iklan palsu, browser mengunduh 9 file sekaligus ke foldermu (5 berkas informasi/subtitle aman dan 4 berkas berbahaya berkedok pemutar video dan fast downloader). Periksa semuanya dengan teliti!",
+            "path": "~/Downloads/Film_Situs_Ilegal/",
+            "hintAuthor": "Tim Satgas Salah Download",
+            "hintText": "Tombol unduh iklan di situs film ilegal sering mengunduh 'Codec_Pemutar_Video' atau 'Fast_Downloader' palsu berisi adware dan trojan. Cek ke-9 file tanpa tergesa-gesa!",
+            "goodEnding": "  <strong>Ending Skenario Ini (Keputusan Tepat!):</strong> Hebat! Kelima file subtitle dan informasi aman berhasil dipisahkan dan keempat jebakan iklan situs ilegal dibersihkan total!",
+            "badEnding": "  <strong>Ending Skenario Ini (Insiden Terjadi!):</strong><br>  Karena lelah mengecek 9 file sekaligus, kamu membuka file jebakan iklan situs ilegal.<br>  Iklan pop-up muncul terus-menerus, browser dibajak, dan trojan terdeteksi di sistemmu!",
+            "lessonTitle": "Menghindari Jebakan Tombol Unduh Iklan di Situs Film & Software Ilegal",
+            "lessonBody": "Situs penyedia film dan software ilegal mengandalkan tombol unduh palsu untuk menyebarkan adware, pengubah pengaturan browser, dan trojan.",
+            "realLifeTip": "Gunakan layanan streaming resmi dan pemutar media open-source terpercaya seperti VLC Media Player dari situs resminya (videolan.org).",
+            "files": [
+                {
+                    "id": "pbl10_f1",
+                    "shownName": "Subtitle_Film_Indonesia.txt",
+                    "realName": "Subtitle_Film_Indonesia.txt",
+                    "fakeExt": null,
+                    "realExt": ".txt",
+                    "mime": "text/plain",
+                    "magicBytes": "ASCII Text (Berkas Subtitle Teks)",
+                    "payloadStatus": "Bersih",
+                    "perm": "-rw-r--r--",
+                    "size": "48 KB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": false
+                },
+                {
+                    "id": "pbl10_f2",
+                    "shownName": "Codec_Pemutar_Video_HD.exe",
+                    "realName": "Codec_Pemutar_Video_HD.exe",
+                    "fakeExt": null,
+                    "realExt": ".exe",
+                    "mime": "application/x-msdownload",
+                    "magicBytes": "4D 5A / MZ (Program Aplikasi Berbahaya!)",
+                    "payloadStatus": "Adware & Pengubah Pengaturan Browser",
+                    "perm": "-rwxr-xr-x",
+                    "size": "2.1 MB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": true
+                },
+                {
+                    "id": "pbl10_f3",
+                    "shownName": "Poster_Film_Resmi.png",
+                    "realName": "Poster_Film_Resmi.png",
+                    "fakeExt": null,
+                    "realExt": ".png",
+                    "mime": "image/png",
+                    "magicBytes": "89 50 4E 47 (Gambar PNG Asli)",
+                    "payloadStatus": "Bersih",
+                    "perm": "-rw-r--r--",
+                    "size": "690 KB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": false
+                },
+                {
+                    "id": "pbl10_f4",
+                    "shownName": "Sinopsis_Dan_Daftar_Pemeran.pdf",
+                    "realName": "Sinopsis_Dan_Daftar_Pemeran.pdf",
+                    "fakeExt": null,
+                    "realExt": ".pdf",
+                    "mime": "application/pdf",
+                    "magicBytes": "%PDF-1.7 (Dokumen PDF Asli)",
+                    "payloadStatus": "Bersih",
+                    "perm": "-rw-r--r--",
+                    "size": "340 KB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": false
+                },
+                {
+                    "id": "pbl10_f5",
+                    "shownName": "Download_Film_Full_HD.mp4.bat",
+                    "realName": "Download_Film_Full_HD.mp4.bat",
+                    "fakeExt": ".mp4",
+                    "realExt": ".bat",
+                    "mime": "application/x-bat",
+                    "magicBytes": "DOS Batch Script (Skrip Perintah Berbahaya!)",
+                    "payloadStatus": "Skrip Pemasang Program Tambahan Iklan",
+                    "perm": "-rwxr-xr-x",
+                    "size": "17 KB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": true
+                },
+                {
+                    "id": "pbl10_f6",
+                    "shownName": "Info_Rilis_Resmi_Studio.docx",
+                    "realName": "Info_Rilis_Resmi_Studio.docx",
+                    "fakeExt": null,
+                    "realExt": ".docx",
+                    "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "magicBytes": "50 4B 03 04 (Dokumen Word Asli)",
+                    "payloadStatus": "Bersih (Sesuai Hash Rilis Studio)",
+                    "perm": "-rw-r--r--",
+                    "size": "210 KB",
+                    "hash": "",
+                    "expectedHash": "",
+                    "isMalware": false
+                },
+                {
+                    "id": "pbl10_f7",
+                    "shownName": "Foto_Adegan_Cuplikan.jpg",
+                    "realName": "Foto_Adegan_Cuplikan.jpg",
+                    "fakeExt": null,
+                    "realExt": ".jpg",
+                    "mime": "application/x-executable (Mismatch!)",
+                    "magicBytes": "4D 5A / MZ (Aplikasi menyamar jadi foto .jpg!)",
+                    "payloadStatus": "Malware Penyebab Perangkat Melambat",
+                    "perm": "-rwxr-xr-x",
+                    "size": "940 KB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": true
+                },
+                {
+                    "id": "pbl10_f8",
+                    "shownName": "Daftar_Situs_Streaming_Legal.pdf",
+                    "realName": "Daftar_Situs_Streaming_Legal.pdf",
+                    "fakeExt": null,
+                    "realExt": ".pdf",
+                    "mime": "application/pdf",
+                    "magicBytes": "%PDF-1.7 (Dokumen PDF Asli)",
+                    "payloadStatus": "Bersih",
+                    "perm": "-rw-r--r--",
+                    "size": "290 KB",
+                    "hash": "",
+                    "expectedHash": null,
+                    "isMalware": false
+                },
+                {
+                    "id": "pbl10_f9",
+                    "shownName": "Fast_Downloader_Booster.pdf ",
+                    "realName": "Fast_Downloader_Booster.pdf.exe",
+                    "fakeExt": ".pdf",
+                    "realExt": ".exe",
+                    "mime": "application/x-msdownload",
+                    "magicBytes": "4D 5A / MZ (Program Aplikasi Berbahaya!)",
+                    "payloadStatus": "Trojan Infostealer (Terdeteksi di VirusTotal)",
+                    "perm": "-rwxr-xr-x",
+                    "size": "1.8 MB",
+                    "hash": "",
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
                     "expectedHash": null,
                     "isMalware": true
                 }

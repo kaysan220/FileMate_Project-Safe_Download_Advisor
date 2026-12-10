@@ -2,7 +2,11 @@
 
 Untuk: Yazid (Linux & Infrastructure). Dari: Kaysan (backend).
 
+<<<<<<< HEAD
 Backend sudah membatasi login admin **per IP**: salah ke-5/15/25 ditunda 30 detik / 5 menit / 1 jam, dan salah ke-35 wajib password cadangan. Ada juga batas global dan batas untuk password cadangan. Logikanya ada di `backend/app/admin/auth.py`, dan ProxyFix dipasang di `backend/app/__init__.py` (`_pasang_proxy_fix()`).
+=======
+Backend sudah membatasi login admin **per IP**: salah ke-5/15/25 ditunda 30 detik / 5 menit / 1 jam, dan salah ke-35 membuat IP itu diblokir sampai tim backend menjalankan `python backend/atur_password_admin.py --buka-kunci` di server. Ada juga penundaan global sementara. Logikanya ada di `backend/app/admin/auth.py`, dan ProxyFix dipasang di `backend/app/__init__.py` (`_pasang_proxy_fix()`).
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 
 Batas per IP itu hanya benar kalau Flask tahu **IP asli** pengunjung. Panduan ini berisi tiga hal yang perlu diatur di server:
 
@@ -33,7 +37,7 @@ set_real_ip_from 172.16.0.0/12;
 real_ip_header   CF-Connecting-IP;
 
 # (b) Zona pembatas request (kunci = IP asli, sudah benar setelah real_ip di atas)
-limit_req_zone $binary_remote_addr zone=admin_login:10m rate=10r/m;   # login/cadangan
+limit_req_zone $binary_remote_addr zone=admin_login:10m rate=10r/m;   # login
 limit_req_zone $binary_remote_addr zone=admin_data:10m  rate=60r/m;   # menu Satgas
 limit_req_zone $binary_remote_addr zone=api_umum:10m    rate=10r/s;   # game, leaderboard
 limit_req_status 429;
@@ -52,8 +56,8 @@ server {
     proxy_set_header X-Forwarded-For   $remote_addr;
     proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
 
-    # Endpoint login & password cadangan: paling ketat (±10 request/menit per IP)
-    location ~ ^/api/admin/(login|setup|recovery|reset)$ {
+    # Endpoint login: paling ketat (±10 request/menit per IP)
+    location = /api/admin/login {
         limit_req zone=admin_login burst=5 nodelay;
         proxy_pass http://filemate_flask:5000;
     }
@@ -89,7 +93,11 @@ sudo nginx -t && sudo systemctl reload nginx    # atau: docker compose restart f
 ```env
 PROXY_COUNT=1
 COOKIE_SECURE=1          # situs diakses lewat HTTPS (Cloudflare)
+<<<<<<< HEAD
 ADMIN_RECOVERY_HASH=...  # isi lewat: python backend/atur_password_cadangan.py
+=======
+ADMIN_PASSWORD_HASH=...  # isi lewat: python backend/atur_password_admin.py
+>>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
 SECRET_KEY=...           # dibuat otomatis oleh skrip yang sama
 ```
 
