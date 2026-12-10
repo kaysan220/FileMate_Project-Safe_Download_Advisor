@@ -2,6 +2,8 @@ from ast import main
 import random
 import json
 import os
+import csv
+from datetime import datetime
 
 from algoritma import periksa_jawaban, hitung_skor, kategori_risiko, cari_kelemahan  # Bagian Kaysan
 # Logika inti program backend 
@@ -231,6 +233,120 @@ def tampilkan_bukti(file_info):
 
 
 # =======================
+# BAGIAN YAZID — Feedback & log
+
+PENJELASAN_JENIS = {
+    "SPOOFING": "File memakai teknik penyamaran nama atau ekstensi ganda untuk mengelabui pengguna.",
+    "HASH": "Integritas file diragukan karena tidak cocok dengan hash resmi dari sumber terpercaya.",
+    "FATIGUE": "Skenario memanfaatkan rasa terburu-buru atau kelelahan agar pengguna langsung membuka file.",
+}
+
+SARAN_KELEMAHAN = {
+    "SPOOFING": "Aktifkan tampilan ekstensi file penuh dan selalu cek nama asli file sebelum membuka.",
+    "HASH": "Biasakan memeriksa nilai SHA-256 file unduhan terhadap hash resmi sebelum dijalankan.",
+    "FATIGUE": "Jangan terburu-buru membuka file mendesak; verifikasi pengirim dan periksa metadata file dulu.",
+    "-": "Pertahankan ketelitianmu dan selalu periksa detail file sebelum mengambil keputusan.",
+}
+
+
+def feedback_step(soal: dict, hasil: dict) -> None:
+    """Menampilkan feedback edukatif langsung setelah 1 file diputuskan."""
+    status = hasil["status"]
+    jenis = hasil["jenis"]
+    nama_file = hasil["file"]
+
+    print("\n--- Feedback Langkah ---")
+    if status == "tepat":
+        if soal["bahaya"]:
+            print(f"Tepat! Kamu berhasil menghindari file berbahaya '{nama_file}' ({jenis}).")
+        else:
+            print(f"Tepat! File '{nama_file}' memang aman untuk dibuka.")
+    elif status == "malware_dibuka":
+        print(f"Berisiko! Kamu membuka file berbahaya '{nama_file}' (penalti -15 poin).")
+        print(f"Alasan : {PENJELASAN_JENIS.get(jenis, 'File ini terindikasi berbahaya.')}")
+    elif status == "salah_hapus":
+        print(f"Kurang tepat. File '{nama_file}' sebenarnya aman, namun terhapus (penalti -5 poin).")
+        print("Alasan : Gunakan opsi 'C: Periksa File' terlebih dahulu sebelum memutuskan menghapus.")
+
+
+def feedback_akhir(
+    pseudonim: str,
+    skor: int,
+    kategori: str,
+    kelemahan: str,
+    daftar_hasil: list,
+) -> None:
+    """Menampilkan ringkasan akhir berisi Hasil, Alasan, dan Saran."""
+    print("\n=======================================")
+    print(f"RINGKASAN SIMULASI — {pseudonim}")
+    print("=======================================")
+    print(f"Hasil     : Skor {skor}/100 | Risiko {kategori}")
+    print(f"Kelemahan : {kelemahan}")
+
+    if kelemahan == "-":
+        print("Alasan    : Semua file berhasil diidentifikasi dengan tepat tanpa kesalahan.")
+    else:
+        print(f"Alasan    : Kesalahan terbanyak terjadi pada kategori {kelemahan}:")
+        for item in daftar_hasil:
+            if item["jenis"] == kelemahan and item["status"] != "tepat":
+                print(f"            - {item['file']} ({item['status']})")
+
+    print(f"Saran     : {SARAN_KELEMAHAN.get(kelemahan, SARAN_KELEMAHAN['-'])}")
+    print("=======================================\n")
+
+
+def catat_log_pilihan(
+    kode: str,
+    pseudonim: str,
+    nomor_step: int,
+    soal: dict,
+    pilihan: str,
+    hasil: dict,
+    nama_file: str = "log_pilihan.csv",
+) -> None:
+    """Mencatat log detail setiap keputusan pengguna ke file CSV secara anonim."""
+    file_baru = not os.path.exists(nama_file)
+    waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    baris = [
+        waktu,
+        kode,
+        pseudonim,
+        nomor_step,
+        soal.get("id", "-"),
+        hasil["jenis"],
+        hasil["file"],
+        pilihan,
+        hasil["status"],
+    ]
+
+    with open(nama_file, mode="a", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        if file_baru:
+            writer.writerow([
+                "waktu", "kode", "pseudonim", "step",
+                "id_soal", "jenis", "nama_file", "pilihan", "status",
+            ])
+        writer.writerow(baris)
+
+
+def catat_log_hasil(
+    kode: str,
+    pseudonim: str,
+    skor: int,
+    kategori: str,
+    kelemahan: str,
+    nama_file: str = "hasil.csv",
+) -> None:
+    """Mencatat rekap hasil akhir (1 baris per peserta) ke hasil.csv secara anonim."""
+    file_baru = not os.path.exists(nama_file)
+    waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    baris = [waktu, kode, pseudonim, skor, kategori, kelemahan]
+
+    with open(nama_file, mode="a", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        if file_baru:
+            writer.writerow(["waktu", "kode", "pseudonim", "skor", "kategori", "kelemahan"])
+        writer.writerow(baris)
 
 def mulai_simulasi() -> None:
     path_skenario = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "skenario.json")
