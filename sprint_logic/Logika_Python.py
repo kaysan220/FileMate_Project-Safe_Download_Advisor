@@ -1,21 +1,34 @@
-<<<<<<< HEAD
-logika python
-=======
-# Logika inti program backend 
-
-# baca skenario
-# minta jawaban
-# hitung skor
-# berikan feedback
-
-# catat log
-# hasil csv
+# Algoritma penilaian
+# Kaysan Nawfal
 
 
-saran daftar fungsi def()
+SKOR_AWAL = 100
+PENALTI_MALWARE = 15
+PENALTI_SALAH_HAPUS = 5
 
-Data skenario (rohit)
-baca skenario(nama_berkas) - fungsi membuka file json daftar soal
-validasi soal (daftar) - memastikan konsistensi format file, nama_asli, bahaya, alasan, saran
 
->>>>>>> ef9141458ae9f838c29f69d03a19df3667ffc587
+def periksa_jawaban(soal, pilihan):
+    if soal["bahaya"] and pilihan == "aman":
+        status = "malware_dibuka"
+    elif not soal["bahaya"] and pilihan == "bahaya":
+        status = "salah_hapus"
+    else:
+        status = "tepat"
+        
+    return {
+        "jenis": soal["jenis"], 
+        "file": soal["nama_asli"], 
+        "pilihan": pilihan,
+        "status": status,
+    }
+    
+def hitung_skor(daftar_hasil):
+    skor = SKOR_AWAL
+    for hasil in daftar_hasil:
+        if hasil["status"] == "malware_dibuka":
+            skor -= PENALTI_MALWARE
+        elif hasil["status"] == "salah_hapus":
+            skor -= PENALTI_SALAH_HAPUS
+            
+    return max(0, skor)
+
