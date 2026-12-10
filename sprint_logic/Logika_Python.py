@@ -60,7 +60,22 @@ def minta_pilihan(soal: dict) -> str:
             return pilihan
         print (f"input tidak valid. Silakan pilih dari {', '.join(sorted(valid_keys))}.")
 
+def tampilkan_header() -> None:
+    banner = [
+        "=======================================================",
+        "  _____ ___ _     _____ __  __    _  _____ _____       ",
+        " |  ___|_ _| |   | ____|  \\/  |  / \\|_   _| ____|      ",
+        " | |_   | || |   |  _| | |\\/| | / _ \\ | | |  _|        ",
+        " |  _|  | || |___| |___| |  | |/ ___ \\| | | |___       ",
+        " |_|   |___|_____|_____|_|  |_/_/   \\_\\_| |_____|      ",
+        "                                                       ",
+        "             SAFE DOWNLOAD ADVISOR (CLI)               ",
+        "=======================================================",
+    ]
+    print("\n" + "\n".join(banner))
+    
 def pilihan_menu() -> str:
+    tampilkan_header()
     print("\n--- FILEMATE CLI ---")
     print("1: Cek File")
     print("2: Mulai Simulasi")
