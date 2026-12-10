@@ -111,7 +111,7 @@ def kosongkan_data(jenis):
     """Reset data dari menu Satgas: 'scores' (leaderboard + jumlah peserta) atau 'feedback'."""
     if jenis == "scores":
         jumlah = skor_repo.hapus_semua_skor()
-        skor_repo.reset_jumlah_peserta()   # leaderboard kosong -> nomor peserta mulai lagi dari peserta-001
+        skor_repo.reset_jumlah_peserta()   # leaderboard kosong -> nomor peserta berikutnya peserta-001
     elif jenis == "feedback":
         jumlah = feedback_repo.hapus_semua_feedback()
     else:
