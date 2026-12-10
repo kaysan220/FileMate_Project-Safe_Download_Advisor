@@ -2,7 +2,10 @@ from ast import main
 import random
 import json
 import os
+
+from algoritma import periksa_jawaban, hitung_skor, kategori_risiko, cari_kelemahan  # Bagian Kaysan
 # Logika inti program backend 
+
 
 # baca skenario
 # minta jawaban
@@ -179,6 +182,56 @@ def pilihan_menu() -> str:
             return pilih
         print("Pilihan tidak valid. masukkan angka 0-3.")
 
+# ========================
+# BAGIAN KAYSAN - Integrasi
+
+KATEGORI = ("SPOOFING", "HASH", "FATIGUE")
+TERJEMAH_PILIHAN = {"A": "aman", "B": "bahaya"}   # A = buka file, B = hapus file, C = periksa
+ROOT_PROYEK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # naik 1 folder dari sprint_logic/
+
+
+def pilih_3_skenario(daftar):
+    """Ambil 1 skenario acak dari tiap kategori -> 3 step."""
+    terpilih = []
+    for kategori in KATEGORI:
+        kandidat = [sken for sken in daftar if sken.get("type") == kategori]
+        if kandidat:
+            terpilih.append(random.choice(kandidat))
+    return terpilih
+
+
+def jadikan_soal(sken, file_info, nomor):
+    """Ubah 1 file dari skenario.json (format web) ke bentuk soal yang dipakai
+    minta_pilihan() milik Fardan dan periksa_jawaban() milik Kaysan."""
+    nama_tampil = file_info.get("shownName", file_info["realName"]).strip()
+    return {
+        "id": nomor,
+        "situasi": f"File: {nama_tampil} ({file_info.get('size', '-')})",
+        "jenis": sken["type"],
+        "nama_asli": file_info["realName"],
+        "bahaya": file_info["isMalware"],
+    }
+
+def tampilkan_bukti(file_info):
+    """Pilihan C (Periksa File): tampilkan metadata & hash file."""
+    print(f"  Nama asli   : {file_info.get('realName', '-')}")
+    print(f"  Magic bytes : {file_info.get('magicBytes', '-')}")
+    print(f"  Tipe (MIME) : {file_info.get('mime', '-')}")
+    print(f"  Permission  : {file_info.get('perm', '-')}")
+    hash_file, hash_resmi = file_info.get("hash"), file_info.get("expectedHash")
+    if not hash_file:
+        print("  SHA-256     : belum dihitung (jalankan data/buat_dummy.py)")
+    elif not hash_resmi:
+        print("  SHA-256     : tidak ada hash resmi untuk dibandingkan")
+    else:
+        print("  SHA-256     :", "COCOK dengan hash resmi" if hash_file == hash_resmi else "TIDAK COCOK, file sudah diubah!")
+
+
+
+
+
+# =======================
+
 def mulai_simulasi() -> None:
     path_skenario = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "skenario.json")
     daftar_soal = validasi_soal(baca_skenario(path_skenario))
@@ -193,16 +246,37 @@ def mulai_simulasi() -> None:
     print(f"\nHI, {pseudonim} {kode_peserta}, simulasi akan segera dimulai!")
     daftar_hasil = []
 
-    for idx, soal in enumerate(daftar_soal, start=1):
-        pilihan = minta_pilihan(soal)
+# Tambahan dari Kaysan
 
-        #nanti disini tambahkan pemeriksa jawaban (kaysan)
-        #disini tambahkan feedback step (yazid)
-        #tambahkan juga log hasil (yazid)
+   for idx, sken in enumerate(daftar_soal, start=1):
+        print(f"\n========== STEP {idx}/{len(daftar_soal)} · {sken['type']} ==========")
+        print(sken["title"])
+        print(f"Lokasi: {sken.get('path', '-')}")
+        print(sken["story"])
 
-    #hubungkan juga hitung skor, kategori resiko dan kelemahan (kaysan)
-    #tambahkan juga feedback akhir (yazid)
-    #tambahkan juga catatan log hasil (yazid)
+        for n, file_info in enumerate(sken["files"], start=1):
+            soal = jadikan_soal(sken, file_info, f"{idx}.{n}")
+            while True:
+                huruf = minta_pilihan(soal)
+                if huruf == "C":
+                    tampilkan_bukti(file_info)
+                    continue
+                break
+
+            hasil = periksa_jawaban(soal, TERJEMAH_PILIHAN[huruf])
+            daftar_hasil.append(hasil)
+            feedback_step(soal, hasil)
+            catat_log_pilihan(kode_peserta, pseudonim, idx, soal, hasil["pilihan"], hasil)
+
+    skor = hitung_skor(daftar_hasil)
+    kategori = kategori_risiko(skor)
+    kelemahan = cari_kelemahan(daftar_hasil)
+
+    print(f"\n{pseudonim} ({kode_peserta}) | Skor: {skor} | Risiko: {kategori} | Kelemahan: {kelemahan}")
+    feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil)
+    catat_log_hasil(kode_peserta, pseudonim, skor, kategori, kelemahan)
+
+
 
 
 def main() -> None:
@@ -223,3 +297,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    
+    
