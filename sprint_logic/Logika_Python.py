@@ -87,6 +87,12 @@ def validasi_soal(daftar: list) -> list:
             print(f"Skenario ke-{idx} diabaikan: field id/title/story tidak lengkap.")
             continue
 
+        tipe_valid = {"SPOOFING", "HASH", "FATIGUE"}
+        tipe_sken = str(sken.get("type") or "").strip().upper()
+        if tipe_sken not in tipe_valid:
+            print(f"Skenario [{sken['id']}] diabaikan: type '{sken.get('type')}' tidak valid.")
+            continue
+        
         files = sken.get("files")
         if not isinstance(files, list) or not files:
             print(f"Skenario [{sken['id']}] diabaikan: 'files' kosong atau bukan list.")
@@ -359,7 +365,7 @@ def catat_log_hasil(
         writer.writerow(baris)
 
 def mulai_simulasi() -> None:
-    path_skenario = os.path.join(ROOT_PROYEK, "data", "skenario.json").ROOT_PROYEK
+    path_skenario = os.path.join(ROOT_PROYEK, "data", "skenario.json")
     daftar_soal = validasi_soal(baca_skenario(path_skenario))
     if not daftar_soal:
         print("skenario belum tersedia. silahkan hubungi admin")
