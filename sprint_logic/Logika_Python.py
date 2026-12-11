@@ -4,7 +4,15 @@ import os
 import csv
 from datetime import datetime
 
-from algoritma import periksa_jawaban, hitung_skor, kategori_risiko, cari_kelemahan  # Bagian Kaysan
+from algoritma import (
+    periksa_jawaban,
+    hitung_skor,
+    kategori_risiko,
+    cari_kelemahan,
+    PENALTI_MALWARE,
+    PENALTI_SALAH_HAPUS,
+)  
+# Bagian Kaysan
 # Logika inti program backend 
 
 
@@ -261,11 +269,12 @@ def feedback_step(soal: dict, hasil: dict) -> None:
         else:
             print(f"Tepat! File '{nama_file}' memang aman untuk dibuka.")
     elif status == "malware_dibuka":
-        print(f"Berisiko! Kamu membuka file berbahaya '{nama_file}' (penalti -15 poin).")
+        print(f"Berisiko! Kamu membuka file berbahaya '{nama_file}' (penalti -{PENALTI_MALWARE} poin).")
         print(f"Alasan : {PENJELASAN_JENIS.get(jenis, 'File ini terindikasi berbahaya.')}")
     elif status == "salah_hapus":
-        print(f"Kurang tepat. File '{nama_file}' sebenarnya aman, namun terhapus (penalti -5 poin).")
+        print(f"Kurang tepat. File '{nama_file}' sebenarnya aman, namun terhapus (penalti -{PENALTI_SALAH_HAPUS} poin).")
         print("Alasan : Gunakan opsi 'C: Periksa File' terlebih dahulu sebelum memutuskan menghapus.")
+
 
 
 def feedback_akhir(
@@ -301,8 +310,9 @@ def catat_log_pilihan(
     soal: dict,
     pilihan: str,
     hasil: dict,
-    nama_file: str = "log_pilihan.csv",
+    nama_file: str = os.path.join(ROOT_PROYEK, "data", "log_pilihan.csv"),
 ) -> None:
+    os.makedirs(os.path.dirname(nama_file), exist_ok=True)
     """Mencatat log detail setiap keputusan pengguna ke file CSV secara anonim."""
     file_baru = not os.path.exists(nama_file)
     waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -334,8 +344,9 @@ def catat_log_hasil(
     skor: int,
     kategori: str,
     kelemahan: str,
-    nama_file: str = "hasil.csv",
+    nama_file: str = os.path.join(ROOT_PROYEK, "data", "hasil.csv"),
 ) -> None:
+    os.makedirs(os.path.dirname(nama_file), exist_ok=True)
     """Mencatat rekap hasil akhir (1 baris per peserta) ke hasil.csv secara anonim."""
     file_baru = not os.path.exists(nama_file)
     waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
