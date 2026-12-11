@@ -1,4 +1,3 @@
-from ast import main
 import random
 import json
 import os
@@ -123,7 +122,7 @@ def minta_nama() -> str:
         print("Nama tidak boleh kosong. Silakan coba lagi.")
 
 def buat_pseudonim(nama: str) -> str:
-    # Buat pseudonim dengan menambahkan angka acak
+    # menyamarkan nama asli menjadi pseudonim anonim (misal: A***e, atau P***a)
     bersih ="".join(ch for ch in nama if ch.isalnum()) or "peserta"
     if len (bersih) == 1:
         return f"{bersih.upper()}***"
@@ -131,7 +130,7 @@ def buat_pseudonim(nama: str) -> str:
 
 def buat_kode_peserta() -> str:
     while True:
-        kode = input("Masukkan kode peserta (misal: peserta-001) atau tekan enter untuk otomatis: ").strip().upper()
+        kode = input("Masukkan kode peserta (misal: P001) atau tekan enter untuk otomatis: ").strip().upper()
         if not kode :
             return f"P{random.randint(10, 99)}"
         if len(kode) >= 3 and kode[0] == "P" and kode[1:].isdigit():
@@ -140,7 +139,7 @@ def buat_kode_peserta() -> str:
 
 def minta_pilihan(soal: dict) -> str:
     #key dict nanti disesuaikan dengan rohit/kaysan
-    nomor = soal.get("id?", "?")
+    nomor = soal.get("id", "?")
     teks = soal.get("situasi") or soal.get("pertanyaan") or ""
     pilihan = soal.get("opsi",{"A": "buka file", "B": "Hapus file", "C": "Periksa File"})
 
@@ -152,9 +151,9 @@ def minta_pilihan(soal: dict) -> str:
 
     valid_keys = {str(k).upper() for k in pilihan.keys()}
     while True:
-        pilihan=input(f"Pilihan Anda ({'/'.join(sorted(valid_keys))}): ").strip().upper()
-        if pilihan in valid_keys:
-            return pilihan
+        pilih=input(f"Pilihan Anda ({'/'.join(sorted(valid_keys))}): ").strip().upper()
+        if pilih in valid_keys:
+            return pilih
         print (f"input tidak valid. Silakan pilih dari {', '.join(sorted(valid_keys))}.")
 
 def tampilkan_header() -> None:
@@ -171,7 +170,7 @@ def tampilkan_header() -> None:
     ]
     print("\n" + "\n".join(banner))
     
-def pilihan_menu() -> str:
+def pilih_menu() -> str:
     tampilkan_header()
     print("\n--- FILEMATE CLI ---")
     print("1: Cek File")
@@ -349,10 +348,10 @@ def catat_log_hasil(
         writer.writerow(baris)
 
 def mulai_simulasi() -> None:
-    path_skenario = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "skenario.json")
+    path_skenario = os.path.join(ROOT_PROYEK, "data", "skenario.json").ROOT_PROYEK
     daftar_soal = validasi_soal(baca_skenario(path_skenario))
     if not daftar_soal:
-        print("skenario belum tersedia. silahkan hubungin admin")
+        print("skenario belum tersedia. silahkan hubungi admin")
         return
 
     nama = minta_nama()
@@ -398,7 +397,7 @@ def mulai_simulasi() -> None:
 def main() -> None:
     try:
         while True:
-            pilihan = pilihan_menu()
+            pilihan = pilih_menu()
             if pilihan == "0":
                 print("Terima kasih telah menggunakan FILEMATE CLI. Sampai jumpa!")
                 break
