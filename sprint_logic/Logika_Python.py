@@ -362,10 +362,11 @@ def mulai_simulasi() -> None:
     print(f"\nHI, {pseudonim} {kode_peserta}, simulasi akan segera dimulai!")
     daftar_hasil = []
 
-# Tambahan dari Kaysan
+    # Tambahan dari Kaysan: 1 skenario acak per kategori
+    skenario_terpilih = pilih_3_skenario(daftar_soal)
 
-   for idx, sken in enumerate(daftar_soal, start=1):
-        print(f"\n========== STEP {idx}/{len(daftar_soal)} · {sken['type']} ==========")
+    for idx, sken in enumerate(skenario_terpilih, start=1):
+        print(f"\n========== STEP {idx}/{len(skenario_terpilih)} · {sken['type']} ==========")
         print(sken["title"])
         print(f"Lokasi: {sken.get('path', '-')}")
         print(sken["story"])
@@ -388,7 +389,6 @@ def mulai_simulasi() -> None:
     kategori = kategori_risiko(skor)
     kelemahan = cari_kelemahan(daftar_hasil)
 
-    print(f"\n{pseudonim} ({kode_peserta}) | Skor: {skor} | Risiko: {kategori} | Kelemahan: {kelemahan}")
     feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil)
     catat_log_hasil(kode_peserta, pseudonim, skor, kategori, kelemahan)
 
