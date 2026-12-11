@@ -12,25 +12,8 @@ from algoritma import (
     PENALTI_MALWARE,
     PENALTI_SALAH_HAPUS,
 )  
-# Bagian Kaysan
-# Logika inti program backend 
 
-
-# baca skenario
-# minta jawaban
-# hitung skor
-# berikan feedback
-
-# catat log
-# hasil csv
-
-
-#saran daftar fungsi def()
-
-#Data skenario (rohit)
-#baca skenario(nama_berkas) - fungsi membuka file json daftar soal
-#validasi soal (daftar) - memastikan konsistensi format file, nama_asli, bahaya, alasan, saran
-
+# Bagian Rohit
 def baca_skenario(nama_berkas: str) -> list:
     """Membuka skenario.json (dict per kategori) dan mengubahnya menjadi list skenario."""
     try:
@@ -126,7 +109,8 @@ def validasi_soal(daftar: list) -> list:
         soal_valid.append(tersusun)
 
     return soal_valid
-
+    
+#Bagian Fardan
 #Menu
 def minta_nama() -> str:
     while True:
