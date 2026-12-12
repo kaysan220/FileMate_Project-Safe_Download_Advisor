@@ -14,6 +14,7 @@ data/admin_lock.json.tmp
 *.db-shm
 # CSV data pengguna (sisa versi lama / hasil ekspor yang disimpan manual)
 data/*.csv
+sprint_logic/*.csv
 # Cache bytecode Python (dibuat otomatis)
 __pycache__/
 *.pyc

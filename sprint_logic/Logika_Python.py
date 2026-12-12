@@ -2,6 +2,7 @@ import random
 import json
 import os
 import csv
+import hashlib
 from datetime import datetime
 
 from algoritma import (
@@ -11,9 +12,18 @@ from algoritma import (
     cari_kelemahan,
     PENALTI_MALWARE,
     PENALTI_SALAH_HAPUS,
-)  
+)
 
-# Bagian Rohit
+# Konstanta bersama (dipakai bagian Rohit, Fardan, Kaysan, dan Yazid)
+KATEGORI = ("SPOOFING", "HASH", "FATIGUE")
+OPSI_PILIHAN = {"A": "Buka file", "B": "Hapus file", "C": "Periksa file"}
+TERJEMAH_PILIHAN = {"A": "aman", "B": "bahaya"}   # A = buka file, B = hapus file (C hanya menampilkan bukti)
+FOLDER_SPRINT = os.path.dirname(os.path.abspath(__file__))   # folder sprint_logic/ (tempat file ini & file hasil CSV)
+ROOT_PROYEK = os.path.dirname(FOLDER_SPRINT)                  # naik 1 folder dari sprint_logic/
+
+
+# =======================
+# BAGIAN ROHIT — Baca & validasi skenario
 def baca_skenario(nama_berkas: str) -> list:
     """Membuka skenario.json (dict per kategori) dan mengubahnya menjadi list skenario."""
     try:
@@ -38,6 +48,8 @@ def baca_skenario(nama_berkas: str) -> list:
                 salinan = dict(sken)
                 salinan.setdefault("kategori", kategori)
                 salinan.setdefault("type", kategori)
+                # Samakan penulisan type (huruf besar, tanpa spasi) agar cocok dengan KATEGORI
+                salinan["type"] = str(salinan.get("type") or "").strip().upper()
 
                 files_terolah = []
                 for f_info in salinan.get("files", []):
@@ -51,6 +63,7 @@ def baca_skenario(nama_berkas: str) -> list:
                 daftar_skenario.append(salinan)
 
     return daftar_skenario
+
 
 def validasi_soal(daftar: list) -> list:
     """Memvalidasi struktur skenario dan daftar files dari skenario.json."""
@@ -70,12 +83,11 @@ def validasi_soal(daftar: list) -> list:
             print(f"Skenario ke-{idx} diabaikan: field id/title/story tidak lengkap.")
             continue
 
-        tipe_valid = {"SPOOFING", "HASH", "FATIGUE"}
         tipe_sken = str(sken.get("type") or "").strip().upper()
-        if tipe_sken not in tipe_valid:
+        if tipe_sken not in KATEGORI:
             print(f"Skenario [{sken['id']}] diabaikan: type '{sken.get('type')}' tidak valid.")
             continue
-        
+
         files = sken.get("files")
         if not isinstance(files, list) or not files:
             print(f"Skenario [{sken['id']}] diabaikan: 'files' kosong atau bukan list.")
@@ -105,54 +117,60 @@ def validasi_soal(daftar: list) -> list:
             continue
 
         tersusun = dict(sken)
+        tersusun["type"] = tipe_sken
         tersusun["files"] = files_valid
         soal_valid.append(tersusun)
 
     return soal_valid
-    
-#Bagian Fardan
-#Menu
+
+
+# =======================
+# BAGIAN FARDAN — Input peserta & menu
 def minta_nama() -> str:
     while True:
         nama = input("Masukkan nama Anda: ").strip()
-        if nama :
+        if nama:
             return nama
         print("Nama tidak boleh kosong. Silakan coba lagi.")
 
+
 def buat_pseudonim(nama: str) -> str:
-    # menyamarkan nama asli menjadi pseudonim anonim (misal: A***e, atau P***a)
-    bersih ="".join(ch for ch in nama if ch.isalnum()) or "peserta"
-    if len (bersih) == 1:
+    """Menyamarkan nama asli menjadi pseudonim anonim (misal: A***e atau P***a)."""
+    bersih = "".join(ch for ch in nama if ch.isalnum()) or "peserta"
+    if len(bersih) == 1:
         return f"{bersih.upper()}***"
     return f"{bersih[0].upper()}***{bersih[-1].lower()}"
 
+
 def buat_kode_peserta() -> str:
     while True:
-        kode = input("Masukkan kode peserta (misal: P001) atau tekan enter untuk otomatis: ").strip().upper()
-        if not kode :
-            return f"P{random.randint(10, 99)}"
-        if len(kode) >= 3 and kode[0] == "P" and kode[1:].isdigit():
+        kode = input("Masukkan kode peserta (misal: P001) atau tekan Enter untuk otomatis: ").strip().upper()
+        if not kode:
+            return f"P{random.randint(1, 999):03d}"   # format sama dengan contoh: P001-P999
+        if len(kode) >= 2 and kode[0] == "P" and kode[1:].isdigit():
             return kode
-        print ("Kode peserta tidak valid. gunakan format 'P' diikuti angka atau tekan enter untuk otomatis. Silakan coba lagi.")
+        print("Kode peserta tidak valid. Gunakan format 'P' diikuti angka (misal: P001) atau tekan Enter untuk otomatis.")
+
 
 def minta_pilihan(soal: dict) -> str:
-    #key dict nanti disesuaikan dengan rohit/kaysan
+    """Menampilkan 1 soal beserta opsinya, lalu mengembalikan huruf pilihan yang valid."""
     nomor = soal.get("id", "?")
-    teks = soal.get("situasi") or soal.get("pertanyaan") or ""
-    pilihan = soal.get("opsi",{"A": "buka file", "B": "Hapus file", "C": "Periksa File"})
+    teks = soal.get("situasi", "")
+    pilihan = soal.get("opsi", OPSI_PILIHAN)
 
-    print(f"\n--- Skenario [{nomor}] ---")
+    print(f"\n--- Soal [{nomor}] ---")
     if teks:
         print(teks)
     for kunci, deskripsi in pilihan.items():
         print(f"{kunci}: {deskripsi}")
 
-    valid_keys = {str(k).upper() for k in pilihan.keys()}
+    valid_keys = sorted(str(k).upper() for k in pilihan)
     while True:
-        pilih=input(f"Pilihan Anda ({'/'.join(sorted(valid_keys))}): ").strip().upper()
+        pilih = input(f"Pilihan Anda ({'/'.join(valid_keys)}): ").strip().upper()
         if pilih in valid_keys:
             return pilih
-        print (f"input tidak valid. Silakan pilih dari {', '.join(sorted(valid_keys))}.")
+        print(f"Input tidak valid. Silakan pilih dari {', '.join(valid_keys)}.")
+
 
 def tampilkan_header() -> None:
     banner = [
@@ -167,7 +185,23 @@ def tampilkan_header() -> None:
         "=======================================================",
     ]
     print("\n" + "\n".join(banner))
-    
+
+
+def tampilkan_panduan() -> None:
+    print("\n--- PANDUAN FILEMATE CLI ---")
+    print("Menu 1 (Cek File): tempel path file nyata di komputermu (boleh dengan tanda petik),")
+    print("   lalu FileMate menampilkan SHA-256, magic bytes, dan ekstensi aslinya.")
+    print("Menu 2 (Mulai Simulasi):")
+    print("1. Isi nama dan kode peserta. Nama asli disamarkan menjadi pseudonim (misal: K***n).")
+    print("2. Simulasi terdiri dari 3 step: SPOOFING, HASH, dan FATIGUE.")
+    print("3. Untuk setiap file, pilih:")
+    print(f"   A: Buka file    -> jika file ternyata berbahaya, skor -{PENALTI_MALWARE}")
+    print(f"   B: Hapus file   -> jika file ternyata aman, skor -{PENALTI_SALAH_HAPUS}")
+    print("   C: Periksa file -> lihat nama asli, magic bytes, MIME, permission, SHA-256, lalu pilih lagi")
+    print("4. Skor awal 100. Kategori risiko: >80 RENDAH | 51-80 SEDANG | <=50 TINGGI.")
+    print("5. Hasil dicatat anonim di sprint_logic/log_pilihan.csv dan sprint_logic/hasil.csv.")
+
+
 def pilih_menu() -> str:
     tampilkan_header()
     print("\n--- FILEMATE CLI ---")
@@ -176,20 +210,15 @@ def pilih_menu() -> str:
     print("3: Tampilkan Panduan")
     print("0: Keluar")
     while True:
-        pilih = input("pilih menu (0-3): ").strip()
+        pilih = input("Pilih menu (0-3): ").strip()
         if pilih in {"0", "1", "2", "3"}:
             return pilih
-        print("Pilihan tidak valid. masukkan angka 0-3.")
-
-# ========================
-# BAGIAN KAYSAN - Integrasi
-
-KATEGORI = ("SPOOFING", "HASH", "FATIGUE")
-TERJEMAH_PILIHAN = {"A": "aman", "B": "bahaya"}   # A = buka file, B = hapus file, C = periksa
-ROOT_PROYEK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # naik 1 folder dari sprint_logic/
+        print("Pilihan tidak valid. Masukkan angka 0-3.")
 
 
-def pilih_3_skenario(daftar):
+# =======================
+# BAGIAN KAYSAN — Integrasi skenario & algoritma
+def pilih_3_skenario(daftar: list) -> list:
     """Ambil 1 skenario acak dari tiap kategori -> 3 step."""
     terpilih = []
     for kategori in KATEGORI:
@@ -199,20 +228,22 @@ def pilih_3_skenario(daftar):
     return terpilih
 
 
-def jadikan_soal(sken, file_info, nomor):
+def jadikan_soal(sken: dict, file_info: dict, nomor: str) -> dict:
     """Ubah 1 file dari skenario.json (format web) ke bentuk soal yang dipakai
     minta_pilihan() milik Fardan dan periksa_jawaban() milik Kaysan."""
     nama_tampil = file_info.get("shownName", file_info["realName"]).strip()
     return {
         "id": nomor,
         "situasi": f"File: {nama_tampil} ({file_info.get('size', '-')})",
+        "opsi": OPSI_PILIHAN,
         "jenis": sken["type"],
         "nama_asli": file_info["realName"],
         "bahaya": file_info["isMalware"],
     }
 
-def tampilkan_bukti(file_info):
-    """Pilihan C (Periksa File): tampilkan metadata & hash file."""
+
+def tampilkan_bukti(file_info: dict) -> None:
+    """Pilihan C (Periksa file): tampilkan metadata & hash file."""
     print(f"  Nama asli   : {file_info.get('realName', '-')}")
     print(f"  Magic bytes : {file_info.get('magicBytes', '-')}")
     print(f"  Tipe (MIME) : {file_info.get('mime', '-')}")
@@ -226,12 +257,147 @@ def tampilkan_bukti(file_info):
         print("  SHA-256     :", "COCOK dengan hash resmi" if hash_file == hash_resmi else "TIDAK COCOK, file sudah diubah!")
 
 
+# =======================
+# FITUR CEK FILE (menu 1) — SHA-256, magic bytes, dan ekstensi asli file nyata
 
+# (signature awal file, offset, jenis file, ekstensi asli yang wajar untuk jenis itu)
+TANDA_TANGAN_FILE = [
+    (b"MZ", 0, "Program Windows (PE executable)", {".exe", ".dll", ".scr", ".com", ".sys", ".msi"}),
+    (b"\x7fELF", 0, "Program Linux (ELF executable)", {".elf", ".bin", ".so", ""}),
+    (b"%PDF", 0, "Dokumen PDF", {".pdf"}),
+    (b"\xff\xd8\xff", 0, "Gambar JPEG", {".jpg", ".jpeg"}),
+    (b"\x89PNG\r\n\x1a\n", 0, "Gambar PNG", {".png"}),
+    (b"GIF8", 0, "Gambar GIF", {".gif"}),
+    (b"PK\x03\x04", 0, "Arsip ZIP (termasuk .docx/.xlsx/.pptx/.apk/.jar)",
+     {".zip", ".docx", ".xlsx", ".pptx", ".apk", ".jar", ".odt", ".ods"}),
+    (b"Rar!", 0, "Arsip RAR", {".rar"}),
+    (b"7z\xbc\xaf\x27\x1c", 0, "Arsip 7-Zip", {".7z"}),
+    (b"\x1f\x8b", 0, "Arsip GZIP", {".gz", ".tgz"}),
+    (b"\xd0\xcf\x11\xe0", 0, "Dokumen Office lama (.doc/.xls/.ppt)", {".doc", ".xls", ".ppt", ".msi"}),
+    (b"ID3", 0, "Audio MP3", {".mp3"}),
+    (b"ftyp", 4, "Video/Audio MP4", {".mp4", ".m4a", ".mov"}),
+    (b"#!", 0, "Script (shebang, mis. shell/python)", {".sh", ".py", ".pl", ""}),
+]
+
+EKSTENSI_BERBAHAYA = {".exe", ".scr", ".bat", ".cmd", ".com", ".vbs", ".js", ".ps1", ".sh", ".msi", ".jar", ".apk"}
+
+
+def bersihkan_path(teks: str) -> str:
+    """Membersihkan input path agar terbaca sebagai path asli.
+
+    Menangani: spasi di awal/akhir, tanda petik ("..." atau '...') dari
+    'Copy as path' Windows, awalan '& ' dari drag-drop ke PowerShell,
+    serta '~' dan variabel lingkungan seperti %USERPROFILE% / $HOME.
+    """
+    path = teks.strip()
+    if path.startswith("& "):           # drag-drop ke PowerShell: & 'C:\file.pdf'
+        path = path[2:].strip()
+    while len(path) >= 1 and path[0] in "\"'":
+        path = path[1:]
+    while len(path) >= 1 and path[-1] in "\"'":
+        path = path[:-1]
+    path = os.path.expandvars(os.path.expanduser(path.strip()))
+    return os.path.normpath(path) if path else ""
+
+
+def hitung_sha256(path: str) -> str:
+    """Menghitung SHA-256 file sedikit demi sedikit (aman untuk file besar)."""
+    sha = hashlib.sha256()
+    with open(path, "rb") as f:
+        for potongan in iter(lambda: f.read(65536), b""):
+            sha.update(potongan)
+    return sha.hexdigest()
+
+
+def kenali_magic_bytes(kepala: bytes):
+    """Mencocokkan byte awal file dengan TANDA_TANGAN_FILE.
+
+    Mengembalikan (jenis_file, set_ekstensi_wajar). Bila tidak dikenali,
+    dibedakan antara file teks biasa dan data biner tidak dikenal.
+    """
+    for tanda, offset, jenis, ekstensi in TANDA_TANGAN_FILE:
+        if kepala[offset:offset + len(tanda)] == tanda:
+            return jenis, ekstensi
+    if not kepala:
+        return "File kosong (0 byte)", set()
+    try:
+        kepala.decode("utf-8")
+        ekstensi_teks = {".txt", ".csv", ".log", ".md", ".bat", ".cmd", ".vbs", ".js",
+                         ".ps1", ".py", ".sh", ".html", ".json"}
+        return "Teks biasa / script (tanpa signature khusus)", ekstensi_teks
+    except UnicodeDecodeError:
+        return "Data biner tidak dikenal", set()
+
+
+def cek_file() -> None:
+    """Menu 1: pengguna memasukkan path file, lalu ditampilkan SHA-256, magic bytes, dan ekstensi aslinya."""
+    print("\n--- CEK FILE ---")
+    print("Masukkan path file-nya: tentukan file-nya lalu salin path-nya")
+    print("(Windows: klik kanan file > 'Copy as path', atau Shift + klik kanan > 'Copy as path').")
+    print("Input dapat berupa path asli maupun path yang diapit tanda petik.")
+    print("Tekan Enter tanpa isi untuk kembali ke menu.")
+
+    while True:
+        path = bersihkan_path(input("Path file: "))
+        if not path:
+            return
+        if not os.path.exists(path):
+            print(f"File tidak ditemukan: {path}")
+            continue
+        if not os.path.isfile(path):
+            print(f"Path tersebut adalah folder, bukan file: {path}")
+            continue
+        break
+
+    try:
+        with open(path, "rb") as f:
+            kepala = f.read(16)
+        sha256 = hitung_sha256(path)
+    except (PermissionError, OSError) as error:
+        print(f"File tidak dapat dibaca: {error}")
+        return
+
+    nama = os.path.basename(path)
+    bagian = nama.lower().split(".")
+    ekstensi_nama = f".{bagian[-1]}" if len(bagian) > 1 else ""
+    ekstensi_samaran = [f".{e}" for e in bagian[1:-1]]   # mis. Undangan.pdf.exe -> [".pdf"]
+    jenis, ekstensi_wajar = kenali_magic_bytes(kepala)
+    hex_awal = " ".join(f"{b:02X}" for b in kepala[:8]) or "-"
+
+    print("\n--- HASIL CEK FILE ---")
+    print(f"  Nama file           : {nama}")
+    print(f"  Lokasi              : {path}")
+    print(f"  Ukuran              : {os.path.getsize(path):,} byte".replace(",", "."))
+    print(f"  SHA-256             : {sha256}")
+    print(f"  Magic bytes         : {hex_awal}")
+    print(f"  Jenis asli          : {jenis}")
+    print(f"  Ekstensi asli       : {ekstensi_nama or '(tanpa ekstensi)'}")
+    if ekstensi_wajar:
+        print(f"  Ekstensi sesuai isi : {', '.join(sorted(e for e in ekstensi_wajar if e))}")
+
+    peringatan = []
+    if ekstensi_samaran:
+        peringatan.append(
+            f"Ekstensi ganda: tampil seperti '{ekstensi_samaran[-1]}', padahal ekstensi aslinya '{ekstensi_nama}'."
+        )
+    if ekstensi_wajar and ekstensi_nama not in ekstensi_wajar:
+        peringatan.append(
+            f"Isi file adalah '{jenis}', tidak sesuai dengan ekstensi '{ekstensi_nama or '(tanpa ekstensi)'}'."
+        )
+    if ekstensi_nama in EKSTENSI_BERBAHAYA or jenis.startswith("Program"):
+        peringatan.append("File ini dapat menjalankan program/script. Jangan dibuka bila sumbernya tidak jelas.")
+
+    if peringatan:
+        print("  Kesimpulan          : MENCURIGAKAN")
+        for p in peringatan:
+            print(f"    - {p}")
+    else:
+        print("  Kesimpulan          : Tidak ditemukan tanda penyamaran.")
+    print("  Tips                : Bandingkan SHA-256 di atas dengan hash resmi dari situs pembuat file.")
 
 
 # =======================
 # BAGIAN YAZID — Feedback & log
-
 PENJELASAN_JENIS = {
     "SPOOFING": "File memakai teknik penyamaran nama atau ekstensi ganda untuk mengelabui pengguna.",
     "HASH": "Integritas file diragukan karena tidak cocok dengan hash resmi dari sumber terpercaya.",
@@ -263,8 +429,7 @@ def feedback_step(soal: dict, hasil: dict) -> None:
         print(f"Alasan : {PENJELASAN_JENIS.get(jenis, 'File ini terindikasi berbahaya.')}")
     elif status == "salah_hapus":
         print(f"Kurang tepat. File '{nama_file}' sebenarnya aman, namun terhapus (penalti -{PENALTI_SALAH_HAPUS} poin).")
-        print("Alasan : Gunakan opsi 'C: Periksa File' terlebih dahulu sebelum memutuskan menghapus.")
-
+        print("Alasan : Gunakan opsi 'C: Periksa file' terlebih dahulu sebelum memutuskan menghapus.")
 
 
 def feedback_akhir(
@@ -300,10 +465,10 @@ def catat_log_pilihan(
     soal: dict,
     pilihan: str,
     hasil: dict,
-    nama_file: str = os.path.join(ROOT_PROYEK, "data", "log_pilihan.csv"),
+    nama_file: str = os.path.join(FOLDER_SPRINT, "log_pilihan.csv"),
 ) -> None:
-    os.makedirs(os.path.dirname(nama_file), exist_ok=True)
     """Mencatat log detail setiap keputusan pengguna ke file CSV secara anonim."""
+    os.makedirs(os.path.dirname(nama_file), exist_ok=True)
     file_baru = not os.path.exists(nama_file)
     waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     baris = [
@@ -334,10 +499,10 @@ def catat_log_hasil(
     skor: int,
     kategori: str,
     kelemahan: str,
-    nama_file: str = os.path.join(ROOT_PROYEK, "data", "hasil.csv"),
+    nama_file: str = os.path.join(FOLDER_SPRINT, "hasil.csv"),
 ) -> None:
-    os.makedirs(os.path.dirname(nama_file), exist_ok=True)
     """Mencatat rekap hasil akhir (1 baris per peserta) ke hasil.csv secara anonim."""
+    os.makedirs(os.path.dirname(nama_file), exist_ok=True)
     file_baru = not os.path.exists(nama_file)
     waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     baris = [waktu, kode, pseudonim, skor, kategori, kelemahan]
@@ -348,21 +513,24 @@ def catat_log_hasil(
             writer.writerow(["waktu", "kode", "pseudonim", "skor", "kategori", "kelemahan"])
         writer.writerow(baris)
 
+
+# =======================
+# ALUR UTAMA
 def mulai_simulasi() -> None:
     path_skenario = os.path.join(ROOT_PROYEK, "data", "skenario.json")
     daftar_soal = validasi_soal(baca_skenario(path_skenario))
     if not daftar_soal:
-        print("skenario belum tersedia. silahkan hubungi admin")
+        print("Skenario belum tersedia. Silakan hubungi admin.")
         return
 
     nama = minta_nama()
     pseudonim = buat_pseudonim(nama)
     kode_peserta = buat_kode_peserta()
 
-    print(f"\nHI, {pseudonim} {kode_peserta}, simulasi akan segera dimulai!")
+    print(f"\nHai, {pseudonim} ({kode_peserta}), simulasi akan segera dimulai!")
     daftar_hasil = []
 
-    # Tambahan dari Kaysan: 1 skenario acak per kategori
+    # 1 skenario acak per kategori -> 3 step
     skenario_terpilih = pilih_3_skenario(daftar_soal)
 
     for idx, sken in enumerate(skenario_terpilih, start=1):
@@ -393,8 +561,6 @@ def mulai_simulasi() -> None:
     catat_log_hasil(kode_peserta, pseudonim, skor, kategori, kelemahan)
 
 
-
-
 def main() -> None:
     try:
         while True:
@@ -403,15 +569,14 @@ def main() -> None:
                 print("Terima kasih telah menggunakan FILEMATE CLI. Sampai jumpa!")
                 break
             elif pilihan == "1":
-                print("Fitur Cek File belum tersedia.")
+                cek_file()
             elif pilihan == "2":
                 mulai_simulasi()
             elif pilihan == "3":
-                print("Panduan penggunaan akan segera tersedia.")
-    except KeyboardInterrupt:
-        print("\nProgram dihentikan. user menekan Ctrl+C. Terima kasih telah menggunakan FILEMATE CLI.")
+                tampilkan_panduan()
+    except (KeyboardInterrupt, EOFError):
+        print("\nProgram dihentikan oleh pengguna. Terima kasih telah menggunakan FILEMATE CLI.")
+
 
 if __name__ == "__main__":
     main()
-    
-    
