@@ -1,38 +1,10 @@
-# =====================================================================
-# ALGORITMA PENILAIAN FILEMATE CLI — Kaysan Nawfal
-#
-# Fungsi:
-#   periksa_jawaban(soal, pilihan) -> hasil 1 file (tepat / malware_dibuka / salah_hapus)
-#   hitung_skor(daftar_hasil)      -> skor 0-100
-#   kategori_risiko(skor)          -> RENDAH / SEDANG / TINGGI
-#   cari_kelemahan(daftar_hasil)   -> jenis jebakan dengan kesalahan terbanyak
-#
-# Aturan skor (sama dengan versi web, backend/app/scoring/calculator.py):
-#   Skor awal 100
-#   Membuka file berbahaya (malware dibuka) : -15
-#   Menghapus file aman (salah hapus)       : -5
-#   Kategori: >80 RENDAH | 51-80 SEDANG | <=50 TINGGI
-#
-# Alasan bobot: membuka malware dampaknya lebih besar (data/akun dicuri),
-# sedangkan file aman yang terhapus masih bisa diunduh ulang.
-#
-# Data yang diterima:
-#   soal    : dict dari skenario JSON, minimal {"jenis", "nama_asli", "bahaya"}
-#   pilihan : "aman" (buka file) atau "bahaya" (hapus file)
-# =====================================================================
-
 SKOR_AWAL = 100
 PENALTI_MALWARE = 15
 PENALTI_SALAH_HAPUS = 5
 
 
 def periksa_jawaban(soal, pilihan):
-    """Membandingkan pilihan pengguna dengan kunci jawaban soal["bahaya"].
-
-    Kunci bahaya + pilih aman   -> malware_dibuka (paling fatal)
-    Kunci aman   + pilih bahaya -> salah_hapus
-    Selain itu                  -> tepat
-    """
+    """Bandingkan pilihan pengguna dengan kunci jawaban soal."""
     if soal["bahaya"] and pilihan == "aman":
         status = "malware_dibuka"
     elif not soal["bahaya"] and pilihan == "bahaya":
@@ -49,7 +21,7 @@ def periksa_jawaban(soal, pilihan):
 
 
 def hitung_skor(daftar_hasil):
-    """Skor awal 100 dikurangi penalti tiap kesalahan. Skor tidak pernah di bawah 0."""
+    """Hitung skor akhir, dengan batas minimum 0."""
     skor = SKOR_AWAL
     for hasil in daftar_hasil:
         if hasil["status"] == "malware_dibuka":
@@ -70,17 +42,11 @@ def kategori_risiko(skor):
 
 
 def cari_kelemahan(daftar_hasil):
-    """Jenis jebakan (SPOOFING/HASH/FATIGUE) dengan kesalahan terbanyak.
-
-    Tidak ada kesalahan -> "-".
-    Keterbatasan: bila jumlah kesalahan seri, jenis yang lebih dulu
-    muncul di daftar_hasil yang dipilih.
-    """
+    """Ambil jenis kesalahan terbanyak; jika seri, pilih yang muncul lebih dulu."""
     jumlah_salah = {}
     for hasil in daftar_hasil:
         if hasil["status"] != "tepat":
             jenis = hasil["jenis"]
-            # get(jenis, 0): jenis yang baru pertama muncul dimulai dari 0 (cegah KeyError)
             jumlah_salah[jenis] = jumlah_salah.get(jenis, 0) + 1
 
     kelemahan = "-"
@@ -90,11 +56,6 @@ def cari_kelemahan(daftar_hasil):
     return kelemahan
 
 
-# ---------------------------------------------------------------------
-# UJI MANDIRI — hanya jalan bila file ini dijalankan langsung:
-#   python algoritma.py
-# Tidak ikut jalan saat di-import oleh Logika_Python.py.
-# ---------------------------------------------------------------------
 def _uji(nama_kasus, soal_list, pilihan_list, skor_harapan, kategori_harapan, kelemahan_harapan):
     daftar_hasil = [periksa_jawaban(s, p) for s, p in zip(soal_list, pilihan_list)]
     skor = hitung_skor(daftar_hasil)

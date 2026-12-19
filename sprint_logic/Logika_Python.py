@@ -14,16 +14,13 @@ from algoritma import (
     PENALTI_SALAH_HAPUS,
 )
 
-# Konstanta bersama (dipakai bagian Rohit, Fardan, Kaysan, dan Yazid)
 KATEGORI = ("SPOOFING", "HASH", "FATIGUE")
 OPSI_PILIHAN = {"A": "Buka file", "B": "Hapus file", "C": "Periksa file"}
-TERJEMAH_PILIHAN = {"A": "aman", "B": "bahaya"}   # A = buka file, B = hapus file (C hanya menampilkan bukti)
-FOLDER_SPRINT = os.path.dirname(os.path.abspath(__file__))   # folder sprint_logic/ (tempat file ini & file hasil CSV)
-ROOT_PROYEK = os.path.dirname(FOLDER_SPRINT)                  # naik 1 folder dari sprint_logic/
+TERJEMAH_PILIHAN = {"A": "aman", "B": "bahaya"}
+FOLDER_SPRINT = os.path.dirname(os.path.abspath(__file__))
+ROOT_PROYEK = os.path.dirname(FOLDER_SPRINT)
 
 
-# =======================
-# BAGIAN ROHIT — Baca & validasi skenario
 def baca_skenario(nama_berkas: str) -> list:
     """Membuka skenario.json (dict per kategori) dan mengubahnya menjadi list skenario."""
     try:
@@ -48,7 +45,6 @@ def baca_skenario(nama_berkas: str) -> list:
                 salinan = dict(sken)
                 salinan.setdefault("kategori", kategori)
                 salinan.setdefault("type", kategori)
-                # Samakan penulisan type (huruf besar, tanpa spasi) agar cocok dengan KATEGORI
                 salinan["type"] = str(salinan.get("type") or "").strip().upper()
 
                 files_terolah = []
@@ -124,8 +120,6 @@ def validasi_soal(daftar: list) -> list:
     return soal_valid
 
 
-# =======================
-# BAGIAN FARDAN — Input peserta & menu
 def minta_nama() -> str:
     while True:
         nama = input("Masukkan nama Anda: ").strip()
@@ -146,7 +140,7 @@ def buat_kode_peserta() -> str:
     while True:
         kode = input("Masukkan kode peserta (misal: P001) atau tekan Enter untuk otomatis: ").strip().upper()
         if not kode:
-            return f"P{random.randint(1, 999):03d}"   # format sama dengan contoh: P001-P999
+            return f"P{random.randint(1, 999):03d}"
         if len(kode) >= 2 and kode[0] == "P" and kode[1:].isdigit():
             return kode
         print("Kode peserta tidak valid. Gunakan format 'P' diikuti angka (misal: P001) atau tekan Enter untuk otomatis.")
@@ -216,8 +210,6 @@ def pilih_menu() -> str:
         print("Pilihan tidak valid. Masukkan angka 0-3.")
 
 
-# =======================
-# BAGIAN KAYSAN — Integrasi skenario & algoritma
 def pilih_3_skenario(daftar: list) -> list:
     """Ambil 1 skenario acak dari tiap kategori -> 3 step."""
     terpilih = []
@@ -257,10 +249,6 @@ def tampilkan_bukti(file_info: dict) -> None:
         print("  SHA-256     :", "COCOK dengan hash resmi" if hash_file == hash_resmi else "TIDAK COCOK, file sudah diubah!")
 
 
-# =======================
-# FITUR CEK FILE (menu 1) — SHA-256, magic bytes, dan ekstensi asli file nyata
-
-# (signature awal file, offset, jenis file, ekstensi asli yang wajar untuk jenis itu)
 TANDA_TANGAN_FILE = [
     (b"MZ", 0, "Program Windows (PE executable)", {".exe", ".dll", ".scr", ".com", ".sys", ".msi"}),
     (b"\x7fELF", 0, "Program Linux (ELF executable)", {".elf", ".bin", ".so", ""}),
@@ -290,7 +278,7 @@ def bersihkan_path(teks: str) -> str:
     serta '~' dan variabel lingkungan seperti %USERPROFILE% / $HOME.
     """
     path = teks.strip()
-    if path.startswith("& "):           # drag-drop ke PowerShell: & 'C:\file.pdf'
+    if path.startswith("& "):
         path = path[2:].strip()
     while len(path) >= 1 and path[0] in "\"'":
         path = path[1:]
@@ -360,7 +348,7 @@ def cek_file() -> None:
     nama = os.path.basename(path)
     bagian = nama.lower().split(".")
     ekstensi_nama = f".{bagian[-1]}" if len(bagian) > 1 else ""
-    ekstensi_samaran = [f".{e}" for e in bagian[1:-1]]   # mis. Undangan.pdf.exe -> [".pdf"]
+    ekstensi_samaran = [f".{e}" for e in bagian[1:-1]]
     jenis, ekstensi_wajar = kenali_magic_bytes(kepala)
     hex_awal = " ".join(f"{b:02X}" for b in kepala[:8]) or "-"
 
@@ -396,8 +384,6 @@ def cek_file() -> None:
     print("  Tips                : Bandingkan SHA-256 di atas dengan hash resmi dari situs pembuat file.")
 
 
-# =======================
-# BAGIAN YAZID — Feedback & log
 PENJELASAN_JENIS = {
     "SPOOFING": "File memakai teknik penyamaran nama atau ekstensi ganda untuk mengelabui pengguna.",
     "HASH": "Integritas file diragukan karena tidak cocok dengan hash resmi dari sumber terpercaya.",
@@ -514,8 +500,6 @@ def catat_log_hasil(
         writer.writerow(baris)
 
 
-# =======================
-# ALUR UTAMA
 def mulai_simulasi() -> None:
     path_skenario = os.path.join(ROOT_PROYEK, "data", "skenario.json")
     daftar_soal = validasi_soal(baca_skenario(path_skenario))
@@ -530,7 +514,6 @@ def mulai_simulasi() -> None:
     print(f"\nHai, {pseudonim} ({kode_peserta}), simulasi akan segera dimulai!")
     daftar_hasil = []
 
-    # 1 skenario acak per kategori -> 3 step
     skenario_terpilih = pilih_3_skenario(daftar_soal)
 
     for idx, sken in enumerate(skenario_terpilih, start=1):
