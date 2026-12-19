@@ -1,19 +1,4 @@
-# =====================================================================
-# CAP WAKTU (TIMESTAMP) PENYIMPANAN SKOR & FEEDBACK
-# Dipakai repository (kolom created_at) dan admin/export.py (kolom jam & tanggal).
-#
-#   cap_waktu()          -> "2026-12-01 14:30:05"  (format SIMPAN: tahun-bulan-tanggal
-#                           jam:menit:detik, sama dengan kolom created_at SQLite,
-#                           dan bisa diurutkan sebagai teks)
-#   pisah_cap_waktu(ts)  -> ("14:30:05", "01-12-2026")  (format TAMPIL di ekspor:
-#                           jam:menit:detik, lalu tanggal-bulan-tahun)
-#   cap_waktu_nama_file()-> "2026-12-01_14-30-05"  (dipakai di nama file ekspor,
-#                           urut tahun dulu agar file mudah diurutkan di folder)
-#
-# Zona waktu dikunci ke WIB (UTC+7, Batam). Server deploy (VPS/cloud) biasanya
-# memakai jam UTC; tanpa ini cap waktu akan mundur 7 jam. Bisa diubah lewat
-# .env: ZONA_WAKTU_JAM=8 (WITA) / 9 (WIT).
-# =====================================================================
+# Waktu penyimpanan dan ekspor menggunakan zona waktu WIB.
 import os
 from datetime import datetime, timedelta, timezone
 

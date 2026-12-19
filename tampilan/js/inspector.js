@@ -1,6 +1,4 @@
-/* =========================================================
-   INSPECTOR.JS — Local File Inspector Ramah Awam (3 Status Jelas)
-   ========================================================= */
+/* Pemindai file lokal. */
 
 let lastScannedFileHash = '';
 
@@ -35,7 +33,7 @@ async function handleLiveFile(file) {
         : `Ukuran: ${sizeKB} KB`;
     document.getElementById('liveSize').textContent = sizeText;
 
-    // Baca 8 byte pertama agar bisa mendeteksi MP4 (ftyp di byte ke 4-7)
+    // Baca header untuk mengenali format file.
     const sliceBuffer = await file.slice(0, 8).arrayBuffer();
     const byteArr = Array.from(new Uint8Array(sliceBuffer));
     const hexHeader = byteArr.slice(0, 4).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');

@@ -1,36 +1,4 @@
-# =====================================================================
-# MODUL UTILITAS LINUX FILEMATE — TUGAS MUHAMAD YAZID FIRDAUS
-# Dipakai rute GET /api/inspect & GET /api/hash (simulation/routes.py).
-#
-# Menjalankan perintah ASLI Linux terhadap file di data/dummy_files/:
-#   1. sha256sum        -> sidik jari (hash) file
-#   2. file --mime-type -> tipe file yang sebenarnya (dari isi, bukan ekstensi)
-#   3. ls -l            -> permission file (-rw-r--r-- / -rwxr-xr-x)
-#   4. stat -c %s       -> ukuran file asli (byte)
-#
-# PRINSIP KEAMANAN (APPSEC HARDENING)
-#   - Input nama file TIDAK dibersihkan diam-diam, tetapi DITOLAK jika
-#     bukan string, kosong, > 255 byte UTF-8, ".", "..", mengandung "/",
-#     "\", NUL, karakter kontrol ASCII (termasuk \n/\r), atau karakter
-#     Unicode Bidi Override (seperti RLO U+202E). Penolakan dicatat di log
-#     dengan repr() agar aman dari log forging.
-#   - Semua symlink (baik keluar maupun di dalam dummy_files/) DITOLAK.
-#     Hanya regular file (stat.S_ISREG) yang diterima; direktori, FIFO,
-#     socket, dan device file ditolak untuk mencegah hang/DoS.
-#   - Path hasil resolve (realpath) dipastikan tetap berada di dalam
-#     DUMMY_DIR (mencegah path traversal).
-#   - Batas ukuran file maksimal (MAX_FILE_SIZE_BYTES) diterapkan untuk
-#     mencegah resource exhaustion / DoS saat hashing.
-#   - subprocess.run(list, shell=False, stdin=DEVNULL, close_fds=True):
-#     tanpa shell, argumen "--" menutup argument/flag injection, timeout
-#     ketat, dan environment dibersihkan (LC_ALL=C, tanpa SECRET_KEY dll.).
-#   - Output setiap perintah divalidasi ketat dengan regex & batas panjang.
-#   - GAGAL ITU JUJUR: jika perintah Linux hilang / timeout / gagal /
-#     keluarannya aneh, lempar UtilitasLinuxError dengan pesan generik
-#     (detail teknis hanya masuk log server, tidak bocor ke klien HTTP).
-#   - Satu-satunya fallback: OS NON-Linux (saat pengembangan di Windows).
-#     Fallback dilabeli jelas dan mime_linux = None (tidak dikarang).
-# =====================================================================
+# Utilitas Linux untuk memeriksa file dengan validasi ketat.
 import hashlib
 import logging
 import os
@@ -49,14 +17,14 @@ MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB (anti-DoS)
 _MAKS_PANJANG_NAMA_BYTES = 255
 _MAKS_PANJANG_STDOUT = 4096
 
-# Karakter kontrol Unicode Bidirectional (sering dipakai untuk spoofing nama file)
+# Karakter kontrol Unicode bidirectional.
 _BIDI_CONTROLS = frozenset({
     "\u202a", "\u202b", "\u202c", "\u202d", "\u202e",
     "\u2066", "\u2067", "\u2068", "\u2069",
     "\u200e", "\u200f", "\u061c",
 })
 
-# Regex validasi ketat untuk keluaran perintah Linux
+# Validasi keluaran perintah Linux.
 _RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _RE_MIME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9.+-]*/[a-zA-Z0-9][a-zA-Z0-9.+-]*$")
 _RE_PERM_REGULER = re.compile(
@@ -64,7 +32,7 @@ _RE_PERM_REGULER = re.compile(
 )
 _RE_UKURAN = re.compile(r"^[0-9]+$")
 
-# PATH standar yang aman untuk child process di Linux
+# PATH untuk proses anak Linux.
 _SAFE_PATH = "/usr/local/bin:/usr/bin:/bin"
 
 
@@ -125,7 +93,7 @@ def validasi_path_aman(nama_file):
     root = os.path.realpath(DUMMY_DIR)
     kandidat = os.path.join(root, nama)
 
-    # Tolak semua symlink secara eksplisit (termasuk symlink internal)
+    # Tolak symlink.
     try:
         st_lstat = os.lstat(kandidat)
     except FileNotFoundError:
@@ -142,7 +110,7 @@ def validasi_path_aman(nama_file):
         log.warning("Bukan file reguler ditolak: %r (mode=%o)", nama[:80], st_lstat.st_mode)
         raise ValueError("Nama file tidak valid")
 
-    # Double-check canonical path tetap berada di dalam root
+    # Pastikan path tetap di dalam root.
     full = os.path.realpath(kandidat)
     try:
         di_dalam = os.path.commonpath([root, full]) == root and full != root
@@ -287,7 +255,7 @@ def jalankan_inspeksi_linux(nama_file):
         ls_out = _jalankan([bin_ls, "-l", "--", full_path], nama_log="ls")
         stat_out = _jalankan([bin_stat, "-c", "%s", "--", full_path], nama_log="stat")
 
-        # Ambil 10 karakter pertama: tanda "+" / "." (ACL/SELinux) ikut dibuang.
+        # Abaikan penanda ACL/SELinux.
         perm = ls_out.split()[0][:10] if ls_out else ""
         if (
             not _RE_MIME.match(mime)

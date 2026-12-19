@@ -1,21 +1,4 @@
-# =====================================================================
-# RUTE SIMULASI (dipakai tampilan/js/game.js)
-#   Kunci jawaban & skor hanya di server:
-#     GET  /api/session/next-participant -> pratinjau nomor peserta di form registrasi
-#     POST /api/session/start            -> 3 skenario versi publik + nomor peserta
-#     POST /api/session/<sid>/cancel     -> batal/keluar: nomor peserta dilepas
-#     POST /api/session/<sid>/inspect    {file_id, tool: xray|hash} -> bukti forensik 1 file
-#     POST /api/session/<sid>/decide     {file_id, action: open|delete}
-#     POST /api/session/<sid>/hint       {scenario_id}
-#     POST /api/session/<sid>/finish     -> skor akhir + diagnosis + riwayat
-#   Dipakai tampilan/js/result.js:
-#     GET  /api/session/<sid>/result     -> hasil akhir untuk ditampilkan
-#     POST /api/session/<sid>/save       {username} -> simpan 1x ke leaderboard
-#     POST /api/session/<sid>/feedback   {message}  -> feedback 1x (inisial & skor dari server)
-#   Utilitas Linux (linux_utils.py, belum dipanggil frontend):
-#     GET  /api/inspect?file=, /api/hash?file=
-#   (GET /api/start-session lama DIHAPUS karena mengirim kunci jawaban)
-# =====================================================================
+# Rute sesi simulasi dan utilitas Linux.
 from flask import Blueprint, request
 
 from ..common.kiriman import MAKS_PANJANG_PESAN, cek_batas_kiriman
@@ -34,7 +17,7 @@ def _tangani_sesi_error(e):
     return gagal(e, e.status)
 
 
-# ---------------------- Sesi simulasi (baru) -------------------------
+# Sesi simulasi.
 @bp.post("/session/start")
 def mulai():
     body = ambil_json()
@@ -109,7 +92,7 @@ def feedback_sesi(sid):
     return sukses({"saved": True, "kode_responden": kode}, 201)
 
 
-# ---------------------- Utilitas Linux --------------------------------
+# Utilitas Linux.
 @bp.get("/inspect")
 def inspeksi():
     """`file --mime-type` + `ls -l` + `stat` terhadap file di data/dummy_files/."""

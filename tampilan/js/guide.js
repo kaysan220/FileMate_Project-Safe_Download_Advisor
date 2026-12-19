@@ -1,14 +1,6 @@
-/* =========================================================
-   GUIDE.JS — Khusus page/guide.html
-   - Tab OS (switchGuideOS) & salin perintah (copyGuideCommand), dipanggil dari HTML
-   - Command builder: argumen perintah mengikuti nama file pengguna
-   - Animasi scroll reveal kartu panduan & tabel magic bytes
-   Butuh: common.js (escapeHTML, showToastNotification)
-   ========================================================= */
+/* Interaksi dan panduan sistem operasi. */
 
-// =========================================================
-// 3. MULTI-OS TAB SWITCHER, COMMAND GENERATOR, & GUIDE ANIMATIONS (guide.html)
-// =========================================================
+// Tab sistem operasi dan perintah.
 let currentCustomGuideFile = '';
 
 function triggerGuideArgFlash() {
@@ -26,17 +18,12 @@ function switchGuideOS(osKey) {
     document.querySelectorAll('.os-pane').forEach(pane => {
         pane.classList.toggle('active', pane.getAttribute('data-os-pane') === osKey);
     });
-    // Tab iOS tanpa terminal: teks bersama bertanda .hide-on-ios disembunyikan lewat CSS
+    // Sembunyikan instruksi terminal pada tab iOS.
     document.body.setAttribute('data-guide-os', osKey);
     triggerGuideArgFlash();
 }
 
-// =========================================================
-// TAB iOS (iPhone): pintasan SHA-256, checklist, & wizard darurat
-// =========================================================
-// Isi dengan link iCloud pintasan "Cek SHA-256" (https://www.icloud.com/shortcuts/...)
-// setelah pintasannya dibuat & dibagikan dari iPhone. Selama kosong, tombol
-// membuka petunjuk merakit pintasan sendiri.
+// Fitur iOS.
 const IOS_SHORTCUT_URL = '';
 const IOS_CHECKLIST_KEY = 'filemate_ios_checklist';
 let iosWizardStep = 1;
@@ -76,7 +63,7 @@ function iosChecklistUpdate() {
     if (fill) fill.style.width = `${(selesai / items.length) * 100}%`;
     if (teks) teks.textContent = `${selesai}/${items.length} selesai`;
     if (pesan) pesan.classList.toggle('show', selesai === items.length);
-    try { localStorage.setItem(IOS_CHECKLIST_KEY, JSON.stringify(status)); } catch (e) { /* mode privat */ }
+    try { localStorage.setItem(IOS_CHECKLIST_KEY, JSON.stringify(status)); } catch (e) { /* Storage tidak tersedia. */ }
 }
 
 function iosChecklistMuat() {
@@ -221,7 +208,7 @@ function applyCustomGuideFileName(rawName) {
             ? `"${currentCustomGuideFile}"`
             : currentCustomGuideFile;
 
-        // Argumen "<hash SHA-256>  <nama file>" (validasi sha256sum -c): ganti nama filenya saja
+        // Pertahankan format argumen sha256sum -c.
         if (/^[0-9a-f]{64}  /.test(orig)) {
             el.textContent = orig.slice(0, 66) + currentCustomGuideFile;
         } else if (orig.startsWith('.\\')) {

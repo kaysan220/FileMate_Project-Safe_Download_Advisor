@@ -1,9 +1,4 @@
-/* =========================================================================
-   TEAM_DATA.JS - Profil Tim untuk pop-up "Profil Tim Pengembang"
-   - SATGAS_TEAM dibaca openTeamCredits() di common.js.
-   - Bank soal TIDAK ada di frontend: soal & kunci jawaban hanya di server
-     (data/skenario.json), diambil game.js lewat /api/session/start.
-   ========================================================================= */
+/* Data profil tim. */
 
 const SATGAS_TEAM = [
     { 

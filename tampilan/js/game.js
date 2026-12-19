@@ -1,16 +1,4 @@
-/* =========================================================
-   GAME.JS — Engine Lab Simulasi, Onboarding Nama Awal, & 3 Variasi Ending
-
-   Kunci jawaban & skor HANYA ada di server (/api/session/*):
-     GET  /api/session/next-participant -> pratinjau nomor peserta di form nama
-     POST /api/session/start            -> 3 skenario TANPA kunci jawaban + nomor peserta
-     POST /api/session/<sid>/cancel     -> keluar sebelum selesai: nomor peserta dilepas
-     POST /api/session/<sid>/inspect    -> bukti X-Ray 1 file (setelah diperiksa)
-     POST /api/session/<sid>/decide     -> benar/salah, skor terbaru, ending kasus
-     POST /api/session/<sid>/hint       -> teks hint (penalti dihitung server)
-     POST /api/session/<sid>/finish     -> skor akhir (dibaca result.js)
-   Browser hanya menampilkan hasil dari server.
-   ========================================================= */
+/* Logika simulasi; keputusan dan skor dihitung server. */
 
 let sessionId = null;
 let sessionScenarios = {};
@@ -56,10 +44,8 @@ function stripLeadingEmojis(htmlStr) {
         .trim();
 }
 
-// =========================================================
-// KONEKSI KE SERVER SESI SIMULASI
-// =========================================================
-/** POST ke /api/session/<sid>/<aksi>. Mengembalikan data, atau null jika gagal (pesan sudah ditampilkan). */
+// Request sesi simulasi.
+/** Kirim aksi sesi dan tampilkan error jika gagal. */
 async function sessionRequest(aksi, data = {}) {
     const hasil = await apiKirimJSON(`/api/session/${encodeURIComponent(sessionId)}/${aksi}`, data);
     if (hasil.ok) return hasil.body.data;
@@ -91,7 +77,7 @@ function showSessionExpired(pesan) {
     document.getElementById('modalBackdrop').classList.add('open');
 }
 
-/** Mencegah klik ganda selama menunggu jawaban server. */
+/** Cegah klik ganda selama request berjalan. */
 async function withGameLock(fn) {
     if (gameRequestBusy) return;
     gameRequestBusy = true;
@@ -113,9 +99,7 @@ function startSessionTimer() {
     }, 1000);
 }
 
-// =========================================================
-// GERBANG INPUT NAMA AGEN DI AWAL MASUK PLAY.HTML
-// =========================================================
+// Registrasi pemain.
 function promptAgentNameAtStart() {
     const backdrop = document.getElementById('modalBackdrop');
     const closeBtn = document.getElementById('modalCloseBtn');
@@ -125,7 +109,7 @@ function promptAgentNameAtStart() {
     }
     if (closeBtn) closeBtn.style.display = 'none';
 
-    // Kolom nama selalu kosong tiap registrasi baru (tidak diisi dari pemain sebelumnya).
+    // Mulai dengan nama anonim.
     const initialMasked = maskAgentName('Anonim');
 
     document.getElementById('modalTitle').innerHTML = `
@@ -168,7 +152,7 @@ function promptAgentNameAtStart() {
     }, 80);
 }
 
-/** Pratinjau nomor peserta; nomor baru benar-benar dipesan saat klik Mulai. */
+/** Tampilkan nomor peserta berikutnya. */
 async function loadNextParticipantCode() {
     const el = document.getElementById('nextParticipantCode');
     if (!el) return;
@@ -177,14 +161,14 @@ async function loadNextParticipantCode() {
     el.textContent = kode || (hasil ? 'Kuota penuh' : '–');
 }
 
-/** Pemain keluar/refresh/tutup tab sebelum selesai -> nomor pesertanya dilepas di server. */
+/** Batalkan sesi yang belum selesai. */
 function cancelActiveSession() {
     if (!sessionId || sessionFinished) return;
     const sid = sessionId;
     sessionId = null;
     try {
         fetch(`/api/session/${encodeURIComponent(sid)}/cancel`, { method: 'POST', keepalive: true });
-    } catch (e) { /* abaikan; sesi tetap kedaluwarsa sendiri setelah 1 jam */ }
+    } catch (e) { /* Sesi kedaluwarsa otomatis. */ }
 }
 
 function updateLiveMaskedPreview(val) {
@@ -200,7 +184,7 @@ async function confirmStartAgentSession() {
     const btn = document.getElementById('btnStartAgent');
     const err = document.getElementById('startAgentError');
     const rawVal = (inp ? inp.value.trim() : '').replace(/[<>"'&]/g, '');
-    // Nama wajib diisi & minimal mengandung 1 huruf (bukan hanya angka/simbol)
+    // Nama harus mengandung huruf.
     if (!/\p{L}/u.test(rawVal)) {
         if (err) err.textContent = 'Mohon masukkan nama';
         if (inp) inp.focus();
@@ -209,7 +193,7 @@ async function confirmStartAgentSession() {
     currentAgentRawName = rawVal;
     currentAgentMaskedName = maskAgentName(currentAgentRawName);
 
-    // Nama disimpan hanya untuk mengisi otomatis form & dikirim saat menyimpan skor
+    // Simpan nama untuk form dan leaderboard.
     localStorage.setItem('filemate_agent_raw', currentAgentRawName);
     localStorage.setItem('filemate_agent_masked', currentAgentMaskedName);
 
@@ -221,7 +205,7 @@ async function confirmStartAgentSession() {
 
     if (!hasil.ok || !hasil.body.data) {
         if (btn) { btn.disabled = false; btn.innerHTML = 'Mulai Investigasi Sekarang &rarr;'; }
-        // 409 = nomor peserta sudah mencapai 999 -> popup, admin harus reset jumlah peserta
+        // 409 berarti kuota peserta penuh.
         if (hasil.status === 409) {
             showParticipantLimitPopup(hasil.body.message);
             return;
@@ -304,7 +288,7 @@ function proceedNavigation(url) {
 function initSandboxSession() {
     if (!document.getElementById('sandboxPanel')) return;
 
-    // Skenario baru dimuat dari server setelah pemain mengisi nama
+    // Muat skenario setelah registrasi.
     document.getElementById('caseTitle').textContent = 'Menunggu registrasi agen...';
     const progress = document.getElementById('progressStatus');
     if (progress) progress.textContent = '';
@@ -326,7 +310,7 @@ function initSandboxSession() {
         });
     });
 
-    // pagehide = keluar halaman (navigasi, refresh, tutup tab) -> batalkan sesi yang belum selesai
+    // Batalkan sesi jika pemain meninggalkan halaman.
     window.addEventListener('pagehide', cancelActiveSession);
 
     window.addEventListener('beforeunload', (e) => {
@@ -426,20 +410,20 @@ function renderFiles() {
 
     document.getElementById('progressStatus').textContent = `Diselesaikan: ${doneCount} / ${c.files.length} file`;
 
-    // c.ending dikirim server bersama keputusan terakhir di kasus ini
+    // Ending dikirim bersama keputusan terakhir.
     if (doneCount === c.files.length && c.ending) {
         showScenarioLessonWithEnding(c);
     }
 }
 
-/** Pemain wajib mengisi nama (= sesi dibuat di server) sebelum bisa berinteraksi. */
+/** Pastikan sesi pemain sudah dimulai. */
 function ensureSessionStarted() {
     if (sessionId) return true;
     promptAgentNameAtStart();
     return false;
 }
 
-/** Memberi tahu server bahwa file diperiksa. X-Ray mengembalikan bukti forensik file tersebut. */
+/** Catat pemeriksaan file dan ambil bukti forensik. */
 async function inspectFileOnServer(f, tool) {
     const data = await sessionRequest('inspect', { file_id: f.id, tool });
     if (!data) return false;
@@ -1000,7 +984,7 @@ function showScenarioLessonWithEnding(c) {
     overlay = document.createElement('div');
     overlay.id = 'cyberFullscreenOverlay';
 
-    // Server sudah memilih teks ending yang sesuai (badEnding jika ada malware terbuka)
+    // Gunakan ending yang dipilih server.
     const cleanBadEnding = stripLeadingEmojis(c.ending.text);
     const cleanGoodEnding = cleanBadEnding;
 
@@ -1262,7 +1246,7 @@ function showHint() {
     if (!ensureSessionStarted()) return;
     withGameLock(async () => {
         const c = sessionScenarios[activeStage];
-        // Penalti hint dihitung server 1x per kasus; membuka ulang tidak mengurangi skor lagi
+        // Penalti hint dihitung satu kali per kasus.
         const sudahPernah = !!c.hint;
         if (!sudahPernah) {
             const data = await sessionRequest('hint', { scenario_id: c.id });
@@ -1285,7 +1269,7 @@ function showHint() {
     });
 }
 
-/** Skor selalu berasal dari server (current_score), browser hanya menampilkan. */
+/** Tampilkan skor yang dihitung server. */
 function setScore(nilai) {
     currentScore = Math.max(0, Number(nilai) || 0);
     const el = document.getElementById('scoreIndicator');
@@ -1308,7 +1292,7 @@ function nextScenario() {
         switchScenario(activeStage + 1);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-        // Server menghitung skor akhir; result.js mengambilnya lewat /api/session/<sid>/result
+        // Skor akhir diambil dari server.
         withGameLock(async () => {
             const btn = document.getElementById('btnNextStage');
             if (btn) btn.disabled = true;

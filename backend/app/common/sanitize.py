@@ -1,12 +1,9 @@
-# =====================================================================
-# SANITASI INPUT — Pseudonimisasi nama, Anti-XSS & Anti-CSV Injection
-# =====================================================================
+# Sanitasi input, nama, dan nilai CSV.
 import re
 
 _KARAKTER_BERBAHAYA = re.compile(r'[<>"\'&=+\-@]')
 _AWALAN_FORMULA = ("=", "+", "-", "@", "\t", "\r")
-# Inisial yang SUDAH disensor (R****T / A****). Feedback sesi memakai inisial
-# bentuk ini dari server, jadi tidak boleh disensor dua kali.
+# Inisial feedback sudah disensor oleh server.
 _POLA_SUDAH_DISENSOR = re.compile(r"[^*]\*{4}[^*]?")
 
 

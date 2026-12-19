@@ -1,12 +1,4 @@
-/* =========================================================
-   RESULT.JS — Hasil Akhir dari Server & Simpan Skor Agen
-
-   Semua data hasil berasal dari server (dihitung saat /finish di game.js):
-     GET  /api/session/<sid>/result    -> skor, kategori, diagnosis, riwayat
-     POST /api/session/<sid>/save      {username} -> simpan 1x ke leaderboard
-     POST /api/session/<sid>/feedback  {message}  -> masukan 1x per sesi
-   Browser hanya menyimpan ID sesi (filemate_session_id) & nama panggilan.
-   ========================================================= */
+/* Tampilkan hasil dan kirim skor serta feedback. */
 
 let resultSessionId = null;
 let currentMaskedUser = 'A****M';   // nama pseudo yang tersimpan di database
@@ -48,7 +40,7 @@ async function saveScoreToLeaderboard() {
     const hasil = await apiKirimJSON(`/api/session/${encodeURIComponent(resultSessionId)}/save`, {
         username: currentRawUser
     });
-    // 409 = sesi ini sudah pernah disimpan (mis. halaman di-refresh) -> tetap dianggap tersimpan
+    // 409 berarti skor sudah tersimpan.
     if (hasil.ok || hasil.status === 409) {
         scoreSaveStatus = 'saved';
         if (hasil.ok && hasil.body.data) {
@@ -188,7 +180,7 @@ async function submitUserFeedback() {
 
     const tombol = document.querySelectorAll('#modalContent button');
     tombol.forEach(b => { b.disabled = true; });
-    // Inisial & skor diambil server dari sesi; browser hanya mengirim isi pesan
+    // Inisial dan skor berasal dari server.
     const hasil = await apiKirimJSON(`/api/session/${encodeURIComponent(resultSessionId)}/feedback`, {
         message: cleanMsg
     });
@@ -197,7 +189,7 @@ async function submitUserFeedback() {
         window.location.href = 'index.html';
         return;
     }
-    // Gagal: modal tetap terbuka agar masukan tidak hilang & bisa dicoba lagi
+    // Pertahankan modal agar masukan dapat dicoba lagi.
     tombol.forEach(b => { b.disabled = false; });
     const err = document.getElementById('feedbackErrorMsg');
     if (err) err.textContent = hasil.body.message || `Masukan gagal dikirim (HTTP ${hasil.status}).`;

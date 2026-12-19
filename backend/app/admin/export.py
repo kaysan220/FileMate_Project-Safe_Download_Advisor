@@ -1,15 +1,4 @@
-# =====================================================================
-# EKSPOR DATA SQLITE -> CSV (diunduh maintainer lewat menu Satgas)
-#   GET /api/admin/export/<scores|feedback>  (admin/routes.py)
-# CSV hanya dibuat saat diunduh; data aslinya tetap di data/filemate.db.
-#
-#   scores   : kode_peserta, nama_anonim, skor, durasi_main, kategori_risiko, jam_simpan, tanggal_simpan
-#   feedback : kode_responden, inisial_anonim, skor, jam_input, tanggal_input, saran_dan_masukan
-#
-# jam_* = jam:menit:detik, tanggal_* = tanggal-bulan-tahun (WIB, common/waktu.py).
-# Nama file memuat waktu ekspor, mis. hasil_2026-12-01_14-30-05.csv.
-# Setiap sel teks disanitasi ulang agar aman dibuka di Excel (CSV Injection).
-# =====================================================================
+# Ekspor data SQLite ke CSV; sel teks disanitasi untuk mencegah CSV injection.
 import csv
 import io
 

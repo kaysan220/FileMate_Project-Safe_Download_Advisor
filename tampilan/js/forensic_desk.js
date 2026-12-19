@@ -1,13 +1,6 @@
-/* =========================================================
-   FORENSIC_DESK.JS — Engine visual 2D lab simulasi (page/play.html)
-   - Meja X-Ray forensik  : buildForensicDesk2D(), attachForensicDeskEvents()
-   - Pencocok segel SHA-256: buildMechanicalSeal2D(), engageMechanicalSealLock()
-   Dipanggil oleh game.js. Butuh: common.js (escapeHTML)
-   ========================================================= */
+/* Visualisasi meja forensik dan pemeriksaan SHA-256. */
 
-// =========================================================
-// 1. ENGINE 2D "PAPERS, PLEASE" FORENSIC X-RAY DESK
-// =========================================================
+// Meja X-Ray.
 const DESK_STATE_MAP = {};
 
 function buildForensicDesk2D(config) {
@@ -309,9 +302,7 @@ function triggerAutoSweep2D(stageId) {
     }, 240);
 }
 
-// =========================================================
-// 2. ENGINE 2D MECHANICAL SEAL MATCHER (SHA-256)
-// =========================================================
+// Segel SHA-256.
 function buildMechanicalSeal2D(config) {
     const {
         stageId = 'sealStage_1',

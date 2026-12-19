@@ -1,10 +1,4 @@
-/* =========================================================
-   COMMON.JS — Dipakai SEMUA halaman
-   - escapeHTML (wajib sebelum memasukkan data ke DOM)
-   - Tema terang/gelap, tombol Dashboard di navbar, toast
-   - Modal profil tim (data dari team_data.js) & closeModal
-   Kode khusus halaman ada di dashboard.js, guide.js, forensic_desk.js.
-   ========================================================= */
+/* Utilitas bersama seluruh halaman. */
 
 function escapeHTML(str) {
     return String(str || '')
@@ -123,7 +117,7 @@ function closeModal() {
     const backdrop = document.getElementById('modalBackdrop');
     if (!backdrop) return;
     backdrop.classList.remove('open');
-    // Password menu Satgas tidak boleh tertinggal di kolom tersembunyi (lihat admin.js)
+    // Kosongkan password admin yang tersembunyi.
     backdrop.querySelectorAll('.pin-input-clean').forEach(el => { el.value = ''; });
 }
 

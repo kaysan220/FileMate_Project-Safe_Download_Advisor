@@ -1,16 +1,13 @@
-/* =========================================================
-   API.JS — Wrapper Fetch ke Backend Python Flask
-   ========================================================= */
+/* Request helper untuk API. */
 
-// Key lama dari versi yang menyimpan leaderboard, masukan & hasil game di browser.
-// Data itu sekarang HANYA ada di server, jadi salinan lama dibersihkan.
+// Hapus data lokal dari versi lama.
 try {
     ['filemate_leaderboard', 'filemate_feedbacks', 'filemate_final_score', 'filemate_seconds',
      'filemate_mistakes', 'filemate_history', 'filemate_session_saved']
         .forEach(k => localStorage.removeItem(k));
-} catch (e) { /* abaikan (mode privat / storage diblokir) */ }
+} catch (e) { /* Storage tidak tersedia. */ }
 
-/** GET/POST sederhana: mengembalikan JSON, atau null jika gagal. */
+/** Ambil JSON; null jika request gagal. */
 async function apiFetchJSON(url, options = {}) {
     try {
         const res = await fetch(url, {
@@ -24,7 +21,7 @@ async function apiFetchJSON(url, options = {}) {
     }
 }
 
-/** POST JSON yang butuh pesan error dari server. Mengembalikan {ok, status, body}. */
+/** Kirim JSON dan kembalikan status serta body respons. */
 async function apiKirimJSON(url, data) {
     try {
         const res = await fetch(url, {

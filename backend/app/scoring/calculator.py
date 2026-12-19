@@ -1,11 +1,4 @@
-# =====================================================================
-# KALKULATOR SKOR & KATEGORI RISIKO — Tugas Kaysan Nawfal
-#   Skor awal 100, penalti:
-#     - membuka file berbahaya (malware) : -15
-#     - menghapus file aman (false alarm): -5
-#     - memakai hint                     : -5
-#   Kategori: <=50 TINGGI | 51-80 SEDANG | >80 RENDAH
-# =====================================================================
+# Kalkulasi skor dan kategori risiko.
 from ..common.sanitize import ke_int
 
 SKOR_AWAL = 100

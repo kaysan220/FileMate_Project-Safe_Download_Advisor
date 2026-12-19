@@ -183,7 +183,7 @@
     border-color: var(--accent);
 }
 
-/* Kolom password + tombol mata (tampilkan/sembunyikan) di menu maintainer */
+/* Kolom password admin. */
 .password-field {
     position: relative;
 }

@@ -1,10 +1,4 @@
-# =====================================================================
-# BANK SKENARIO — Tugas Rohit Al Bukhori
-#   - muat_bank()        : membaca skenario.json
-#   - pilih_skenario()   : 1 soal acak per kategori, urutan soal & file diacak
-#   - versi_publik()     : versi skenario untuk browser (TANPA kunci jawaban)
-#   - ringkasan_bank()   : statistik jumlah skenario/file/malware per kategori
-# =====================================================================
+# Bank skenario simulasi.
 import copy
 import json
 import random
@@ -13,9 +7,7 @@ from flask import current_app
 
 KATEGORI = ("SPOOFING", "HASH", "FATIGUE")
 
-# Field yang hanya boleh diketahui server (kunci jawaban, hint berbayar,
-# ending & pembahasan). payloadStatus ikut disembunyikan karena isinya
-# langsung menyebut "Trojan..." / "Bersih". Semua dikirim lewat /decide & /hint.
+# Data rahasia skenario hanya dikirim melalui endpoint decide dan hint.
 FIELD_RAHASIA_FILE = ("isMalware", "payloadStatus")
 FIELD_RAHASIA_SKENARIO = ("hintText", "goodEnding", "badEnding", "lessonTitle", "lessonBody", "realLifeTip")
 

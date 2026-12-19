@@ -1,21 +1,4 @@
-/* =========================================================
-   ADMIN.JS — Menu Maintainer Tim Satgas (Ctrl + Shift + L) — 0% Emoji
-
-   Semua data & pengecekan password ada di SERVER (/api/admin/*):
-     GET  /api/admin/status                 -> password sudah diatur? sedang ditunda / diblokir?
-     POST /api/admin/login    {password_hash}
-     POST /api/admin/logout
-     GET  /api/admin/feedback?limit=        -> daftar masukan responden
-     GET  /api/admin/export/<scores|feedback> -> unduh CSV
-     POST /api/admin/clear/<scores|feedback>  -> kosongkan data di server
-                                                (scores juga mereset nomor peserta ke peserta-001)
-
-   Web HANYA bisa login. Membuat / mengganti / lupa password dilakukan tim
-   backend langsung di server: python backend/atur_password_admin.py
-   Browser hanya mengirim SHA-256(password), tidak pernah password asli.
-   Login berhasil -> server memberi cookie sesi (HttpOnly, tidak bisa dibaca JS).
-   Sesi habis (401) -> otomatis kembali ke form login.
-   ========================================================= */
+/* Menu admin; autentikasi dan data dikelola server. */
 
 const ADMIN_SVGS = {
     lock: `<svg class="svg-inline" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
@@ -34,12 +17,10 @@ const ADMIN_JENIS_DATA = {
     feedback: { label: 'Saran & Masukan Responden', pendek: 'Masukan', csv: 'CSV Masukan' }
 };
 
-// ---------------------------------------------------------
-// Utilitas: SHA-256 & request ke server
-// ---------------------------------------------------------
+// Hash dan request server.
 async function adminSha256Hex(teks) {
     const data = new TextEncoder().encode(String(teks));
-    // crypto.subtle hanya ada di HTTPS / localhost. Server HTTP biasa -> pakai versi JS.
+    // Gunakan fallback saat Web Crypto tidak tersedia.
     if (window.crypto && window.crypto.subtle) {
         const buf = await window.crypto.subtle.digest('SHA-256', data);
         return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -94,7 +75,7 @@ function adminSha256Fallback(bytes) {
     return H.map(x => x.toString(16).padStart(8, '0')).join('');
 }
 
-/** Mengembalikan {ok, status, body}. body = JSON dari server (atau {} jika bukan JSON). */
+/** Mengirim request admin dan mengembalikan respons terstruktur. */
 async function adminRequest(method, url, data) {
     const opsi = { method, credentials: 'same-origin', headers: {} };
     if (data !== undefined) {
@@ -115,22 +96,20 @@ function adminPesanError(hasil, cadangan) {
     return (hasil && hasil.body && hasil.body.message) || cadangan || `Terjadi kesalahan (HTTP ${hasil ? hasil.status : '?'}).`;
 }
 
-// ---------------------------------------------------------
-// Utilitas tampilan modal
-// ---------------------------------------------------------
+// Modal admin.
 function adminBukaModal(judulHtml, isiHtml) {
     const backdrop = document.getElementById('modalBackdrop');
     if (!backdrop) return false;
-    adminKosongkanPassword(); // isi lama dihapus dulu agar browser tidak menawarkan "simpan password"
+    adminKosongkanPassword(); // Hindari autofill password lama.
     document.getElementById('modalTitle').innerHTML = judulHtml;
     document.getElementById('modalContent').innerHTML = isiHtml;
     backdrop.classList.add('open');
-    // Jaga-jaga jika browser tetap menyisipkan password tersimpan saat kolom baru muncul
+    // Bersihkan autofill setelah modal muncul.
     setTimeout(adminKosongkanPassword, 30);
     return true;
 }
 
-/** Mengosongkan semua kolom password di modal (termasuk yang sedang ditampilkan sebagai teks). */
+/** Kosongkan kolom password pada modal. */
 function adminKosongkanPassword() {
     document.querySelectorAll('#modalContent .pin-input-clean').forEach(el => { el.value = ''; });
 }
@@ -157,13 +136,7 @@ function adminSetSibuk(sibuk) {
     document.querySelectorAll('#modalContent button, #modalContent input').forEach(el => { el.disabled = sibuk; });
 }
 
-// Kolom password SELALU kosong setiap menu dibuka (tidak diisi otomatis oleh browser):
-//   - autocomplete="new-password": Chrome/Edge/Firefox tidak mengisi password tersimpan
-//     (autocomplete="off" diabaikan browser untuk kolom password)
-//   - readonly sampai kolom difokus/disentuh: autofill saat kolom muncul ditolak
-//   - name acak + data-*-ignore: password manager pihak ketiga (LastPass, 1Password,
-//     Bitwarden) tidak mengenali kolom ini sebagai form login
-//   - adminKosongkanPassword() dipanggil saat modal dibuka, berganti tampilan, & ditutup
+// Cegah browser dan password manager mengisi kolom otomatis.
 function adminInputPassword(id, placeholder, onEnter) {
     const nama = `fm-${id}-${Math.random().toString(36).slice(2, 8)}`;
     return `
@@ -177,7 +150,7 @@ function adminInputPassword(id, placeholder, onEnter) {
     `;
 }
 
-// Tombol mata: tampilkan / sembunyikan isi kolom password
+// Tombol tampil/sembunyi password.
 function adminToggleLihatPassword(id, tombol) {
     const input = document.getElementById(id);
     if (!input) return;
@@ -207,9 +180,7 @@ function adminFormatDurasi(detik) {
     return `${detik} detik`;
 }
 
-// ---------------------------------------------------------
-// 1. Pintu masuk: Ctrl + Shift + L
-// ---------------------------------------------------------
+// Pintu masuk: Ctrl + Shift + L.
 function initSecretMaintainerTrigger() {
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey && e.shiftKey && (e.key === 'L' || e.key === 'l')) {
@@ -220,14 +191,14 @@ function initSecretMaintainerTrigger() {
 }
 
 async function promptMaintainerAccess() {
-    // Setiap kali menu dibuka, sesi lama ditutup -> password selalu diminta ulang.
+    // Minta login ulang setiap kali menu dibuka.
     await adminRequest('POST', '/api/admin/logout');
 
     const hasil = await adminRequest('GET', '/api/admin/status');
     const info = hasil.body.data || hasil.body;
 
     if (!hasil.ok) {
-        // 429 = sedang ditunda karena terlalu banyak password salah
+        // 429 menandakan penundaan login.
         if (hasil.status === 429) return adminTampilkanTerkunci(hasil.body);
         return adminTampilkanPesan(adminPesanError(hasil));
     }
@@ -237,7 +208,7 @@ async function promptMaintainerAccess() {
     return adminTampilkanLogin();
 }
 
-/** Modal berisi satu pesan + tombol Tutup (error server, password belum diatur, dll). */
+/** Tampilkan pesan dan tombol tutup. */
 function adminTampilkanPesan(pesan) {
     return adminBukaModal(`${ADMIN_SVGS.alert} Menu Satgas`, `
         <p style="font-size: 0.86rem; color: var(--text-secondary); line-height: 1.55;">${escapeHTML(pesan)}</p>
@@ -245,11 +216,7 @@ function adminTampilkanPesan(pesan) {
     `);
 }
 
-// ---------------------------------------------------------
-// 2. Login — satu-satunya form password di web.
-//    Password hanya bisa dibuat / diganti / di-reset oleh tim backend
-//    langsung di server (python backend/atur_password_admin.py).
-// ---------------------------------------------------------
+// Login admin.
 function adminTampilkanLogin() {
     adminBukaModal(`${ADMIN_SVGS.lock} Akses Maintainer Tim Satgas`, `
         <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
@@ -273,7 +240,7 @@ async function adminKirimLogin() {
     if (hasil.ok) return openFeedbackViewer();
 
     adminSetSibuk(false);
-    // 423 = IP ini diblokir, 429 = ditunda sementara
+    // 423 berarti diblokir; 429 berarti ditunda.
     if (hasil.status === 423 || hasil.status === 429) return adminTampilkanTerkunci(hasil.body);
     if (hasil.status === 503) return adminTampilkanPesan(adminPesanError(hasil)); // password belum diatur
     input.value = '';
@@ -281,9 +248,7 @@ async function adminKirimLogin() {
     adminTampilkanError(adminPesanError(hasil));
 }
 
-// ---------------------------------------------------------
-// 3. Ditunda (sementara) / diblokir (dibuka tim backend di server)
-// ---------------------------------------------------------
+// Status penundaan dan blokir.
 function adminTampilkanTerkunci(info) {
     info = info || {};
     const pesan = info.message || (info.blocked
@@ -296,11 +261,9 @@ function adminTampilkanTerkunci(info) {
     `);
 }
 
-// ---------------------------------------------------------
-// 4. Menu Satgas (WAJIB login) — data diambil dari server
-// ---------------------------------------------------------
+// Menu admin.
 async function adminSesiHabis(hasil) {
-    // 401 = sesi berakhir / belum login, 429 = ditunda -> sesi dicabut server
+    // 401 berarti sesi berakhir; 429 berarti login ditunda.
     if (hasil.status === 401 || hasil.status === 429) {
         showToastNotification(`<strong style="color: var(--warning);">${escapeHTML(adminPesanError(hasil))}</strong>`);
         await promptMaintainerAccess();
@@ -368,15 +331,13 @@ async function openFeedbackViewer() {
     `);
 }
 
-// "2026-12-01 14:30:05" -> "14:30:05 · 01-12-2026" (jam:menit:detik · tanggal-bulan-tahun)
+// Format waktu untuk tampilan.
 function adminFormatWaktu(teks) {
     const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(String(teks || '').trim());
     return m ? `${m[4]} · ${m[3]}-${m[2]}-${m[1]}` : String(teks || '');
 }
 
-// ---------------------------------------------------------
-// 5. Unduh CSV dari server
-// ---------------------------------------------------------
+// Unduh CSV.
 async function adminUnduhCSV(jenis) {
     let res;
     try {
@@ -406,14 +367,12 @@ async function adminUnduhCSV(jenis) {
     showToastNotification(`<strong style="color: var(--safe);">${escapeHTML(ADMIN_JENIS_DATA[jenis].csv)} berhasil diunduh.</strong>`);
 }
 
-// ---------------------------------------------------------
-// 6. Kosongkan data di server (Reset Leaderboard / Reset Masukan)
-// ---------------------------------------------------------
+// Kosongkan data.
 function adminKonfirmasiKosongkan(jenis) {
     const info = ADMIN_JENIS_DATA[jenis];
     if (!info) return;
     const lainnya = jenis === 'scores' ? ADMIN_JENIS_DATA.feedback.label : ADMIN_JENIS_DATA.scores.label;
-    // Reset Leaderboard = reset semua dari nol: skor di database dihapus + nomor peserta kembali ke peserta-001
+    // Reset leaderboard juga mengatur ulang nomor peserta.
     const isiKonfirmasi = `Apakah kamu yakin ingin menghapus seluruh data <strong>${escapeHTML(info.label)}</strong> di server?
             Data yang sudah dihapus tidak bisa dikembalikan, jadi unduh CSV-nya dulu jika masih dibutuhkan.` +
         (jenis === 'scores'
@@ -450,9 +409,7 @@ async function adminKosongkan(jenis) {
     openFeedbackViewer();
 }
 
-// ---------------------------------------------------------
-// 7. Keluar
-// ---------------------------------------------------------
+// Keluar.
 async function adminKeluar() {
     await adminRequest('POST', '/api/admin/logout');
     if (typeof closeModal === 'function') closeModal();

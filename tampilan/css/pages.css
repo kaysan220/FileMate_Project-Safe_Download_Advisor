@@ -1,6 +1,4 @@
-/* =========================================================
-   0. HELPER IKON SVG INLINE & ANIMASI GLOBAL
-   ========================================================= */
+/* Ikon SVG dan animasi global. */
 .svg-inline {
     display: inline-block;
     vertical-align: -0.18em;
@@ -28,9 +26,7 @@
     }
 }
 
-/* =========================================================
-   1. DASHBOARD IKHTISAR (dashboard.html)
-   ========================================================= */
+/* Dashboard. */
 .dash-hero {
     display: grid;
     grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
@@ -389,9 +385,7 @@
     padding: 26px;
 }
 
-/* =========================================================
-   2. INSPECTOR BERANDA & LAB SIMULASI (index.html & play.html)
-   ========================================================= */
+/* Inspektor dan simulasi. */
 .dropzone {
     border: 2px dashed var(--border-color);
     background: var(--bg-subtle);
@@ -507,9 +501,7 @@
 .ending-good { background: var(--safe-soft); border-left: 4px solid var(--safe); }
 .ending-bad { background: var(--danger-soft); border-left: 4px solid var(--danger); }
 
-/* =========================================================
-   3. FULL-SCREEN TACTICAL ENDING VARIATIONS (BAD / WARN / GOOD)
-   ========================================================= */
+/* Tampilan akhir simulasi. */
 .cyber-fullscreen-overlay {
     position: fixed;
     inset: 0;
@@ -1051,9 +1043,7 @@
     display: block;
 }
 
-/* =========================================================
-   4. PANDUAN MULTI-OS & ANIMASI INTERAKTIF (guide.html)
-   ========================================================= */
+/* Panduan multi-OS. */
 .os-switcher-bar {
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
@@ -1337,9 +1327,7 @@
     transform: translateX(0);
 }
 
-/* =========================================================
-   5. 2D FORENSIC DESK & 2D SEAL LOCK — CLEAN MATTE ENGINE
-   ========================================================= */
+/* Meja forensik. */
 .forensic-desk-wrap {
     margin: 14px 0;
     border-radius: 10px;
@@ -1519,9 +1507,7 @@
     background: var(--safe-soft);
 }
 
-/* =========================================================
-   6. 2D MECHANICAL SEAL MATCHER (SHA-256)
-   ========================================================= */
+/* Segel SHA-256. */
 .seal-desk-stage {
     position: relative;
     height: 185px;
@@ -1632,12 +1618,10 @@
     .ransom-timer-digits { font-size: 1.3rem; }
     .forensic-desk-stage { height: 220px; }
 }
-/* =========================================================
-   GUIDE — TAB iOS (iPhone): panduan ringkas tanpa terminal
-   ========================================================= */
-/* Teks bersama yang khusus komputer/terminal disembunyikan saat tab iOS aktif */
+/* Panduan iOS. */
+/* Sembunyikan instruksi terminal pada tab iOS. */
 body[data-guide-os="ios"] .hide-on-ios,
-body[data-guide-os="ios"] #realCaseCmdGenerator { display: none !important; }  /* !important: beberapa elemen punya display inline */
+body[data-guide-os="ios"] #realCaseCmdGenerator { display: none !important; }  /* Override display inline. */
 
 .ios-note {
     display: flex;
@@ -1715,7 +1699,7 @@ details.ios-why[open] summary { margin-bottom: 6px; }
 .ios-before-after { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; }
 .ios-before-after .ios-chip { font-size: 0.82rem; }
 
-/* Checklist modul 4 */
+/* Checklist modul 4. */
 .ios-progress { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; color: var(--text-muted); margin: 6px 0 10px 0; }
 .ios-progress-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--bg-subtle); border: 1px solid var(--border-color); overflow: hidden; }
 .ios-progress-fill { height: 100%; width: 0; background: var(--safe); transition: width 0.25s ease; }
@@ -1740,7 +1724,7 @@ details.ios-why[open] summary { margin-bottom: 6px; }
 .ios-check-done-msg { display: none; color: var(--safe); font-weight: 700; font-size: 0.88rem; margin: 6px 0; }
 .ios-check-done-msg.show { display: block; }
 
-/* Dua kotak berdampingan modul 5 */
+/* Grid modul 5. */
 .ios-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; }
 .ios-duo-box { border: 1px solid var(--border-color); border-top: 3px solid var(--safe); border-radius: 8px; padding: 12px 14px; background: var(--bg-subtle); font-size: 0.84rem; color: var(--text-secondary); line-height: 1.55; }
 .ios-duo-box.warn { border-top-color: var(--warning); }
@@ -1748,7 +1732,7 @@ details.ios-why[open] summary { margin-bottom: 6px; }
 .ios-duo-box.warn h4 { color: var(--warning); }
 .ios-duo-box p { margin-bottom: 6px; }
 
-/* Wizard modul 6 */
+/* Wizard modul 6. */
 .ios-wizard { border: 1px solid var(--border-color); border-radius: 10px; padding: 16px 18px; background: var(--bg-subtle); margin-top: 6px; }
 .ios-wizard-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .ios-wizard-head h4 { font-size: 0.98rem; color: var(--text-primary); }

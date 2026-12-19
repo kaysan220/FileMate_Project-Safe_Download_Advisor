@@ -1,28 +1,4 @@
-# =====================================================================
-# LAYANAN SESI SIMULASI — state sesi, penilaian keputusan, hint, skor
-#
-# Kunci jawaban (isMalware, payloadStatus, hint, ending, pembahasan)
-# hanya disimpan di server. Browser cukup mengirim keputusan
-# "open"/"delete" per file, server yang menilai & menghitung skor.
-#
-# Alur:
-#   mulai_sesi()     -> 3 skenario versi publik (tanpa kunci jawaban) + memesan nomor
-#                       peserta terkecil yang kosong (peserta-001 dst.)
-#   periksa()        -> catat file diperiksa (X-Ray / SHA-256); X-Ray mengirim bukti
-#                       forensik file ITU saja (status ancaman + payload)
-#   putuskan()       -> nilai 1 keputusan; jika 1 skenario selesai, kirim ending + pembahasan
-#   minta_hint()     -> teks hint (penalti dihitung 1x per skenario)
-#   batalkan_sesi()  -> pemain keluar sebelum selesai: sesi & nomornya dilepas
-#   selesaikan()     -> skor akhir, diagnosis per jenis, riwayat; hasil disimpan sementara
-#   ambil_hasil()    -> hasil akhir untuk ditampilkan di result.html
-#   simpan_hasil()   -> hasil yang sudah selesai disimpan 1x ke leaderboard
-#                       (nomor peserta + nama pseudo A****M, nama asli tidak disimpan)
-#   ambil_data_feedback() -> inisial & skor untuk feedback (1x per sesi)
-#
-# CATATAN DEPLOY: state disimpan di memori proses. Jalankan gunicorn
-# dengan 1 worker (boleh banyak thread), atau pindahkan ke SQLite/Redis
-# bila nanti butuh banyak worker.
-# =====================================================================
+# State simulasi disimpan di memori; gunakan satu worker Gunicorn.
 import secrets
 import threading
 import time
@@ -51,9 +27,7 @@ class SesiError(Exception):
         self.status = status
 
 
-# ---------------------------------------------------------------------
-# Utilitas internal
-# ---------------------------------------------------------------------
+# Utilitas internal.
 def _bersihkan_kedaluwarsa(sekarang):
     ttl = current_app.config["SESSION_TTL_DETIK"]
     for sid in [s for s, d in _sesi.items() if sekarang - d["mulai"] > ttl]:
@@ -143,9 +117,7 @@ def _pembahasan_skenario(data, sken):
     }
 
 
-# ---------------------------------------------------------------------
-# API layanan
-# ---------------------------------------------------------------------
+# API layanan.
 def mulai_sesi(username=""):
     skenario = scenario_mod.pilih_skenario()
     sekarang = time.time()
@@ -155,8 +127,7 @@ def mulai_sesi(username=""):
         _bersihkan_kedaluwarsa(sekarang)
         if len(_sesi) >= current_app.config["MAKS_SESI_AKTIF"]:
             raise SesiError("Server sedang penuh, coba lagi beberapa saat.", 503)
-        # Nomor peserta dipesan saat mulai (langsung tampil ke pemain). Bila pemain batal,
-        # nomor dilepas dan dipakai peserta berikutnya, jadi nomor di leaderboard tetap berurutan.
+        # Lepaskan nomor peserta jika sesi dibatalkan.
         try:
             kode_peserta = skor_repo.format_kode_peserta(skor_repo.nomor_kosong_terkecil(_nomor_terpakai()))
         except skor_repo.PesertaPenuhError as e:
@@ -167,7 +138,7 @@ def mulai_sesi(username=""):
             "mulai": sekarang,
             "skenario": {s["id"]: s for s in skenario},
             "urutan": [s["id"] for s in skenario],
-            # file_id -> data rahasia yang hanya diketahui server
+            # Data rahasia hanya disimpan di server.
             "file": {
                 f["id"]: {
                     "scenario_id": s["id"],
@@ -281,7 +252,7 @@ def selesaikan(sid):
         sken = data["skenario"][scen_id]
         salah = 0
         for f in sken["files"]:
-            # File yang belum diputuskan dianggap "dibuka" (perilaku asal klik)
+            # File yang belum diputuskan dianggap dibuka.
             outcome = _hasil_keputusan(bool(f.get("isMalware")), data["keputusan"].get(f["id"], "open"))
             if outcome == "malware_opened":
                 malware_dibuka += 1

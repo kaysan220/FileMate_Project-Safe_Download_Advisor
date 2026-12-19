@@ -1,11 +1,4 @@
-# =====================================================================
-# DATABASE SQLITE — data/filemate.db (lokasi bisa diganti lewat DB_PATH)
-#   Tabel scores (papan peringkat), feedback (masukan responden) &
-#   pengaturan (penghitung nomor peserta: peserta-001 ... peserta-999).
-#   - init_db(app) : membuat tabel bila belum ada (dipanggil sekali dari create_app)
-#   - get_db()     : satu koneksi per request (disimpan di flask.g, ditutup otomatis)
-#   Query ke tiap tabel ada di leaderboard/repository.py & feedback/repository.py.
-# =====================================================================
+# Database SQLite aplikasi.
 import os
 import sqlite3
 

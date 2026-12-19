@@ -1,14 +1,6 @@
-/* =========================================================
-   DASHBOARD.JS — Khusus page/dashboard.html
-   - Animasi scroll reveal
-   - Hero split X-Ray curtain (switchHeroEvidence dipanggil dari HTML)
-   - Statistik dashboard dari GET /api/dashboard-stats (server mati -> "–")
-   Butuh: common.js (escapeHTML), api.js (apiFetchJSON)
-   ========================================================= */
+/* Interaksi dashboard dan statistik. */
 
-// =========================================================
-// 0A. ANIMASI SCROLL REVEAL OTOMATIS PADA DASHBOARD.HTML
-// =========================================================
+// Animasi scroll reveal.
 function initDashboardScrollReveal() {
     if (!document.querySelector('.dash-hero')) return;
 
@@ -44,9 +36,7 @@ function initDashboardScrollReveal() {
     document.querySelectorAll('.scroll-reveal-init').forEach(el => observer.observe(el));
 }
 
-// =========================================================
-// 0B. HERO INTERACTIVE SPLIT-X-RAY CURTAIN (dashboard.html)
-// =========================================================
+// Hero X-Ray.
 const HERO_EVIDENCE_CASES = [
     {
         outerTitle: 'PDF DOCUMENT',
@@ -173,11 +163,9 @@ function initHeroSplitCurtain() {
     stage.addEventListener('pointerdown', (e) => updateSplit(e.clientX));
 }
 
-// =========================================================
-// STATISTIK DASHBOARD
-// =========================================================
+// Statistik dashboard.
 function hitungStatistikLokal() {
-    // Bank soal & skor hanya ada di server -> semua angka tampil "–" jika server mati
+    // Data server tidak tersedia.
     return {
         total_skenario: '–',
         total_file: '–',
