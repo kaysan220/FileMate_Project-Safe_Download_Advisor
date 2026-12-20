@@ -6,7 +6,9 @@
     <title>Lab Simulasi — FileMate</title>
     <link rel="stylesheet" href="../tampilan/css/base.css?v=6">
     <link rel="stylesheet" href="../tampilan/css/components.css?v=6">
-    <link rel="stylesheet" href="../tampilan/css/pages.css?v=6">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=10">
+    <link rel="stylesheet" href="../tampilan/css/workspace_chat.css?v=5">
+    <link rel="stylesheet" href="../tampilan/css/workspace_email.css?v=1">
 </head>
 <body>
 
@@ -34,7 +36,7 @@
 
     <main class="container">
         
-        <div class="panel" style="padding: 14px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div class="panel" id="statusPanel" style="padding: 14px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
             <div style="display: flex; gap: 24px; align-items: center; flex-wrap: wrap;">
                 <div>
                     <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">AGEN BERTUGAS</span>
@@ -60,6 +62,24 @@
                 </button>
             </div>
         </div>
+
+        <section id="workspacePanel" aria-label="Simulasi">
+            <div class="ws-bar">
+                <span id="wsWaktu"></span>
+                <span id="wsKasus"></span>
+                <strong id="wsSkor">Skor 100</strong>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="showHint()">Petunjuk (skor -5)</button>
+            </div>
+            <div class="ws-label" id="wsLabel">HP kamu</div>
+            <div class="hp" id="wsHp">
+                <div class="hp-atas" id="wsAtas"></div>
+                <div class="hp-isi" id="wsIsi" tabindex="-1"></div>
+                <div class="hp-bawah" id="wsBawah"></div>
+            </div>
+            <div class="laptop" id="wsLaptop"></div>
+            <div class="ws-suara" id="wsSuara" aria-live="polite"></div>
+            <div class="penutup" id="wsPenutup"></div>
+        </section>
 
         <div class="panel" id="sandboxPanel">
             <h2 id="caseTitle" style="font-size: 1.35rem;"></h2>
@@ -112,7 +132,9 @@
     <script src="../tampilan/js/api.js?v=9"></script>
     <script src="../tampilan/js/common.js?v=11"></script>
     <script src="../tampilan/js/forensic_desk.js?v=1"></script>
-    <script src="../tampilan/js/game.js?v=13"></script>
+    <script src="../tampilan/js/workspace_chat.js?v=5"></script>
+    <script src="../tampilan/js/workspace_email.js?v=1"></script>
+    <script src="../tampilan/js/game.js?v=15"></script>
     <script src="../tampilan/js/admin.js?v=15"></script>
 </body>
 </html>

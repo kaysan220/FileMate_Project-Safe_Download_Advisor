@@ -343,6 +343,18 @@ function switchScenario(num) {
     activeStage = num;
     const c = sessionScenarios[num];
     document.getElementById('stageIndicator').textContent = `Kasus ${num} dari 3`;
+
+    // Kasus dengan workspace digambar oleh workspace_<jenis>.js, bukan daftar file
+    const ws = c.workspace && { chat: WorkspaceChat, email: WorkspaceEmail }[c.workspace.jenis];
+    document.body.classList.toggle('mode-workspace', !!ws);
+    const panel = document.getElementById('workspacePanel');
+    panel.classList.remove('ws-selesai');
+    panel.dataset.jenis = ws ? c.workspace.jenis : '';
+    if (ws) {
+        ws.mulai(c, num, Object.keys(sessionScenarios).length);
+        return;
+    }
+
     document.getElementById('caseTitle').textContent = `Kasus ${num}: ${c.title}`;
     document.getElementById('caseStory').textContent = c.story;
     document.getElementById('folderPath').innerHTML = `${GAME_SVGS.folder} ${escapeHTML(c.path)}`;
@@ -1290,6 +1302,8 @@ function setScore(nilai) {
     currentScore = Math.max(0, Number(nilai) || 0);
     const el = document.getElementById('scoreIndicator');
     if (el) el.textContent = `${currentScore} Pts`;
+    const elWs = document.getElementById('wsSkor');
+    if (elWs) elWs.textContent = `Skor ${currentScore}`;
 }
 
 function nextScenario() {

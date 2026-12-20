@@ -104,6 +104,13 @@ async function initResultPage() {
     } else if (mistakes.FATIGUE > 0) {
         diag = "Kamu mengalami penurunan ketelitian (Awareness Fatigue) saat memeriksa banyak file sekaligus.";
     }
+    // Menebak tanpa memeriksa tidak mengurangi skor, hanya dicatat di sini
+    const impulsif = Number(mistakes.IMPULSIVE) || 0;
+    if (impulsif > 0) {
+        const catatan = `${impulsif} file kamu putuskan tanpa diperiksa.`;
+        const tanpaSalah = !(mistakes.SPOOFING > 0 || mistakes.HASH > 0 || mistakes.FATIGUE > 0);
+        diag = tanpaSalah ? `Keputusanmu tepat, tapi ${catatan}` : `${diag} Selain itu, ${catatan}`;
+    }
     document.getElementById('diagnosisText').textContent = diag;
 
     const historyLog = Array.isArray(r.history) ? r.history : [];

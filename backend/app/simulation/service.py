@@ -35,7 +35,8 @@ from ..scoring.calculator import kategori_risiko, nilai
 from . import scenario as scenario_mod
 
 AKSI_VALID = ("open", "delete")
-ALAT_PERIKSA = ("xray", "hash")
+# properti = fakta file tanpa vonis; sumber = mengecek pengirim atau bertanya ke orangnya
+ALAT_PERIKSA = ("xray", "hash", "properti", "sumber")
 JENIS_KESALAHAN = ("SPOOFING", "HASH", "FATIGUE", "IMPULSIVE")
 
 _sesi = {}   # sid -> state sesi yang sedang dimainkan
@@ -196,7 +197,7 @@ def periksa(sid, file_id, alat):
     """Mencatat bahwa file diperiksa. Bukti X-Ray hanya dikirim untuk file yang diperiksa,
     jadi kunci jawaban tidak pernah terkirim sekaligus di awal sesi."""
     if alat not in ALAT_PERIKSA:
-        raise SesiError("Alat pemeriksa harus 'xray' atau 'hash'.")
+        raise SesiError("Alat pemeriksa harus salah satu dari: " + ", ".join(ALAT_PERIKSA) + ".")
     file_id = str(file_id or "")
     with _kunci:
         data = _ambil(sid)
@@ -204,12 +205,15 @@ def periksa(sid, file_id, alat):
         if info is None:
             raise SesiError("File tidak ada di sesi ini.", 404)
         data["diperiksa"].add(file_id)
+        sken = data["skenario"][info["scenario_id"]]
 
     hasil = {"file_id": file_id, "tool": alat, "inspected": True}
     if alat == "xray":
         hasil.update({"is_threat": info["isMalware"], "payload_status": info["payloadStatus"]})
+    elif alat == "properti":
+        file = next(f for f in sken["files"] if f["id"] == file_id)
+        hasil.update(scenario_mod.bukti_file(file))
     return hasil
-
 
 def putuskan(sid, file_id, aksi):
     if aksi not in AKSI_VALID:

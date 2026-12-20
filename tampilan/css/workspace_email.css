@@ -1,0 +1,196 @@
+/* =========================================================
+   WORKSPACE_EMAIL.CSS — Kasus email di laptop
+   Semua warna dari base.css, jadi mode terang dan gelap ikut otomatis.
+   Lembar bawah, .fakta, .pilihan, .tombol-baris, dan .avatar
+   memakai gaya dari workspace_chat.css.
+   ========================================================= */
+
+/* ---------- Bentuk laptop ---------- */
+.laptop {
+    position: relative;
+    display: none;
+    flex-direction: column;
+    width: 100%;
+    max-width: 980px;
+    height: clamp(520px, calc(100vh - 250px), 680px);
+    margin: 0 auto;
+    overflow: hidden;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+}
+#workspacePanel[data-jenis="email"]:not(.ws-selesai) .laptop { display: flex; }
+#workspacePanel[data-jenis="email"] .ws-bar { max-width: 980px; }
+.laptop button { font-family: inherit; color: inherit; cursor: pointer; }
+.laptop button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.laptop-atas {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.86rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+.laptop-atas strong { color: var(--text-primary); }
+
+.surat {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(240px, 34%) 1fr;
+}
+
+/* ---------- Kotak masuk ---------- */
+.surat-daftar {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-right: 1px solid var(--border-color);
+}
+.surat-daftar h3 { font-size: 1.1rem; padding: 14px 16px 8px; }
+.surat-daftar ul { list-style: none; margin: 0; padding: 0; }
+.surat-baris {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 12px 16px;
+    border: 0;
+    border-top: 1px solid var(--border-color);
+    background: none;
+    text-align: left;
+}
+.surat-baris:hover { background: var(--bg-subtle); }
+.surat-baris.aktif { background: var(--bg-hover); box-shadow: inset 3px 0 0 var(--accent); }
+.surat-atas { display: flex; justify-content: space-between; gap: 8px; }
+.surat-atas strong { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.surat-atas span { flex-shrink: 0; font-size: 0.8rem; color: var(--text-muted); }
+.surat-subjek {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.surat-baris.belum .surat-atas strong,
+.surat-baris.belum .surat-subjek { font-weight: 700; color: var(--text-primary); }
+.surat-klip { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; color: var(--text-muted); }
+.surat-baris.muncul { animation: suratMasuk 0.25s ease-out; }
+@keyframes suratMasuk { from { opacity: 0; transform: translateY(-8px); } }
+
+/* ---------- Isi email ---------- */
+.surat-baca {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 20px 24px 28px;
+}
+.surat-baca:focus { outline: none; }
+.surat-baca h3 { font-size: 1.3rem; line-height: 1.3; margin-bottom: 14px; text-wrap: balance; }
+.surat-baca h3:focus { outline: none; }
+.surat-kosong {
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: var(--text-muted);
+}
+.surat-kembali {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    margin: -8px 0 8px -8px;
+    padding: 0 10px 0 4px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-size: 0.92rem;
+}
+.surat-kembali:hover { background: var(--bg-subtle); }
+
+.pengirim {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border-color);
+}
+.pengirim-teks { flex: 1; min-width: 0; }
+.pengirim-nama {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    margin-left: -6px;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    font-weight: 700;
+    font-size: 1rem;
+}
+.pengirim-nama:hover { background: var(--bg-subtle); }
+.pengirim-nama svg { transition: transform 0.15s; }
+.pengirim-nama[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pengirim-alamat { display: block; font-size: 0.9rem; color: var(--text-primary); overflow-wrap: anywhere; }
+.pengirim-ket { display: block; font-size: 0.82rem; color: var(--text-muted); }
+.surat-isi p { margin-bottom: 12px; line-height: 1.6; }
+
+.lampiran {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+    min-height: 52px;
+    margin-top: 8px;
+    padding: 8px 14px 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-surface);
+    text-align: left;
+}
+.lampiran:hover { background: var(--bg-subtle); border-color: var(--accent); }
+.lampiran:disabled { cursor: default; color: var(--text-muted); border-color: var(--border-color); background: var(--bg-subtle); }
+.lampiran svg { flex-shrink: 0; }
+.lampiran > span { min-width: 0; overflow-wrap: anywhere; }
+.lampiran span span { display: block; font-size: 0.8rem; color: var(--text-muted); }
+
+/* Di laptop, lembar pilihan tampil sebagai dialog di tengah */
+.laptop .lembar-latar { align-items: center; justify-content: center; padding: 20px; }
+.laptop .lembar { max-width: 440px; border-radius: 14px; }
+
+/* ---------- Bilah bawah setelah semua lampiran diputuskan ---------- */
+.surat-bawah {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-subtle);
+    flex-shrink: 0;
+}
+.surat-bawah:empty { display: none; }
+.surat-bawah p { font-size: 0.92rem; color: var(--text-secondary); }
+
+/* ---------- Layar sempit: satu kolom, seperti aplikasi email di HP ---------- */
+@media (max-width: 640px) {
+    .laptop { height: clamp(480px, calc(100vh - 110px), 760px); box-shadow: none; }
+    .laptop-atas span:last-child { display: none; }
+    .surat { grid-template-columns: 1fr; }
+    .surat-daftar { border-right: 0; }
+    .laptop.baca .surat-daftar,
+    .laptop:not(.baca) .surat-baca { display: none; }
+    .surat-kembali { display: inline-flex; }
+    .surat-baca { padding: 16px 16px 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .surat-baris.muncul { animation: none; }
+    .pengirim-nama svg { transition: none; }
+}

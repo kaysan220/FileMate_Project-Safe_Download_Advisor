@@ -49,7 +49,7 @@ from backend.app.common import kiriman, waktu  # noqa: E402
 from backend.app.common.sanitize import sanitasi_teks_csv, sensor_nama  # noqa: E402
 from backend.app.feedback import repository as feedback_repo  # noqa: E402
 from backend.app.leaderboard import repository as skor_repo  # noqa: E402
-from backend.app.scoring.calculator import kategori_risiko, nilai  # noqa: E402
+from backend.app.scoring.calculator import kategori_risiko, kategori_risiko_file, nilai, nilai_risiko_file  # noqa: E402
 from backend.app.simulation import linux_utils, service  # noqa: E402
 
 SKENARIO_JSON = os.path.join(ROOT, "data", "skenario.json")
@@ -284,16 +284,32 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(len(data["scenarios"]), 3)
         self.assertEqual(data["current_score"], 100)
         teks = json.dumps(data)
-        for rahasia in ("isMalware", "payloadStatus", "hintText", "goodEnding", "badEnding",
-                        "lessonTitle", "lessonBody", "realLifeTip"):
+        for rahasia in ("isMalware", "payloadStatus", "fakta", "sumberResmi", "jenisDiaku", "hintText",
+                        "goodEnding", "badEnding", "lessonTitle", "lessonBody", "realLifeTip"):
             self.assertNotIn(rahasia, teks)
         # field yang dibutuhkan tampilan game.js tetap ada
         for s in data["scenarios"]:
             self.assertTrue({"id", "type", "title", "story", "path", "hintAuthor", "files"} <= set(s))
             for f in s["files"]:
+                if "workspace" in s:   # bukti file baru dikirim setelah pemain mengecek
+                    self.assertEqual(set(f), {"id", "shownName", "size"})
+                    continue
                 self.assertTrue({"id", "shownName", "realName", "fakeExt", "realExt", "mime",
                                  "magicBytes", "perm", "size", "hash", "expectedHash"} <= set(f))
 
+    def test_urutan_kasus_tetap(self):
+        jenis = [s["type"] for s in self.mulai_sesi()["scenarios"]]
+        self.assertEqual(jenis, ["FATIGUE", "SPOOFING", "HASH"])
+
+    def test_properti_dan_sumber_tanpa_vonis(self):
+        sid = self.mulai_sesi()["session_id"]
+        r = self.sesi(sid, "inspect", {"file_id": "cu1_apk", "tool": "properti"}).get_json()["data"]
+        self.assertEqual((r["real_name"][-4:], r["file_type"]), (".apk", "Aplikasi Android"))
+        self.assertNotIn("is_threat", r)
+        self.assertNotIn("payload_status", r)
+        r = self.sesi(sid, "inspect", {"file_id": "cu1_apk", "tool": "sumber"}).get_json()["data"]
+        self.assertEqual(set(r), {"file_id", "tool", "inspected"})
+        
     def test_inspect_xray_hanya_untuk_file_yang_diperiksa(self):
         data = self.mulai_sesi()
         sid, f = data["session_id"], data["scenarios"][0]["files"][0]
@@ -653,6 +669,90 @@ class TesLogika(unittest.TestCase):
         self.assertEqual(len(sanitasi_teks_csv("x" * 400)), 300)
 
 
+class TesAturanRisiko(unittest.TestCase):
+    JEBAKAN = {"cu1_apk", "ek1_f4", "ek1_f5", "bt1_f1"}
+
+    @classmethod
+    def setUpClass(cls):
+        with open(SKENARIO_JSON, encoding="utf-8") as f:
+            bank = json.load(f)
+        cls.file = {fl["id"]: fl for daftar in bank.values() for s in daftar for fl in s["files"]}
+
+    def status(self, hasil):
+        return {a["nama"]: a["status"] for a in hasil["aturan"]}
+
+    def test_skor_tiap_file_di_skenario(self):
+        for fid, fl in self.file.items():
+            with self.subTest(file=fid):
+                hasil = nilai_risiko_file(fl)
+                if fid in self.JEBAKAN:
+                    harapan = (7, "TINGGI")
+                elif fid == "ek1_f1":
+                    harapan = (1, "RENDAH")
+                else:
+                    harapan = (0, "RENDAH")
+                self.assertEqual((hasil["skor"], hasil["kategori"]), harapan)
+
+    def test_hasil_tinggi_sama_dengan_label_ismalware(self):
+        self.assertEqual(len(self.file), 9)
+        for fid, fl in self.file.items():
+            with self.subTest(file=fid):
+                self.assertEqual(nilai_risiko_file(fl)["kategori"] == "TINGGI", fl["isMalware"])
+
+    def test_isi_aturan_urut_dan_lengkap(self):
+        hasil = nilai_risiko_file(self.file["bt1_f1"])
+        self.assertEqual([a["nama"] for a in hasil["aturan"]], ["sumber", "jenis", "checksum", "konteks"])
+        self.assertEqual([a["bobot"] for a in hasil["aturan"]], [2, 4, 4, 1])
+        self.assertEqual(self.status(hasil), {"sumber": "cocok", "jenis": "tidak",
+                                              "checksum": "cocok", "konteks": "cocok"})
+        for a in hasil["aturan"]:
+            self.assertTrue(a["alasan"])
+
+    def test_batas_kategori_risiko_file(self):
+        for skor, harapan in ((0, "RENDAH"), (1, "RENDAH"), (2, "SEDANG"), (3, "SEDANG"),
+                              (4, "TINGGI"), (11, "TINGGI")):
+            with self.subTest(skor=skor):
+                self.assertEqual(kategori_risiko_file(skor), harapan)
+
+    def test_fakta_kosong_tidak_error(self):
+        for fl in ({}, None, {"fakta": {}}, {"fakta": None, "realExt": ".pdf"}):
+            with self.subTest(file=fl):
+                hasil = nilai_risiko_file(fl)
+                self.assertEqual((hasil["skor"], hasil["kategori"]), (0, "RENDAH"))
+                self.assertEqual(self.status(hasil), {"sumber": "belum_bisa_dibuktikan",
+                                                      "jenis": "belum_bisa_dibuktikan",
+                                                      "checksum": "belum_bisa_dibuktikan",
+                                                      "konteks": "tidak"})
+
+    def test_tanpa_kode_resmi_checksum_dilewati(self):
+        fl = dict(self.file["cu1_apk"], expectedHash=None)
+        hasil = nilai_risiko_file(fl)
+        self.assertEqual(self.status(hasil)["checksum"], "belum_bisa_dibuktikan")
+        self.assertEqual(hasil["skor"], 7)
+        fl["expectedHash"] = fl["hash"].upper()   # huruf besar tetap dianggap kode yang sama
+        self.assertEqual(self.status(nilai_risiko_file(fl))["checksum"], "tidak")
+
+    def test_konteks_lebih_dari_satu_tetap_bobot_1(self):
+        fakta = {"sumber": "a.example", "sumberResmi": "a.example", "jenisDiaku": "Dokumen",
+                 "konteks": ["diminta cepat", "jatuh tempo hari ini", "jangan bilang siapa-siapa"]}
+        hasil = nilai_risiko_file({"fakta": fakta, "realExt": ".pdf"})
+        self.assertEqual((hasil["skor"], hasil["kategori"]), (1, "RENDAH"))
+        fakta["konteks"] = ["", "   "]
+        self.assertEqual(nilai_risiko_file({"fakta": fakta, "realExt": ".pdf"})["skor"], 0)
+
+    def test_sumber_beda_huruf_atau_spasi_dianggap_sama(self):
+        fakta = {"sumber": "  Dewi@SinarJaya.EXAMPLE ", "sumberResmi": "dewi@sinarjaya.example",
+                 "jenisDiaku": " dokumen ", "konteks": []}
+        hasil = nilai_risiko_file({"fakta": fakta, "realExt": ".PDF"})
+        self.assertEqual(self.status(hasil)["sumber"], "tidak")
+        self.assertEqual(self.status(hasil)["jenis"], "tidak")
+        self.assertEqual(hasil["skor"], 0)
+
+    def test_alamat_mirip_tetap_dianggap_beda(self):
+        hasil = nilai_risiko_file(self.file["ek1_f4"])
+        self.assertEqual(self.status(hasil)["sumber"], "cocok")
+
+
 class TesCapWaktu(unittest.TestCase):
     def test_pisah_cap_waktu(self):
         self.assertEqual(waktu.pisah_cap_waktu("2026-12-01 14:30:05"), ("14:30:05", "01-12-2026"))
@@ -702,6 +802,27 @@ class TesDataSinkron(unittest.TestCase):
         hasil = subprocess.run(["node", "-e", skrip, TEAM_DATA_JS], capture_output=True,
                                text=True, encoding="utf-8", timeout=30, check=True)
         self.assertEqual(json.loads(hasil.stdout), ["object", "undefined"])
+
+    def test_workspace_email_lengkap(self):
+        s = next(x for x in self.bank["FATIGUE"] if x["id"] == "email_kantor_01")
+        w = s["workspace"]
+        self.assertEqual(w["jenis"], "email")
+        lampiran = [e["file"] for e in w["email"] if e.get("file")]
+        # tiap file skenario jadi lampiran tepat satu email, supaya semuanya bisa diputuskan
+        self.assertEqual(sorted(lampiran), sorted(f["id"] for f in s["files"]))
+        self.assertEqual(len({e["id"] for e in w["email"]}), len(w["email"]))
+        for e in w["email"]:
+            with self.subTest(email=e["id"]):
+                self.assertTrue({"id", "nama", "alamat", "subjek", "jam", "isi"} <= set(e))
+                self.assertTrue(e["alamat"].endswith(".example"))
+                if e.get("datangSetelah"):
+                    self.assertLess(e["datangSetelah"], len(lampiran))
+        # alamat yang ditampilkan sama dengan fakta yang dinilai server
+        sumber = {f["id"]: f["fakta"]["sumber"] for f in s["files"]}
+        for e in w["email"]:
+            if e.get("file"):
+                self.assertEqual(e["alamat"], sumber[e["file"]])
+        self.assertTrue(w["kasusNyata"]["url"].startswith("https://"))
 
     def test_skenario_hash_punya_kode_resmi(self):
         # Skenario HASH meminta pemain mencocokkan kode SHA-256 resmi: file aman = cocok,
