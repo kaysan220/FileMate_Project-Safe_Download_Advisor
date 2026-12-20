@@ -6,7 +6,7 @@
      /inspect "sumber"   -> pemain mengecek pengirim atau bertanya ke orangnya
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
    Memakai dari common.js: escapeHTML.
-   Dari game.js: currentScore, sessionRequest, withGameLock, setScore, nextScenario.
+   Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tampilkanPenutupKasus.
    ========================================================= */
 const WorkspaceChat = (() => {
     let k = null;        // keadaan kasus yang sedang dimainkan
@@ -58,11 +58,6 @@ const WorkspaceChat = (() => {
         el('wsSkor').textContent = `Skor ${currentScore}`;
         el('wsLabel').textContent = 'HP kamu';
         el('workspacePanel').classList.remove('ws-selesai');
-        el('wsPenutup').innerHTML = '';
-        el('wsPenutup').onclick = e => {
-            const t = e.target.closest('[data-aksi]');
-            if (t) jalankan(t.dataset.aksi, t.dataset.id);
-        };
         el('wsHp').onclick = e => {
             if (e.target.id === 'wsLembar') return jalankan('tutup');   // klik di luar lembar
             const t = e.target.closest('[data-aksi]');
@@ -367,7 +362,7 @@ const WorkspaceChat = (() => {
     function penutup() {
         k.layar = 'penutup';   // pesan yang masih masuk tidak menggambar ulang HP
         tutupLembar(false);
-        const a = k.akhir, n = k.w.kasusNyata;
+        const a = k.akhir;
         const tanda = [
             ['Ini beneran dari dia?', 'Nomornya nggak tersimpan, dan akunnya baru dibuat 3 hari lalu.', k.cek.sumber, 'sumber'],
             ['Ini beneran undangan?', 'Nama lengkapnya berakhiran .apk. Itu aplikasi, bukan dokumen.', k.cek.jenis, 'jenis file'],
@@ -377,26 +372,10 @@ const WorkspaceChat = (() => {
         if (k.kena) cerita.push(k.uangTerkirim ? 'Ibu sempat mentransfer uangnya.' : 'Teleponmu datang sebelum Ibu mentransfer uangnya.');
         if (file(k.w.fileAsli).aksi === 'delete') cerita.push('Kamu juga menghapus undangan yang asli, jadi skormu berkurang 5.');
         if (k.diputuskanTanpaCek) cerita.push(`${k.diputuskanTanpaCek} file kamu putuskan tanpa diperiksa.`);
-        const berita = n && /^https:\/\//.test(n.url) ? `
-            <div class="kasus-nyata">
-                <h3>Ini pernah terjadi</h3>
-                <p>${escapeHTML(n.teks)} <a href="${escapeHTML(n.url)}" target="_blank" rel="noopener noreferrer">Baca di ${escapeHTML(n.sumber)}</a></p>
-                <small>Nama dan urutan waktu di simulasi ini disederhanakan.</small>
-            </div>` : '';
-        el('wsPenutup').innerHTML = `
-            <h2 tabindex="-1" id="wsPenutupJudul">${escapeHTML(a.lesson_title || 'Kasus selesai')}</h2>
-            <p>${cerita.filter(Boolean).map(escapeHTML).join(' ')}</p>
-            <h3>Tanda yang bisa kamu cek</h3>
-            <ul class="tanda">${tanda.map(([tanya, fakta, sudah, aturan]) => `
-                <li><strong>${tanya}</strong><span>${fakta}</span><br>
-                    <em class="${sudah ? 'ya' : 'tidak'}">${sudah ? 'Sudah kamu cek' : 'Terlewat'}</em> <span>(aturan ${aturan})</span></li>`).join('')}
-            </ul>
-            ${a.real_life_tip ? `<h3>Di dunia nyata</h3><p>${escapeHTML(a.real_life_tip)}</p>` : ''}
-            ${berita}
-            ${tombol('lanjut', 'Lanjut', 'primary')}`;
-        el('workspacePanel').classList.add('ws-selesai');
-        window.scrollTo({ top: el('workspacePanel').offsetTop - 80 });
-        el('wsPenutupJudul').focus({ preventScroll: true });
+        tampilkanPenutupKasus({
+            judul: a.lesson_title, cerita, kelompok: [{ tanda }],
+            tips: a.real_life_tip, berita: k.w.kasusNyata
+        });
     }
 
     // ---------------------------------------------------------
@@ -517,8 +496,6 @@ const WorkspaceChat = (() => {
         telepon() { adeganTelepon(); },
         login() { adeganLogin(); },
         besok() { besoknya(); },
-        // nextScenario() memakai withGameLock sendiri, jadi dijalankan setelah kunci ini lepas
-        lanjut() { setTimeout(nextScenario, 0); },
 
         async properti() {
             const f = file(k.fileAktif);

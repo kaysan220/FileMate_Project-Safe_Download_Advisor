@@ -1306,6 +1306,35 @@ function setScore(nilai) {
     if (elWs) elWs.textContent = `Skor ${currentScore}`;
 }
 
+// Dipakai workspace_chat.js dan workspace_email.js; semua teks di-escape di sini
+function tampilkanPenutupKasus({ judul, cerita, kelompok, tips, berita }) {
+    const wadah = document.getElementById('wsPenutup');
+    const kartuBerita = berita && /^https:\/\//.test(berita.url) ? `
+        <div class="kasus-nyata">
+            <h3>Ini pernah terjadi</h3>
+            <p>${escapeHTML(berita.teks)} <a href="${escapeHTML(berita.url)}" target="_blank" rel="noopener noreferrer">Baca di ${escapeHTML(berita.sumber)}</a></p>
+            <small>Nama dan urutan waktu di simulasi ini disederhanakan.</small>
+        </div>` : '';
+    wadah.innerHTML = `
+        <h2 tabindex="-1" id="wsPenutupJudul">${escapeHTML(judul || 'Kasus selesai')}</h2>
+        <p>${cerita.filter(Boolean).map(escapeHTML).join(' ')}</p>
+        <h3>Tanda yang bisa kamu cek</h3>
+        ${kelompok.map(g => `
+            ${g.judul ? `<h4>${escapeHTML(g.judul)}</h4>` : ''}
+            <ul class="tanda">${g.tanda.map(([tanya, fakta, sudah, aturan]) => `
+                <li><strong>${escapeHTML(tanya)}</strong><span>${escapeHTML(fakta)}</span><br>
+                    <em class="${sudah ? 'ya' : 'tidak'}">${sudah ? 'Sudah kamu cek' : 'Terlewat'}</em> <span>(aturan ${escapeHTML(aturan)})</span></li>`).join('')}
+            </ul>`).join('')}
+        ${tips ? `<h3>Di dunia nyata</h3><p>${escapeHTML(tips)}</p>` : ''}
+        ${kartuBerita}
+        <button type="button" class="btn btn-primary" data-aksi="lanjut">Lanjut</button>`;
+    wadah.onclick = e => { if (e.target.closest('[data-aksi="lanjut"]')) nextScenario(); };
+    const panel = document.getElementById('workspacePanel');
+    panel.classList.add('ws-selesai');
+    window.scrollTo({ top: panel.offsetTop - 80 });
+    document.getElementById('wsPenutupJudul').focus({ preventScroll: true });
+}
+
 function nextScenario() {
     if (!ensureSessionStarted()) return;
     const currentFiles = sessionScenarios[activeStage].files;

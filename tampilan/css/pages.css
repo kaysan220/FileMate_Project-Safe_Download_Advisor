@@ -1804,6 +1804,7 @@ details.ios-why[open] summary { margin-bottom: 6px; }
 .penutup h2:focus { outline: none; }
 .penutup > p { color: var(--text-secondary); margin-bottom: 8px; }
 .penutup h3 { font-size: 1.05rem; margin: 26px 0 4px; }
+.penutup h4 { font-size: 0.95rem; margin: 18px 0 2px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .tanda { list-style: none; padding: 0; margin: 0; }
 .tanda li { padding: 12px 0; border-top: 1px solid var(--border-color); }
 .tanda strong { display: block; }

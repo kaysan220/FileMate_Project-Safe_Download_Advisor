@@ -163,6 +163,57 @@
 .laptop .lembar-latar { align-items: center; justify-content: center; padding: 20px; }
 .laptop .lembar { max-width: 440px; border-radius: 14px; }
 
+/* ---------- Tanya langsung ---------- */
+.surat-tanya { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-color); }
+.surat-tanya-judul { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 2px; }
+.surat-tanya p:not(.surat-tanya-judul) { line-height: 1.5; }
+.tanya-isi {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--bg-subtle);
+}
+.tanya-isi .gelembung { max-width: 90%; }
+
+/* ---------- Notifikasi chat kantor ---------- */
+.notif-laptop {
+    position: absolute;
+    top: 50px;
+    right: 12px;
+    z-index: 6;
+    width: min(320px, calc(100% - 24px));
+    padding: 12px 14px;
+    background: var(--bg-hover);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+    font-size: 0.9rem;
+    line-height: 1.45;
+    animation: notifMasuk 0.22s ease-out;
+}
+.notif-laptop strong { display: block; font-size: 0.82rem; color: var(--text-secondary); }
+@keyframes notifMasuk { from { opacity: 0; transform: translateY(-12px); } }
+
+/* ---------- Akibat: berkas di folder bersama ---------- */
+.folder-bersama { list-style: none; margin: 10px 0 0; padding: 0; }
+.folder-bersama li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 12px;
+    padding: 9px 0;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.9rem;
+}
+.folder-bersama li span:first-child { flex: 1 1 13em; min-width: 0; overflow-wrap: anywhere; }
+.folder-bersama li span:last-child { flex-shrink: 0; color: var(--text-muted); }
+.folder-bersama li span.rusak { color: var(--warning); font-weight: 600; }
+/* --warning terlalu pucat untuk teks kecil di latar putih */
+:root[data-theme="light"] .folder-bersama li span.rusak { color: #B45309; }
+.laptop .tombol-baris { flex-wrap: wrap; }
+
 /* ---------- Bilah bawah setelah semua lampiran diputuskan ---------- */
 .surat-bawah {
     display: flex;
@@ -191,6 +242,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .surat-baris.muncul { animation: none; }
+    .surat-baris.muncul, .notif-laptop { animation: none; }
     .pengirim-nama svg { transition: none; }
 }

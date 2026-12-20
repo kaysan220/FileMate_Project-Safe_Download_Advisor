@@ -817,6 +817,10 @@ class TesDataSinkron(unittest.TestCase):
                 self.assertTrue(e["alamat"].endswith(".example"))
                 if e.get("datangSetelah"):
                     self.assertLess(e["datangSetelah"], len(lampiran))
+                if e.get("file"):   # tiap lampiran bisa dibuktikan dengan bertanya langsung
+                    self.assertTrue(all(e["tanya"].get(x) for x in ("ke", "lewat", "pesan", "jawab")))
+        for d in w.get("desakan", []):
+            self.assertTrue(d["teks"] and d["dari"] and 0 < d["setelah"] < len(lampiran))
         # alamat yang ditampilkan sama dengan fakta yang dinilai server
         sumber = {f["id"]: f["fakta"]["sumber"] for f in s["files"]}
         for e in w["email"]:

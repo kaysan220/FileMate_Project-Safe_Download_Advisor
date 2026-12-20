@@ -6,7 +6,7 @@
      /inspect "sumber"   -> pemain membuka alamat lengkap pengirim
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
    Memakai dari common.js: escapeHTML.
-   Dari game.js: currentScore, sessionRequest, withGameLock, setScore, nextScenario.
+   Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tampilkanPenutupKasus.
    ========================================================= */
 const WorkspaceEmail = (() => {
     let k = null;        // keadaan kasus yang sedang dimainkan
@@ -20,10 +20,12 @@ const WorkspaceEmail = (() => {
     const el = id => document.getElementById(id);
     const file = id => k.kasus.files.find(f => f.id === id);
     const surat = id => k.surat.find(s => s.id === id);
+    const kapital = t => t.charAt(0).toUpperCase() + t.slice(1);
     const inisial = nama => (/^[A-Za-z]/.test(nama) ? nama[0].toUpperCase() : '?');
     const tombol = (aksi, teks, jenis = 'ghost', id = '') =>
         `<button type="button" class="btn btn-${jenis}" data-aksi="${aksi}"${id ? ` data-id="${escapeHTML(id)}"` : ''}>${teks}</button>`;
     const tampil = s => !s.datangSetelah || s.sudahDatang;
+    const harusMemilih = () => !!el('weFolder');   // adegan akibat menunggu pilihan pemain
     const tunggu = ms => {
         const n = nomorMain;
         return new Promise(ok => setTimeout(() => { if (n === nomorMain) ok(); }, ms));
@@ -50,8 +52,10 @@ const WorkspaceEmail = (() => {
             kasus, w,
             surat: w.email.map(s => ({ ...s, dibaca: !!s.dibaca, alamatTerlihat: false, sudahDatang: false, segar: false })),
             aktif: null, fileAktif: null, fokusLama: null,
-            cek: Object.fromEntries(kasus.files.map(f => [f.id, { sumber: false, jenis: false }])),
-            diputuskanTanpaCek: 0, akhir: null
+            cek: Object.fromEntries(kasus.files.map(f => [f.id, { sumber: false, jenis: false, tanya: false }])),
+            desakan: (w.desakan || []).map(d => ({ ...d, terkirim: false })),
+            diputuskanTanpaCek: 0, akhir: null,
+            akibat: null   // null, 'berjalan', 'dihentikan', atau 'menyebar'
         };
         el('wsWaktu').textContent = w.waktu || '';
         el('wsKasus').textContent = `Kasus ${nomor} dari ${total}`;
@@ -67,12 +71,12 @@ const WorkspaceEmail = (() => {
             </div>
             <div class="surat-bawah" id="weBawah"></div>`;
         el('wsLaptop').onclick = e => {
-            if (e.target.id === 'weLembar') return jalankan('tutup');   // klik di luar dialog
+            if (e.target.id === 'weLembar') return harusMemilih() ? null : jalankan('tutup');   // klik di luar dialog
             const t = e.target.closest('[data-aksi]');
             if (t && !t.disabled) jalankan(t.dataset.aksi, t.dataset.id);
         };
         el('wsLaptop').onkeydown = e => {
-            if (e.key === 'Escape' && el('weLembar')) { e.preventDefault(); tutupLembar(); }
+            if (e.key === 'Escape' && el('weLembar') && !harusMemilih()) { e.preventDefault(); tutupLembar(); }
         };
         gambarDaftar();
         gambarBaca();
@@ -126,7 +130,22 @@ const WorkspaceEmail = (() => {
             </div>
             <div class="surat-isi">${s.isi.map(p => `<p>${escapeHTML(p)}</p>`).join('')}</div>
             ${f ? `<button type="button" class="lampiran" data-aksi="file" data-id="${escapeHTML(f.id)}" ${f.status ? 'disabled' : ''}>
-                ${IKON_FILE}<span>${escapeHTML(f.shownName)}<span>${escapeHTML(ketLampiran(f))}</span></span></button>` : ''}`;
+                ${IKON_FILE}<span>${escapeHTML(f.shownName)}<span>${escapeHTML(ketLampiran(f))}</span></span></button>` : ''}
+            ${f && s.tanya ? bagianTanya(s, f) : ''}`;
+    }
+
+    function bagianTanya(s, f) {
+        const t = s.tanya;
+        if (s.ditanya) {
+            return `<div class="surat-tanya">
+                <p class="surat-tanya-judul">Kamu tanya ${escapeHTML(t.ke)} lewat ${escapeHTML(t.lewat)}</p>
+                <p>"${escapeHTML(t.jawab)}"</p>
+            </div>`;
+        }
+        if (f.status) return '';
+        return `<div class="surat-tanya">
+            ${tombol('tanya', `Tanya ${escapeHTML(t.ke)} lewat ${escapeHTML(t.lewat)}`, 'ghost', s.id)}
+        </div>`;
     }
 
     // ---------- Dialog (pilihan lampiran, properti, konfirmasi) ----------
@@ -166,6 +185,7 @@ const WorkspaceEmail = (() => {
         if (!data) return null;
         if (!f.inspected) k.diputuskanTanpaCek++;
         f.aksi = aksiFile;
+        f.jebakan = data.is_malware;   // baru diketahui setelah diputuskan, dipakai penutup
         // nextScenario() di game.js mengecek f.status
         f.status = { malware_opened: 'INFECTED', false_alarm: 'FALSE_ALARM' }[data.outcome]
             || (aksiFile === 'open' ? 'OPENED_SAFE' : 'QUARANTINED_CORRECT');
@@ -180,12 +200,12 @@ const WorkspaceEmail = (() => {
     }
 
     async function setelahKeputusan() {
-        if (k.akhir) {
-            el('weBawah').innerHTML = `<p>Semua lampiran sudah kamu putuskan.</p>${tombol('lanjut', 'Lanjut', 'primary')}`;
-            el('wsSuara').textContent = 'Semua lampiran sudah kamu putuskan. Tombol Lanjut ada di bawah.';
-            return;
-        }
+        if (k.akhir) return tawarkanPenutup();
         const sudah = k.kasus.files.filter(f => f.status).length;
+        for (const d of k.desakan.filter(x => !x.terkirim && sudah >= x.setelah)) {
+            d.terkirim = true;
+            tunggu(1200).then(() => notif(d.dari, d.teks));
+        }
         const datang = k.surat.filter(s => s.datangSetelah && !s.sudahDatang && sudah >= s.datangSetelah);
         for (const s of datang) {
             s.sudahDatang = true;   // ditandai dulu supaya tidak datang dua kali
@@ -196,6 +216,88 @@ const WorkspaceEmail = (() => {
             el('wsSuara').textContent = `Email baru dari ${s.nama}: ${s.subjek}`;
             gambarDaftar();
         }
+    }
+
+    // ---------- Notifikasi chat kantor di pojok laptop ----------
+    async function notif(dari, teks) {
+        const lama = el('weNotif');
+        if (lama) lama.remove();
+        el('wsLaptop').insertAdjacentHTML('beforeend', `
+            <div class="notif-laptop" id="weNotif" role="status">
+                <strong>Chat kantor · ${escapeHTML(dari)}</strong>${escapeHTML(teks)}
+            </div>`);
+        const ini = el('weNotif');
+        await tunggu(6000);
+        ini.remove();
+    }
+
+    // ---------------------------------------------------------
+    // Akibat lampiran jebakan dibuka (skor sudah dihitung server)
+    // ---------------------------------------------------------
+    const BERKAS_BERSAMA = ['Laporan_Penjualan.xlsx', 'Formulir_Data_Karyawan.docx', 'Daftar_Berkas_Rapat.pdf',
+        'Notulen_Rapat_Senin.docx', 'Jadwal_Shift_Desember.xlsx'];
+
+    async function adeganAkibat() {
+        k.akibat = 'berjalan';
+        await tunggu(2500);
+        notif('Andi', 'Kok laporan penjualan di folder bersama nggak bisa dibuka?');
+        await tunggu(2500);
+        notif('HRD', 'Formulir di folder bersama juga rusak. Ada yang buka lampiran aneh?');
+        await tunggu(2000);
+        if (el('weNotif')) el('weNotif').remove();   // jangan menutupi judul adegan
+        let rusak = 2;
+        const daftar = () => BERKAS_BERSAMA.map((n, i) => `<li><span>${n}</span>
+            <span class="${i < rusak ? 'rusak' : ''}">${i < rusak ? 'Tidak bisa dibuka' : 'Bisa dibuka'}</span></li>`).join('');
+        bukaLembar(`
+            <h3 id="weLembarJudul">Berkas di folder bersama ikut rusak</h3>
+            <p>Sejak lampiran tadi dibuka, berkas teman sekantor di folder bersama satu per satu tidak bisa dibuka.</p>
+            <ul class="folder-bersama" id="weFolder">${daftar()}</ul>
+            <div class="tombol-baris">${tombol('lanjut-kerja', 'Lanjut kerja dulu')}${tombol('putus-wifi', 'Putuskan Wi-Fi dan lapor IT', 'primary')}</div>`);
+        k.fokusLama = null;
+        el('wsSuara').textContent = 'Berkas di folder bersama ikut rusak. Pilih: lanjut kerja dulu, atau putuskan Wi-Fi dan lapor IT.';
+        while (k.akibat === 'berjalan' && rusak < BERKAS_BERSAMA.length) {
+            await tunggu(1600);
+            if (k.akibat !== 'berjalan' || !el('weFolder')) break;
+            rusak++;
+            el('weFolder').innerHTML = daftar();
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Penutup kasus
+    // ---------------------------------------------------------
+    function tawarkanPenutup() {
+        const adeganBelumBeres = k.kasus.files.some(f => f.status === 'INFECTED') && (!k.akibat || k.akibat === 'berjalan');
+        if (!k.akhir || adeganBelumBeres) return;   // adegan akibat dibiarkan selesai dulu
+        el('weBawah').innerHTML = `<p>Semua lampiran sudah kamu putuskan.</p>${tombol('ringkasan', 'Lihat ringkasan kasus', 'primary')}`;
+        el('wsSuara').textContent = 'Semua lampiran sudah kamu putuskan. Tombol Lihat ringkasan kasus ada di bawah.';
+    }
+
+    function penutup() {
+        tutupLembar(false);
+        const a = k.akhir;
+        const kelompok = k.surat.filter(s => s.file && file(s.file).jebakan).map(s => {
+            const f = file(s.file), c = k.cek[f.id], b = f.bukti;
+            return {
+                judul: `${s.subjek} (${s.nama})`,
+                tanda: [
+                    ['Alamatnya cocok?', `Dikirim dari ${s.alamat}. Bandingkan dengan email lain dari ${s.nama}.`, c.sumber, 'sumber'],
+                    ['Benar dokumen?', b ? `Nama lengkapnya ${b.real_name}, jenisnya ${b.file_type}.`
+                        : 'Properti lampiran menunjukkan nama lengkap dan jenis aslinya.', c.jenis, 'jenis file'],
+                    ['Bisa dibuktikan?', s.tanya ? `${kapital(s.tanya.ke)} bisa ditanya lewat ${s.tanya.lewat}.`
+                        : 'Pengirimnya bisa ditanya lewat jalur lain.', c.tanya, 'pembuktian']
+                ]
+            };
+        });
+        const files = k.kasus.files;
+        const asliDihapus = files.filter(f => !f.jebakan && f.aksi === 'delete').length;
+        const cerita = [a.ending];
+        if (k.akibat === 'dihentikan') cerita.push('Kamu langsung memutus Wi-Fi dan lapor IT, jadi penyebarannya berhenti.');
+        if (k.akibat === 'menyebar') cerita.push('Kamu lanjut kerja dulu, jadi berkas satu kantor ikut rusak sebelum IT turun tangan.');
+        if (files.some(f => f.jebakan && f.dilaporkan)) cerita.push('Lampiran palsu yang kamu laporkan membantu IT memblokir pengirimnya.');
+        if (asliDihapus) cerita.push(`${asliDihapus} lampiran asli ikut kamu hapus, jadi skormu berkurang ${asliDihapus * 5}.`);
+        if (k.diputuskanTanpaCek) cerita.push(`${k.diputuskanTanpaCek} lampiran kamu putuskan tanpa diperiksa.`);
+        tampilkanPenutupKasus({ judul: a.lesson_title, cerita, kelompok, tips: a.real_life_tip, berita: k.w.kasusNyata });
     }
 
     // ---------------------------------------------------------
@@ -258,13 +360,59 @@ const WorkspaceEmail = (() => {
             const f = file(k.fileAktif);
             const data = await putuskan(f.id, 'open');
             if (!data) return;
-            // Langkah 9b: akibat lampiran jebakan (berkas teman ikut tidak bisa dibuka)
-            const isi = data.outcome === 'malware_opened'
+            const jebakan = data.outcome === 'malware_opened';
+            const isi = jebakan
                 ? '<p>File ini tidak bisa dibuka. Tidak ada yang terjadi di layar.</p>'
                 : '<p>Dokumen terbuka. Isinya sesuai dengan yang disebut di email.</p>';
             bukaLembar(`<h3 id="weLembarJudul">${escapeHTML(f.shownName)}</h3>${isi}
                 <div class="tombol-baris">${tombol('tutup', 'Tutup', 'primary')}</div>`);
             k.fokusLama = null;
+            if (jebakan && !k.akibat) adeganAkibat();   // tidak ditunggu
+        },
+        async tanya(id) {
+            const s = surat(id);
+            if (!s || !s.tanya || s.ditanya) return;
+            const t = s.tanya;
+            bukaLembar(`
+                <h3 id="weLembarJudul">${escapeHTML(kapital(t.ke))} · ${escapeHTML(t.lewat)}</h3>
+                <div class="tanya-isi" id="weTanyaIsi">
+                    <div class="gelembung saya">${escapeHTML(t.pesan)}</div>
+                    <p class="mengetik">${t.lewat === 'telepon' ? 'Menyambungkan...' : 'sedang mengetik...'}</p>
+                </div>
+                <div class="tombol-baris">${tombol('tutup', 'Tutup')}</div>`, { aksi: 'tanya', id });
+            el('wsSuara').textContent = `Kamu: ${t.pesan}`;
+            if (!await periksa(s.file, 'sumber')) return;
+            await tunggu(1300);
+            s.ditanya = true;
+            k.cek[s.file].tanya = true;
+            const isi = el('weTanyaIsi');
+            if (isi) {
+                isi.querySelector('.mengetik').remove();
+                isi.insertAdjacentHTML('beforeend', `<div class="gelembung muncul">${escapeHTML(t.jawab)}</div>`);
+            }
+            el('wsSuara').textContent = `${t.ke}: ${t.jawab}`;
+            gambarBaca();
+        },
+        'putus-wifi'() {
+            k.akibat = 'dihentikan';
+            bukaLembar(`
+                <h3 id="weLembarJudul">Laptopmu sudah diputus dari jaringan</h3>
+                <p>Bagian IT langsung datang. Penyebarannya berhenti, dan berkas yang rusak dipulihkan dari cadangan semalam. Rapat jam 10 mundur setengah jam.</p>
+                <div class="tombol-baris">${tombol('tutup', 'Tutup', 'primary')}</div>`);
+            k.fokusLama = null;
+            tawarkanPenutup();
+        },
+        async 'lanjut-kerja'() {
+            k.akibat = 'menyebar';
+            tutupLembar();
+            await tunggu(2500);
+            bukaLembar(`
+                <h3 id="weLembarJudul">Bagian IT menelepon</h3>
+                <p>"Berkas satu kantor nggak bisa dibuka. Laptopmu kami cabut dari jaringan sekarang, jangan dipakai dulu."</p>
+                <div class="tombol-baris">${tombol('tutup', 'Tutup', 'primary')}</div>`);
+            k.fokusLama = null;
+            el('wsSuara').textContent = 'Bagian IT menelepon: berkas satu kantor tidak bisa dibuka.';
+            tawarkanPenutup();
         },
         lapor() {
             bukaLembar(`
@@ -287,8 +435,7 @@ const WorkspaceEmail = (() => {
         async 'hapus-ya'() {
             if (await putuskan(k.fileAktif, 'delete')) el('wsSuara').textContent = 'Lampiran dihapus.';
         },
-        // nextScenario() memakai withGameLock sendiri, jadi dijalankan setelah kunci ini lepas
-        lanjut() { setTimeout(nextScenario, 0); }
+        ringkasan() { penutup(); }
     };
 
     function jalankan(nama, id) {
