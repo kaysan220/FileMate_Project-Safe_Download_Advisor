@@ -167,7 +167,7 @@ menekan **X-Ray Inspect** / **Cek SHA-256**. Server mencatat file sebagai "sudah
 { "status": "ok", "data": { "file_id": "aw5_f1", "tool": "xray", "inspected": true,
   "is_threat": true, "payload_status": "Kode SHA-256 Tidak Cocok! (File Disisipi Ransomware)" } }
 ```
-`tool: hash` hanya mengembalikan `{file_id, tool, inspected}` (kode hash sudah ada di data file).
+`tool: hash` mengembalikan `{file_id, tool, inspected, sha256}`. Untuk kasus yang punya `workspace`, kode itu tidak ikut di data file awal.
 **Error:** `400` tool tidak valid, `404` sesi / file tidak ditemukan.
 
 ### 4.3 `POST /api/session/<sid>/decide`

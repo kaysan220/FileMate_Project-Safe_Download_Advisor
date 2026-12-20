@@ -317,6 +317,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(set(r), {"file_id", "tool", "inspected", "is_threat", "payload_status"})
         r = self.sesi(sid, "inspect", {"file_id": f["id"], "tool": "hash"}).get_json()["data"]
         self.assertNotIn("is_threat", r)   # Cek SHA-256 tidak membocorkan status ancaman
+        self.assertEqual(set(r), {"file_id", "tool", "inspected", "sha256"})
         self.assertEqual(self.sesi(sid, "inspect", {"file_id": f["id"], "tool": "x"}).status_code, 400)
         self.assertEqual(self.sesi(sid, "inspect", {"file_id": "palsu", "tool": "xray"}).status_code, 404)
         self.assertEqual(self.sesi("sesi-palsu", "inspect", {"file_id": f["id"], "tool": "xray"}).status_code, 404)
@@ -826,6 +827,29 @@ class TesDataSinkron(unittest.TestCase):
         for e in w["email"]:
             if e.get("file"):
                 self.assertEqual(e["alamat"], sumber[e["file"]])
+        self.assertTrue(w["kasusNyata"]["url"].startswith("https://"))
+
+    def test_workspace_browser_lengkap(self):
+        s = next(x for x in self.bank["HASH"] if x["id"] == "browser_tutorial_01")
+        w = s["workspace"]
+        self.assertEqual(w["jenis"], "browser")
+        files = {f["id"]: f for f in s["files"]}
+        # tiap file skenario ada tepat sekali di bilah unduhan
+        self.assertEqual(sorted(u["file"] for u in w["unduhan"]), sorted(files))
+        for u in w["unduhan"]:
+            f = files[u["file"]]
+            with self.subTest(file=f["id"]):
+                self.assertTrue(u["dari"].endswith(".example"))
+                self.assertEqual(u["dari"], f["fakta"]["sumber"])
+                # kode di situs resmi = kode yang dinilai server
+                versi = next(v for v in w["situs"]["versi"] if v["file"] == f["shownName"])
+                self.assertEqual(versi["kode"], f["expectedHash"])
+        self.assertEqual(w["situs"]["alamat"].split("/")[0], s["files"][0]["fakta"]["sumberResmi"])
+        link = w["video"]["link"]
+        self.assertEqual(link["teks"].split("/")[0], files[link["file"]]["fakta"]["sumber"])
+        self.assertTrue(w["video"]["alamat"].split("/")[0].endswith(".example"))
+        for d in w.get("desakan", []):
+            self.assertTrue(d["teks"] and d["dari"] and 0 < d["setelah"] < len(files))
         self.assertTrue(w["kasusNyata"]["url"].startswith("https://"))
 
     def test_skenario_hash_punya_kode_resmi(self):

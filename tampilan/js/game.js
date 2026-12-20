@@ -345,7 +345,7 @@ function switchScenario(num) {
     document.getElementById('stageIndicator').textContent = `Kasus ${num} dari 3`;
 
     // Kasus dengan workspace digambar oleh workspace_<jenis>.js, bukan daftar file
-    const ws = c.workspace && { chat: WorkspaceChat, email: WorkspaceEmail }[c.workspace.jenis];
+    const ws = c.workspace && { chat: WorkspaceChat, email: WorkspaceEmail, browser: WorkspaceBrowser }[c.workspace.jenis];
     document.body.classList.toggle('mode-workspace', !!ws);
     const panel = document.getElementById('workspacePanel');
     panel.classList.remove('ws-selesai');
@@ -1306,7 +1306,7 @@ function setScore(nilai) {
     if (elWs) elWs.textContent = `Skor ${currentScore}`;
 }
 
-// Dipakai workspace_chat.js dan workspace_email.js; semua teks di-escape di sini
+// Dipakai semua workspace; semua teks di-escape di sini. sudah === null berarti tanda tanpa label cek
 function tampilkanPenutupKasus({ judul, cerita, kelompok, tips, berita }) {
     const wadah = document.getElementById('wsPenutup');
     const kartuBerita = berita && /^https:\/\//.test(berita.url) ? `
@@ -1322,8 +1322,8 @@ function tampilkanPenutupKasus({ judul, cerita, kelompok, tips, berita }) {
         ${kelompok.map(g => `
             ${g.judul ? `<h4>${escapeHTML(g.judul)}</h4>` : ''}
             <ul class="tanda">${g.tanda.map(([tanya, fakta, sudah, aturan]) => `
-                <li><strong>${escapeHTML(tanya)}</strong><span>${escapeHTML(fakta)}</span><br>
-                    <em class="${sudah ? 'ya' : 'tidak'}">${sudah ? 'Sudah kamu cek' : 'Terlewat'}</em> <span>(aturan ${escapeHTML(aturan)})</span></li>`).join('')}
+                <li><strong>${escapeHTML(tanya)}</strong><span>${escapeHTML(fakta)}</span>${sudah === null ? '' : `<br>
+                    <em class="${sudah ? 'ya' : 'tidak'}">${sudah ? 'Sudah kamu cek' : 'Terlewat'}</em> <span>(aturan ${escapeHTML(aturan)})</span>`}</li>`).join('')}
             </ul>`).join('')}
         ${tips ? `<h3>Di dunia nyata</h3><p>${escapeHTML(tips)}</p>` : ''}
         ${kartuBerita}

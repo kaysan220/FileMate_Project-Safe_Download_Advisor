@@ -213,6 +213,10 @@ def periksa(sid, file_id, alat):
     elif alat == "properti":
         file = next(f for f in sken["files"] if f["id"] == file_id)
         hasil.update(scenario_mod.bukti_file(file))
+    elif alat == "hash":
+        # Di kasus workspace, kode file tidak ikut dikirim di awal sesi
+        file = next(f for f in sken["files"] if f["id"] == file_id)
+        hasil["sha256"] = file.get("hash", "")
     return hasil
 
 def putuskan(sid, file_id, aksi):

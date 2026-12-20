@@ -1792,7 +1792,56 @@ details.ios-why[open] summary { margin-bottom: 6px; }
 }
 
 /* data-jenis diisi switchScenario() di game.js */
-#workspacePanel[data-jenis="email"] .hp { display: none; }
+#workspacePanel[data-jenis="email"] .hp,
+#workspacePanel[data-jenis="browser"] .hp { display: none; }
+
+/* Bingkai laptop, dipakai workspace email dan browser */
+.laptop {
+    position: relative;
+    display: none;
+    flex-direction: column;
+    width: 100%;
+    max-width: 980px;
+    height: clamp(520px, calc(100vh - 250px), 680px);
+    margin: 0 auto;
+    overflow: hidden;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+}
+#workspacePanel[data-jenis="email"]:not(.ws-selesai) .laptop,
+#workspacePanel[data-jenis="browser"]:not(.ws-selesai) .laptop { display: flex; }
+#workspacePanel[data-jenis="email"] .ws-bar,
+#workspacePanel[data-jenis="browser"] .ws-bar { max-width: 980px; }
+.laptop button { font-family: inherit; color: inherit; cursor: pointer; }
+.laptop button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Di laptop, lembar pilihan tampil sebagai dialog di tengah */
+.laptop .lembar-latar { align-items: center; justify-content: center; padding: 20px; }
+.laptop .lembar { max-width: 440px; border-radius: 14px; }
+.laptop .tombol-baris { flex-wrap: wrap; }
+.laptop .tombol-baris .btn { white-space: normal; text-align: center; }
+.notif-laptop {
+    position: absolute;
+    top: 50px;
+    right: 12px;
+    z-index: 6;
+    width: min(320px, calc(100% - 24px));
+    padding: 12px 14px;
+    background: var(--bg-hover);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+    font-size: 0.9rem;
+    line-height: 1.45;
+    animation: notifMasuk 0.22s ease-out;
+}
+.notif-laptop strong { display: block; font-size: 0.82rem; color: var(--text-secondary); }
+@keyframes notifMasuk { from { opacity: 0; transform: translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) {
+    .notif-laptop { animation: none; }
+}
 
 /* Penutup kasus: menggantikan layar HP atau laptop setelah semua file diputuskan */
 .penutup { display: none; max-width: 640px; margin: 0 auto; }
@@ -1828,5 +1877,6 @@ details.ios-why[open] summary { margin-bottom: 6px; }
 
 @media (max-width: 640px) {
     .ws-bar .btn { margin-left: 0; }
+    .laptop { height: clamp(480px, calc(100vh - 110px), 760px); box-shadow: none; }
     .penutup h2 { font-size: 1.4rem; }
 }

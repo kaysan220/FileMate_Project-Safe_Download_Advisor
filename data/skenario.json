@@ -186,10 +186,94 @@
             "title": "Tutorial aplikasi edit video gratis",
             "story": "Malam hari, kamu mau mengedit video liburan. Aplikasinya berbayar, lalu kamu menemukan tutorial cara memasangnya gratis. Ada dua file di folder Download: satu dari link di deskripsi video, satu dari situs resminya.",
             "path": "~/Downloads/",
+            "workspace": {
+                "jenis": "browser",
+                "waktu": "Sabtu, 21.30",
+                "kasusNyata": {
+                    "teks": "Pada 2021, peneliti keamanan menemukan ribuan video YouTube yang menyuruh penonton memasang aplikasi dari link di deskripsi. Isinya pencuri password, lalu akun korban dipakai membuat video baru untuk menyebarkan malware yang sama.",
+                    "sumber": "CNN Indonesia",
+                    "url": "https://www.cnnindonesia.com/teknologi/20211022142553-185-711007/malware-pencuri-password-beredar-lewat-video-youtube"
+                },
+                "video": {
+                    "alamat": "tontonan.example/tonton?v=editvideo-pro-gratis",
+                    "judul": "Cara pasang EditVideo Pro gratis, semua fitur kebuka",
+                    "channel": "Trik Gratisan",
+                    "pelanggan": "12 rb pelanggan",
+                    "ditonton": "48 rb x ditonton · 2 minggu lalu",
+                    "deskripsi": [
+                        "Nggak perlu bayar, semua fitur Pro langsung kebuka. Ikuti langkahnya:",
+                        "1. Unduh pemasangnya lewat link di bawah.",
+                        "2. Matikan antivirus dulu sebelum pasang, biar nggak keblokir.",
+                        "3. Jalankan pemasangnya dan tunggu sampai selesai."
+                    ],
+                    "link": {
+                        "teks": "unduh-gratis.example/editvideo-pro",
+                        "file": "bt1_f1"
+                    },
+                    "komentar": [
+                        {
+                            "nama": "pengguna8812",
+                            "waktu": "3 hari lalu",
+                            "teks": "Work bang, makasih!"
+                        },
+                        {
+                            "nama": "dimas.edit",
+                            "waktu": "1 minggu lalu",
+                            "teks": "Kok harus matiin antivirus dulu ya?"
+                        },
+                        {
+                            "nama": "sari_vlog",
+                            "waktu": "2 minggu lalu",
+                            "teks": "Link-nya kadang mati, coba ulang aja."
+                        }
+                    ]
+                },
+                "situs": {
+                    "alamat": "editvideo.example/unduh",
+                    "nama": "EditVideo",
+                    "tagline": "Edit video liburan langsung dari laptop.",
+                    "versi": [
+                        {
+                            "nama": "EditVideo Gratis",
+                            "harga": "Gratis",
+                            "ket": "Semua alat dasar. Video hasil edit diberi tanda air kecil di pojok.",
+                            "file": "Setup_EditVideo_Gratis.exe",
+                            "ukuran": "79 MB",
+                            "kode": "8ac3dd64c9c432848400b360571f12c02dcb0c34eed77067baefe2ab7b4c2416"
+                        },
+                        {
+                            "nama": "EditVideo Pro",
+                            "harga": "Rp99.000 per tahun",
+                            "ket": "Tanpa tanda air, ditambah efek dan musik latar.",
+                            "file": "Setup_EditVideo_Pro.exe",
+                            "ukuran": "84 MB",
+                            "kode": "d911d4ca7bf903bac184c566000000004a6db4f2ec1cb1eceffef9661df1c63e"
+                        }
+                    ],
+                    "catatan": "Kode file dipakai untuk memastikan pemasang tidak diubah orang lain setelah diunduh."
+                },
+                "desakan": [
+                    {
+                        "setelah": 1,
+                        "dari": "Trik Gratisan",
+                        "teks": "Link-nya bentar lagi dihapus, buruan unduh sebelum hilang."
+                    }
+                ],
+                "unduhan": [
+                    {
+                        "file": "bt1_f1",
+                        "dari": "unduh-gratis.example"
+                    },
+                    {
+                        "file": "bt1_f2",
+                        "dari": "editvideo.example"
+                    }
+                ]
+            },
             "hintAuthor": "FileMate",
             "hintText": "Bandingkan kode file dengan kode di situs resmi aplikasinya.",
             "goodEnding": "Aplikasi bajakan itu tidak jadi terpasang, dan akunmu tetap aman.",
-            "badEnding": "Aplikasi bajakan itu mencuri password kamu. Channel kamu dipakai untuk mengunggah tutorial palsu yang sama.",
+            "badEnding": "Pemasangnya ternyata pencuri password. Beberapa menit kemudian, akunmu dipakai mengunggah tutorial palsu yang sama.",
             "lessonTitle": "Tutorialnya boleh diikuti, link-nya jangan.",
             "lessonBody": "File bajakan sudah diubah orang lain, jadi kodenya berbeda dari versi resmi.",
             "realLifeTip": "Cari sendiri situs resmi aplikasinya. Mau yang gratis? Pakai versi gratis resminya, atau aplikasi lain yang memang gratis.",
