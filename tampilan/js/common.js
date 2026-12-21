@@ -121,6 +121,16 @@ function closeModal() {
     backdrop.querySelectorAll('.pin-input-clean').forEach(el => { el.value = ''; });
 }
 
+// Esc menutup modal sama seperti tombol ✕. Modal yang sengaja menyembunyikan ✕ (wajib dijawab) tidak ikut tertutup.
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const backdrop = document.getElementById('modalBackdrop');
+    if (!backdrop || !backdrop.classList.contains('open')) return;
+    const closeBtn = document.getElementById('modalCloseBtn');
+    if (closeBtn && closeBtn.style.display === 'none') return;
+    closeModal();
+});
+
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     ensureDashboardNavButton();

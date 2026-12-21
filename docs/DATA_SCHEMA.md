@@ -180,7 +180,7 @@ CREATE TABLE IF NOT EXISTS feedback (
 |------------------|----------------------------|------------|
 | `inisial_anonim` | `R****T`                   | Maks 10 karakter |
 | `skor`           | `80`                       | Skor pengguna saat memberi feedback |
-| `pesan`          | `Simulasinya membantu!`    | Sudah disanitasi, maks 300 karakter |
+| `pesan`          | `Simulasinya membantu!`    | Disimpan apa adanya (hanya dipotong maks 300 karakter); sanitasi dilakukan saat ekspor |
 | `created_at`     | `2026-12-01 14:30:05`      | Cap waktu simpan (WIB) |
 
 Kode responden **tidak disimpan**, tetapi dibentuk dari `id`: `P{id:02d}` → `P01`, `P02`, …
@@ -263,7 +263,7 @@ Hash password admin tidak disimpan di `data/`, melainkan di `ADMIN_PASSWORD_HASH
 
 Dibuat oleh `backend/app/admin/export.py` lewat `GET /api/admin/export/<scores|feedback>` (menu Satgas).
 CSV tidak disimpan di server; isinya dibuat dari database saat diunduh. Setiap sel teks disanitasi ulang
-dengan `sanitasi_teks_csv()`. File diawali BOM UTF-8 agar terbaca benar di Excel.
+dengan `sanitasi_teks_csv()`: karakter kontrol dibuang, dan teks yang karakter bermaknanya pertama adalah `= + - @ |` diberi awalan `'`. Database tidak diubah. diawali BOM UTF-8 agar terbaca benar di Excel.
 
 | Jenis      | Nama file (waktu ekspor, WIB)          | Header |
 |------------|----------------------------------------|--------|

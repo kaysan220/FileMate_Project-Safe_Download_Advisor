@@ -69,16 +69,17 @@ Semua path di bawah relatif terhadap `backend/app/`.
 
 ### S-05 Anti XSS
 - **Kontrol berlapis:**
-  1. Backend: `sanitasi_teks_csv()` membuang `<` dan `>` dari feedback; `sensor_nama()` membuang karakter berbahaya.
+  1. Backend: `sensor_nama()` membuang karakter berbahaya; feedback disimpan apa adanya (hanya dipotong panjangnya) dan dibersihkan saat ekspor CSV.
   2. Frontend: `escapeHTML()` di `common.js` dipakai sebelum memasukkan data ke DOM.
   3. Header `X-Content-Type-Options: nosniff`.
 - **Catatan:** field HTML di `skenario.json` adalah konten tepercaya milik tim, bukan input pengguna.
 
 ### S-06 Anti CSV / Formula Injection
 - **Ancaman:** Feedback `=HYPERLINK("http://jahat")` tereksekusi saat CSV dibuka di Excel.
-- **Kontrol:** Teks yang diawali `= + - @ \t \r` diberi awalan `'`. Disanitasi saat disimpan
-  **dan** sekali lagi saat diekspor.
-- **Kode:** `sanitasi_teks_csv()` di `common/sanitize.py`; `_sel()` di `admin/export.py`
+- **Kontrol:** Sanitasi hanya dilakukan saat ekspor CSV, dan database tetap menyimpan teks asli.
+  Karakter kontrol (selain tab, CR, LF) dibuang. Jika karakter bermakna pertama (setelah melewati spasi,
+  karakter kontrol, dan karakter format; dinormalisasi NFKC) adalah `= + - @ |`, teks diberi awalan `'`.
+- **Kode:** `sanitasi_teks_csv()` dan `bersihkan_masukan()` di `common/sanitize.py`; `_sel()` di `admin/export.py`
 
 ### S-07 Anti Path Traversal
 - **Ancaman:** `GET /api/hash?file=../../.env`

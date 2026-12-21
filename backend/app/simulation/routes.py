@@ -3,7 +3,7 @@ from flask import Blueprint, request
 
 from ..common.kiriman import MAKS_PANJANG_PESAN, cek_batas_kiriman
 from ..common.responses import ambil_json, gagal, sukses
-from ..common.sanitize import sanitasi_teks_csv
+from ..common.sanitize import bersihkan_masukan
 from ..feedback import repository as feedback_repo
 from ..leaderboard import repository as skor_repo
 from . import service
@@ -77,15 +77,17 @@ def simpan(sid):
 
 @bp.post("/session/<sid>/feedback")
 def feedback_sesi(sid):
-    """Feedback terikat sesi: inisial & skor dari server, browser hanya mengirim pesan."""
-    pesan = sanitasi_teks_csv(ambil_json().get("message"), max_len=MAKS_PANJANG_PESAN)
-    if not pesan:
+    """Feedback terikat sesi: inisial & skor dari server, browser hanya mengirim pesan.
+    Pesan disimpan apa adanya; sanitasi CSV dilakukan saat ekspor (admin/export.py)."""
+    pesan = bersihkan_masukan(ambil_json().get("message"), max_len=MAKS_PANJANG_PESAN)
+    if not pesan.strip():
         return gagal("Pesan masukan tidak boleh kosong.", 400)
     service.ambil_hasil(sid)       # sesi tidak ada -> 404 tanpa memakai jatah kiriman
     cek_batas_kiriman("feedback")  # anti-spam: batas kirim masukan per IP
     data = service.ambil_data_feedback(sid)
     try:
-        kode = feedback_repo.simpan_feedback(sanitasi_teks_csv(data["user"], max_len=10), data["score"], pesan)
+        kode = feedback_repo.simpan_feedback(data["user"], data["score"], pesan)
+
     except Exception:
         service.batalkan_feedback(sid)
         raise

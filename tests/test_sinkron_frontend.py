@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import time
 import tempfile
+import unicodedata
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -219,14 +221,18 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(self.kirim_feedback_sesi(sid2).get_json()["data"]["kode_responden"], "P02")
         self.assertEqual([f["inisial"] for f in self.baca_feedback()], ["R****T", "A****M"])
 
-    def test_feedback_disanitasi(self):
+    def test_feedback_disimpan_apa_adanya_dan_aman_saat_ekspor(self):
         sid, _ = self.sesi_selesai()
-        self.kirim_feedback_sesi(sid, '=HYPERLINK("http://jahat") <b>tebal</b>')
-        self.assertEqual(self.baca_feedback()[0]["pesan"], '\'=HYPERLINK("http://jahat") btebal/b')
+        pesan = '=HYPERLINK("http://jahat") <b>tebal</b>'
+        self.kirim_feedback_sesi(sid, pesan)
+        self.assertEqual(self.baca_feedback()[0]["pesan"], pesan)   # database tidak diubah
+        with self.app.app_context():
+            _, isi = export.buat_csv("feedback")
+        self.assertEqual(list(csv.reader(isi.splitlines()))[1][-1], "'" + pesan)
 
     def test_feedback_kosong_ditolak_dan_bisa_dicoba_lagi(self):
         sid, _ = self.sesi_selesai()
-        for pesan in ("", "   ", "  <> "):
+        for pesan in ("", "   ", "\t\n"):
             with self.subTest(pesan=pesan):
                 self.assertEqual(self.kirim_feedback_sesi(sid, pesan).status_code, 400)
         self.assertEqual(self.baca_feedback(), [])
@@ -612,12 +618,38 @@ class TesLogika(unittest.TestCase):
             self.assertEqual(sensor_nama(sekali), sekali)
 
     def test_sanitasi_csv(self):
-        kasus = {"=1+1": "'=1+1", "+x": "'+x", "-x": "'-x", "@x": "'@x", "<script>": "script",
-                 "biasa": "biasa", "": "", None: ""}
+        kasus = {"=1+1": "'=1+1", "+1+1": "'+1+1", "-1+1": "'-1+1", "@SUM(1+1)": "'@SUM(1+1)", "|cmd": "'|cmd",
+                 " =1+1": "' =1+1", "\t=1+1": "' =1+1", "\n=1+1": "' =1+1", "\x01=1+1": "'=1+1",
+                 "\x00=1+1": "'=1+1", "\u200b=1+1": "'=1+1", "＝1+1": "'＝1+1",
+                 "<script>": "<script>", "biasa": "biasa", "1+1": "1+1", "Halo = ok": "Halo = ok",
+                 "a\n=1": "a =1", "": "", None: "", 0: "0"}
         for teks, harapan in kasus.items():
             with self.subTest(teks=teks):
                 self.assertEqual(sanitasi_teks_csv(teks), harapan)
         self.assertEqual(len(sanitasi_teks_csv("x" * 400)), 300)
+
+    def test_csv_injection_lewat_csv_writer(self):
+        # Pemicu formula dibungkus tanda kutip, koma, dan pemisah baris agar mencoba keluar dari sel.
+        pemicu = ["=1+1", "+1", "-1", "@SUM(1)", "|cmd", "\t=1", "\r=1", "\n=1", " \t\r\n=1", "\x00=1",
+                  "\x0b\x0c=1", "\u200b=1", "\ufeff=1", "\u202e=1", "＝1", "＋1", "－1", "＠1"]
+        payload = []
+        for p in pemicu:
+            payload += [p, f'"{p}"', f"x,{p}", f'x"\n{p}', f"'{p}", f"{p},x", f'{p}"\r\n{p}']
+
+        def dibaca_formula(sel):
+            # Meniru Excel/LibreOffice: abaikan spasi, kontrol, dan format; lebar penuh dinormalkan.
+            t = unicodedata.normalize("NFKC", sel)
+            t = "".join(c for c in t if not (c.isspace() or unicodedata.category(c) in ("Cc", "Cf")))
+            return t[:1] in ("=", "+", "-", "@", "|")
+
+        baris = [export.baris_feedback("P01", "R****T", 1, "2026-12-01 14:30:05", p) for p in payload]
+        hasil = list(csv.reader(io.StringIO(export.tulis_csv("feedback", baris))))
+        self.assertEqual(len(hasil), 1 + len(payload))         # tidak ada baris atau kolom liar
+        for p, sel in zip(payload, hasil[1:]):
+            with self.subTest(payload=p):
+                self.assertEqual(len(sel), 6)
+                self.assertEqual(sel[-1], sanitasi_teks_csv(p, max_len=1000))
+                self.assertFalse(dibaca_formula(sel[-1]))
 
 
 class TesCapWaktu(unittest.TestCase):

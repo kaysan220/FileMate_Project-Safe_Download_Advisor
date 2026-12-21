@@ -197,7 +197,7 @@ FileMate/
 | File | Kegunaan |
 |------|----------|
 | `responses.py` | `sukses()`, `gagal()`, `ambil_json()`: format JSON seragam. |
-| `sanitize.py` | `sensor_nama()` (Rohit → `R****T`, idempoten), `sanitasi_teks_csv()` (anti-XSS & CSV injection), `ke_int()`. |
+| `sanitize.py` | `sensor_nama()` (Rohit → `R****T`, idempoten), `sanitasi_teks_csv() (saat ekspor)` (anti-XSS & CSV injection), `ke_int()`. |
 | `kiriman.py` | Batas simpan skor & feedback per IP (`cek_batas_kiriman` → `429`), `MAKS_PANJANG_PESAN = 300`. |
 | `waktu.py` | Cap waktu WIB: `cap_waktu()`, `pisah_cap_waktu()`, `cap_waktu_nama_file()`. |
 
