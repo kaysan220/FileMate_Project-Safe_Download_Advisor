@@ -50,6 +50,8 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/leaderboard?limit=<n>` | `leaderboard/routes.py` | – | `leaderboard.js` |
 | POST   | `/api/session/start` | `simulation/routes.py` | – | `game.js` |
 | POST   | `/api/session/<sid>/inspect` | `simulation/routes.py` | sid | `game.js` |
+| POST   | `/api/session/<sid>/ask` | `simulation/routes.py` | sid | `workspace_chat.js`, `workspace_email.js` |
+| POST   | `/api/session/<sid>/preview` | `simulation/routes.py` | sid | `workspace_chat.js` |
 | POST   | `/api/session/<sid>/decide` | `simulation/routes.py` | sid | `game.js` |
 | POST   | `/api/session/<sid>/hint` | `simulation/routes.py` | sid | `game.js` |
 | POST   | `/api/session/<sid>/finish` | `simulation/routes.py` | sid | `game.js` |
@@ -156,6 +158,7 @@ yang menghapus semua skor dan mengembalikan nomor peserta ke `peserta-001`).
 ```
 Field yang **dihapus** dari versi publik: `isMalware`, `payloadStatus` (file); `hintText`,
 `goodEnding`, `badEnding`, `lessonTitle`, `lessonBody`, `realLifeTip` (skenario).
+Kasus `workspace`: bukti file, balasan orang yang ditanya, asal unduhan, `filePenipu`, `fileAsli`, dan `kasusNyata` juga dihapus.
 **Error:** `503` jika sesi aktif mencapai 500.
 
 ### 4.2 `POST /api/session/<sid>/inspect`
@@ -169,7 +172,16 @@ Server mencatat file sebagai "sudah diperiksa" beserta aturan yang dicek: `sumbe
   "is_threat": true, "payload_status": "Kode SHA-256 Tidak Cocok! (File Disisipi Ransomware)" } }
 ```
 `tool: hash` mengembalikan `{file_id, tool, inspected, sha256}`. Untuk kasus yang punya `workspace`, kode itu tidak ikut di data file awal.
+`tool: sumber` mengembalikan `{file_id, tool, inspected, source}`: asal file, tanpa vonis.
 **Error:** `400` tool tidak valid, `404` sesi / file tidak ditemukan.
+
+### 4.2a `POST /api/session/<sid>/ask`
+**Request** `{ "scenario_id": "chat_undangan_01", "person_id": "rina", "choice": 0 }`. `choice` hanya untuk chat (urutan `pilihan` dari `/start`).
+**Respons `200`** `{ question, replies: [...], checked_file, sent_file }`. Kalau `checked_file` terisi, server mencatat aturan `sumber` untuk file itu.
+`sent_file` = file yang dikirim orang itu sebagai balasan, atau `null`. **Error:** `404` sesi / pertanyaan tidak ada.
+
+### 4.2b `POST /api/session/<sid>/preview`
+**Request** `{ "file_id": "cu1_f1" }` → `{ file_id, needs_install }`. Tidak dihitung sebagai pemeriksaan atau keputusan.
 
 ### 4.3 `POST /api/session/<sid>/decide`
 **Request** `{ "file_id": "aw5_f1", "action": "delete" }` — `action` ∈ `open` | `delete`.
@@ -187,7 +199,7 @@ Keputusan untuk file yang belum pernah di-`/inspect` dihitung sebagai keputusan 
 }
 ```
 Jika `scenario_done: true`, ditambah `ending_type` (`good`/`bad`), `ending`, `lesson_title`,
-`lesson_body`, `real_life_tip`.
+`lesson_body`, `real_life_tip`, `signs` (lihat 4.5), dan `real_case` (`{teks, sumber, url}` atau `null`).
 
 | `outcome` | Arti |
 |-----------|------|

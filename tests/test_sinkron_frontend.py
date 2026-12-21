@@ -303,13 +303,56 @@ class TesKontrakFrontend(_DasarServer):
 
     def test_properti_dan_sumber_tanpa_vonis(self):
         sid = self.mulai_sesi()["session_id"]
-        r = self.sesi(sid, "inspect", {"file_id": "cu1_apk", "tool": "properti"}).get_json()["data"]
+        r = self.sesi(sid, "inspect", {"file_id": "cu1_f1", "tool": "properti"}).get_json()["data"]
         self.assertEqual((r["real_name"][-4:], r["file_type"]), (".apk", "Aplikasi Android"))
         self.assertNotIn("is_threat", r)
         self.assertNotIn("payload_status", r)
-        r = self.sesi(sid, "inspect", {"file_id": "cu1_apk", "tool": "sumber"}).get_json()["data"]
-        self.assertEqual(set(r), {"file_id", "tool", "inspected"})
+        r = self.sesi(sid, "inspect", {"file_id": "cu1_f1", "tool": "sumber"}).get_json()["data"]
+        self.assertEqual(set(r), {"file_id", "tool", "inspected", "source"})
         
+    def test_start_tidak_membocorkan_jawaban_workspace(self):
+        with open(SKENARIO_JSON, encoding="utf-8") as f:
+            bank = json.load(f)
+        ws = {s["id"]: s["workspace"] for daftar in bank.values() for s in daftar}
+        rahasia = [w["kasusNyata"]["teks"] for w in ws.values()]
+        rahasia += [e["tanya"][x] for e in ws["email_kantor_01"]["email"] if e.get("tanya") for x in ("pesan", "jawab")]
+        rahasia += [t for x in ws["chat_undangan_01"]["kontak"] for p in x["pilihan"] for t in p["balas"]]
+        kiriman = json.dumps(self.mulai_sesi()["scenarios"], ensure_ascii=False)
+        for teks in rahasia:
+            self.assertNotIn(json.dumps(teks, ensure_ascii=False), kiriman)
+        for kunci in ("filePenipu", "fileAsli", "kasusNyata", "kirimAsli", "balas", "jawab"):
+            self.assertNotIn(f'"{kunci}"', kiriman)
+        self.assertNotIn("penipu", kiriman)
+        unduhan = next(s for s in json.loads(kiriman) if s["type"] == "HASH")["workspace"]["unduhan"]
+        self.assertTrue(all(set(u) == {"file"} for u in unduhan))
+
+    def test_tanya_orang_dicatat_sebagai_sumber(self):
+        sid = self.mulai_sesi()["session_id"]
+        r = self.sesi(sid, "ask", {"scenario_id": "email_kantor_01", "person_id": "e4"}).get_json()["data"]
+        self.assertEqual(r["checked_file"], "ek1_f4")
+        self.assertTrue(r["question"] and r["replies"][0].startswith("Nggak ada"))
+        chat = {"scenario_id": "chat_undangan_01", "person_id": "rina", "choice": 0}
+        r = self.sesi(sid, "ask", chat).get_json()["data"]
+        self.assertEqual((r["checked_file"], r["sent_file"]), ("cu1_f1", "cu1_f2"))
+        r = self.sesi(sid, "ask", {**chat, "person_id": "nomor_baru"}).get_json()["data"]
+        self.assertEqual((r["checked_file"], r["sent_file"]), (None, None))
+        for salah in ({"choice": 9}, {"choice": -1}, {"choice": "0"}, {"choice": None}, {"person_id": "x"},
+                      {"person_id": ["rina"]}, {"scenario_id": "x"}):
+            with self.subTest(salah=salah):
+                self.assertEqual(self.sesi(sid, "ask", {**chat, **salah}).status_code, 404)
+        hasil = self.sesi(sid, "finish").get_json()["data"]
+        ditemukan = [s["signs"]["sumber"]["found"] for s in hasil["scenarios"]]
+        self.assertEqual(ditemukan, [1, 1, 0])
+
+    def test_preview_tidak_mengunci_atau_mencatat(self):
+        sid = self.mulai_sesi()["session_id"]
+        for fid, pasang in (("cu1_f1", True), ("cu1_f2", False)):
+            r = self.sesi(sid, "preview", {"file_id": fid}).get_json()["data"]
+            self.assertEqual(r, {"file_id": fid, "needs_install": pasang})
+        self.assertEqual(self.sesi(sid, "preview", {"file_id": "x"}).status_code, 404)
+        self.assertEqual(self.sesi(sid, "decide", {"file_id": "cu1_f1", "action": "delete"}).status_code, 200)
+        self.assertEqual(self.sesi(sid, "finish").get_json()["data"]["mistakes"]["IMPULSIVE"], 1)
+
     def test_inspect_xray_hanya_untuk_file_yang_diperiksa(self):
         data = self.mulai_sesi()
         sid, f = data["session_id"], data["scenarios"][0]["files"][0]
@@ -347,13 +390,13 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(r["weakest_rule"], "sumber")   # terlewat 4x, jenis 3x, checksum 1x
         self.assertEqual(r["score"], 40)
 
-        sumber = [(f, "sumber") for f in ("ek1_f4", "ek1_f5", "cu1_apk", "bt1_f1")]
+        sumber = [(f, "sumber") for f in ("ek1_f4", "ek1_f5", "cu1_f1", "bt1_f1")]
         r = self.main_dengan_cek(sumber + [("ek1_f1", "properti")])   # file aman tidak punya tanda
         self.assertEqual(temuan(r), {
             "FATIGUE": ((2, 2), (0, 2), (0, 0)), "SPOOFING": ((1, 1), (0, 1), (0, 0)), "HASH": ((1, 1), (0, 0), (0, 1))})
         self.assertEqual(r["weakest_rule"], "jenis")
 
-        jenis = [(f, "properti") for f in ("ek1_f4", "ek1_f5", "cu1_apk")]
+        jenis = [(f, "properti") for f in ("ek1_f4", "ek1_f5", "cu1_f1")]
         self.assertEqual(self.main_dengan_cek(sumber + jenis)["weakest_rule"], "checksum")
         # sumber dan jenis sama-sama terlewat 1x -> bobot jenis lebih besar
         r = self.main_dengan_cek(sumber[:2] + sumber[3:] + jenis[:2] + [("bt1_f1", "hash")])
@@ -366,7 +409,7 @@ class TesKontrakFrontend(_DasarServer):
     def test_tanda_dikirim_hanya_saat_kasus_selesai(self):
         data = self.mulai_sesi()
         sid, s = data["session_id"], data["scenarios"][1]
-        self.sesi(sid, "inspect", {"file_id": "cu1_apk", "tool": "sumber"})
+        self.sesi(sid, "inspect", {"file_id": "cu1_f1", "tool": "sumber"})
         r = [self.sesi(sid, "decide", {"file_id": f["id"], "action": "open"}).get_json()["data"] for f in s["files"]]
         self.assertNotIn("signs", r[0])
         self.assertEqual(r[1]["signs"], {"sumber": {"found": 1, "total": 1}, "jenis": {"found": 0, "total": 1},
@@ -721,7 +764,7 @@ class TesLogika(unittest.TestCase):
 
 
 class TesAturanRisiko(unittest.TestCase):
-    JEBAKAN = {"cu1_apk", "ek1_f4", "ek1_f5", "bt1_f1"}
+    JEBAKAN = {"cu1_f1", "ek1_f4", "ek1_f5", "bt1_f1"}
 
     @classmethod
     def setUpClass(cls):
@@ -776,7 +819,7 @@ class TesAturanRisiko(unittest.TestCase):
                                                       "konteks": "tidak"})
 
     def test_tanpa_kode_resmi_checksum_dilewati(self):
-        fl = dict(self.file["cu1_apk"], expectedHash=None)
+        fl = dict(self.file["cu1_f1"], expectedHash=None)
         hasil = nilai_risiko_file(fl)
         self.assertEqual(self.status(hasil)["checksum"], "belum_bisa_dibuktikan")
         self.assertEqual(hasil["skor"], 7)

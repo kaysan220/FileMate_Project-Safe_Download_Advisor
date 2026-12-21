@@ -4,6 +4,7 @@
    workspace.jenis === 'email'.
    Kunci jawaban tetap di server:
      /inspect "sumber"   -> pemain membuka alamat lengkap pengirim
+     /ask                -> balasan orang yang ditanya
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
    Memakai dari common.js: escapeHTML.
    Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tampilkanPenutupKasus.
@@ -139,7 +140,7 @@ const WorkspaceEmail = (() => {
         if (s.ditanya) {
             return `<div class="surat-tanya">
                 <p class="surat-tanya-judul">Kamu tanya ${escapeHTML(t.ke)} lewat ${escapeHTML(t.lewat)}</p>
-                <p>"${escapeHTML(t.jawab)}"</p>
+                <p>"${escapeHTML(s.jawab)}"</p>
             </div>`;
         }
         if (f.status) return '';
@@ -309,7 +310,7 @@ const WorkspaceEmail = (() => {
                 asli: [`Alamat asli ${mirip.nama}`, mirip.asli], palsu: ['Alamat di email palsu', mirip.palsu],
                 ket: 'Nama pengirimnya sama, tapi alamatnya beda.'
             },
-            cerita, kelompok, tips: a.real_life_tip, berita: k.w.kasusNyata
+            cerita, kelompok, tips: a.real_life_tip, berita: a.real_case
         });
     }
 
@@ -386,24 +387,28 @@ const WorkspaceEmail = (() => {
             const s = surat(id);
             if (!s || !s.tanya || s.ditanya) return;
             const t = s.tanya;
+            const data = await sessionRequest('ask', { scenario_id: k.kasus.id, person_id: id });
+            if (!data) return;
+            file(s.file).inspected = true;
+            const jawab = data.replies.join(' ');
             bukaLembar(`
                 <h3 id="weLembarJudul">${escapeHTML(kapital(t.ke))} · ${escapeHTML(t.lewat)}</h3>
                 <div class="tanya-isi" id="weTanyaIsi">
-                    <div class="gelembung saya">${escapeHTML(t.pesan)}</div>
+                    <div class="gelembung saya">${escapeHTML(data.question)}</div>
                     <p class="mengetik">${t.lewat === 'telepon' ? 'Menyambungkan...' : 'sedang mengetik...'}</p>
                 </div>
                 <div class="tombol-baris">${tombol('tutup', 'Tutup')}</div>`, { aksi: 'tanya', id });
-            el('wsSuara').textContent = `Kamu: ${t.pesan}`;
-            if (!await periksa(s.file, 'sumber')) return;
+            el('wsSuara').textContent = `Kamu: ${data.question}`;
             await tunggu(1300);
             s.ditanya = true;
+            s.jawab = jawab;
             k.cek[s.file].tanya = true;
             const isi = el('weTanyaIsi');
             if (isi) {
                 isi.querySelector('.mengetik').remove();
-                isi.insertAdjacentHTML('beforeend', `<div class="gelembung muncul">${escapeHTML(t.jawab)}</div>`);
+                isi.insertAdjacentHTML('beforeend', `<div class="gelembung muncul">${escapeHTML(jawab)}</div>`);
             }
-            el('wsSuara').textContent = `${t.ke}: ${t.jawab}`;
+            el('wsSuara').textContent = `${t.ke}: ${jawab}`;
             gambarBaca();
         },
         'putus-wifi'() {

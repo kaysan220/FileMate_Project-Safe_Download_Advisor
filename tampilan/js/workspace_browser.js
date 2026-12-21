@@ -4,7 +4,7 @@
    workspace.jenis === 'browser'.
    Kunci jawaban tetap di server:
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
-     /inspect "sumber"   -> dicatat saat pemain melihat asal unduhan
+     /inspect "sumber"   -> asal unduhan, dikirim saat pemain melihat properti
      /inspect "hash"     -> kode file, dicocokkan sendiri oleh pemain
    Memakai dari common.js: escapeHTML.
    Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tampilkanPenutupKasus.
@@ -18,7 +18,6 @@ const WorkspaceBrowser = (() => {
 
     const el = id => document.getElementById(id);
     const file = id => k.kasus.files.find(f => f.id === id);
-    const unduhan = id => k.w.unduhan.find(u => u.file === id);
     const versiResmi = f => k.w.situs.versi.find(v => v.file === f.shownName);
     const domainResmi = () => k.w.situs.alamat.split('/')[0];
     const inisial = nama => (/^[A-Za-z]/.test(nama) ? nama[0].toUpperCase() : '?');
@@ -282,10 +281,19 @@ const WorkspaceBrowser = (() => {
         }
     }
 
+    async function ambilAsal(f) {
+        if (!f.dari) {
+            const data = await periksa(f.id, 'sumber');
+            if (data) f.dari = data.source;
+        }
+        return f.dari;
+    }
+
     // ---------------------------------------------------------
     // Penutup kasus
     // ---------------------------------------------------------
-    function penutup() {
+    async function penutup() {
+        for (const f of k.kasus.files.filter(x => x.jebakan)) if (!await ambilAsal(f)) return;
         tutupLembar(false);
         const a = k.akhir;
         const kelompok = k.kasus.files.filter(f => f.jebakan).map(f => {
@@ -295,7 +303,7 @@ const WorkspaceBrowser = (() => {
             return {
                 judul: f.shownName,
                 tanda: [
-                    ['Link-nya dari situs resmi?', `Link di deskripsi mengarah ke ${unduhan(f.id).dari}, sedangkan situs resminya ${domainResmi()}.`, c.sumber],
+                    ['Link-nya dari situs resmi?', `Link di deskripsi mengarah ke ${f.dari}, sedangkan situs resminya ${domainResmi()}.`, c.sumber],
                     ['Kodenya sama dengan situs resmi?', beda.length
                         ? `Bagian tengahnya berbeda: ${beda.map(x => x[0]).join(' ')} di file, ${beda.map(x => x[1]).join(' ')} di situs resmi.`
                         : 'Kode file bisa dicocokkan dengan kode di halaman unduhan situs resmi.', c.kode],
@@ -314,10 +322,10 @@ const WorkspaceBrowser = (() => {
         tampilkanPenutupKasus({
             judul: a.lesson_title, signs: a.signs,
             bukti: jebakan && {
-                asli: ['Situs resmi aplikasinya', domainResmi()], palsu: ['Asal file dari link tutorial', unduhan(jebakan.id).dari],
+                asli: ['Situs resmi aplikasinya', domainResmi()], palsu: ['Asal file dari link tutorial', jebakan.dari],
                 ket: 'Link di deskripsi video tidak mengarah ke situs resminya.'
             },
-            cerita, kelompok, tips: a.real_life_tip, berita: k.w.kasusNyata
+            cerita, kelompok, tips: a.real_life_tip, berita: a.real_case
         });
     }
 
@@ -362,12 +370,13 @@ const WorkspaceBrowser = (() => {
             if (!b) return;
             f.bukti = b;
             k.cek[f.id].jenis = true;
-            if (!k.cek[f.id].sumber && await periksa(f.id, 'sumber')) k.cek[f.id].sumber = true;
+            if (!await ambilAsal(f)) return;
+            k.cek[f.id].sumber = true;
             const baris = d => d.map(([judul, isi]) => `<div><dt>${judul}</dt><dd>${escapeHTML(isi)}</dd></div>`).join('');
             bukaLembar(`
                 <h3 id="wbLembarJudul">Properti</h3>
                 <dl class="fakta">${baris([['Nama lengkap', b.real_name], ['Jenis', b.file_type], ['Ukuran', b.size],
-                    ['Diunduh dari', unduhan(f.id).dari]])}</dl>
+                    ['Diunduh dari', f.dari]])}</dl>
                 <details>
                     <summary>Detail teknis</summary>
                     <dl class="fakta">${baris([['Isi awal file', b.magic_bytes], ['Izin', b.permission]])}</dl>
@@ -448,7 +457,7 @@ const WorkspaceBrowser = (() => {
                 fokusCadangan();
             }
         },
-        ringkasan() { penutup(); }
+        ringkasan() { return penutup(); }
     };
 
     function jalankan(nama, id) {

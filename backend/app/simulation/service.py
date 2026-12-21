@@ -130,6 +130,12 @@ def _catatan_riwayat(aksi, outcome):
     return ("Dibuka", "Tepat (File Aman)") if aksi == "open" else ("Hapus", "Tepat (Ancaman Dihapus)")
 
 
+def _catat_periksa(data, file_id, aturan):
+    data["diperiksa"].add(file_id)
+    if file_id not in data["keputusan"]:
+        data["aturan_dicek"].setdefault(file_id, set()).add(aturan)
+
+
 def _temuan_skenario(data, sken):
     """Temuan pemain di 1 skenario, plus daftar aturan yang terlewat."""
     signs = {nama: {"found": 0, "total": 0} for nama in URUTAN_ATURAN if nama != "konteks"}
@@ -238,9 +244,7 @@ def periksa(sid, file_id, alat):
         info = data["file"].get(file_id)
         if info is None:
             raise SesiError("File tidak ada di sesi ini.", 404)
-        data["diperiksa"].add(file_id)
-        if file_id not in data["keputusan"]:
-            data["aturan_dicek"].setdefault(file_id, set()).add(ATURAN_ALAT[alat])
+        _catat_periksa(data, file_id, ATURAN_ALAT[alat])
         sken = data["skenario"][info["scenario_id"]]
 
     hasil = {"file_id": file_id, "tool": alat, "inspected": True}
@@ -253,7 +257,36 @@ def periksa(sid, file_id, alat):
         # Di kasus workspace, kode file tidak ikut dikirim di awal sesi
         file = next(f for f in sken["files"] if f["id"] == file_id)
         hasil["sha256"] = file.get("hash", "")
+    elif alat == "sumber":
+        file = next(f for f in sken["files"] if f["id"] == file_id)
+        hasil["source"] = file.get("fakta", {}).get("sumber", "")
     return hasil
+
+
+def tanya(sid, scenario_id, id_orang, pilihan=None):
+    """Bertanya ke orang di workspace. Balasannya baru dikirim setelah ditanya."""
+    with _kunci:
+        data = _ambil(sid)
+        sken = data["skenario"].get(str(scenario_id or ""))
+        jawaban = scenario_mod.jawaban_orang(sken, id_orang, pilihan) if sken else None
+        if jawaban is None:
+            raise SesiError("Pertanyaan tidak ada di sesi ini.", 404)
+        if jawaban["checked_file"]:
+            _catat_periksa(data, jawaban["checked_file"], "sumber")
+    return jawaban
+
+
+def coba_buka(sid, file_id):
+    """Apakah membuka file memunculkan dialog pasang. Tidak dihitung sebagai pemeriksaan atau keputusan."""
+    file_id = str(file_id or "")
+    with _kunci:
+        data = _ambil(sid)
+        info = data["file"].get(file_id)
+        if info is None:
+            raise SesiError("File tidak ada di sesi ini.", 404)
+        file = next(f for f in data["skenario"][info["scenario_id"]]["files"] if f["id"] == file_id)
+    return {"file_id": file_id, "needs_install": file.get("realExt") == ".apk"}
+
 
 def putuskan(sid, file_id, aksi):
     if aksi not in AKSI_VALID:
@@ -276,7 +309,11 @@ def putuskan(sid, file_id, aksi):
         skor = _skor_saat_ini(data)
         pembahasan = None
         if skenario_selesai:
-            pembahasan = {**_pembahasan_skenario(data, sken), "signs": _temuan_skenario(data, sken)[0]["signs"]}
+            pembahasan = {
+                **_pembahasan_skenario(data, sken),
+                "signs": _temuan_skenario(data, sken)[0]["signs"],
+                "real_case": sken.get("workspace", {}).get("kasusNyata"),
+            }
 
     malware = info["isMalware"]
     hasil = {

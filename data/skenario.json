@@ -16,8 +16,8 @@
             "workspace": {
                 "jenis": "chat",
                 "waktu": "Senin, 16.10",
-                "filePenipu": "cu1_apk",
-                "fileAsli": "cu1_pdf",
+                "filePenipu": "cu1_f1",
+                "fileAsli": "cu1_f2",
                 "kasusNyata": {
                     "teks": "Pada Mei 2023, seorang nasabah di Malang kehilangan sekitar Rp1,4 miliar setelah membuka undangan berbentuk APK.",
                     "sumber": "Metro TV",
@@ -25,7 +25,7 @@
                 },
                 "kontak": [
                     {
-                        "id": "penipu",
+                        "id": "nomor_baru",
                         "nama": "+62 8xx-xxxx-0101",
                         "info": [
                             "Nomor ini tidak ada di kontakmu",
@@ -43,7 +43,7 @@
                             },
                             {
                                 "dari": "dia",
-                                "file": "cu1_apk"
+                                "file": "cu1_f1"
                             }
                         ],
                         "pilihan": [
@@ -131,7 +131,7 @@
             },
             "files": [
                 {
-                    "id": "cu1_apk",
+                    "id": "cu1_f1",
                     "shownName": "Undangan_Pernikahan_Rina_da...",
                     "realName": "Undangan_Pernikahan_Rina_dan_Dimas.apk",
                     "fakeExt": null,
@@ -155,7 +155,7 @@
                     "isMalware": true
                 },
                 {
-                    "id": "cu1_pdf",
+                    "id": "cu1_f2",
                     "shownName": "Undangan_Pernikahan_Rina_da...",
                     "realName": "Undangan_Pernikahan_Rina_dan_Dimas.pdf",
                     "fakeExt": null,

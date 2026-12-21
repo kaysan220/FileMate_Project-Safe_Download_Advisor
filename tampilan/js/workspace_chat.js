@@ -3,7 +3,9 @@
    Dipanggil switchScenario() di game.js kalau skenario punya
    workspace.jenis === 'chat'.
    Kunci jawaban tetap di server:
-     /inspect "sumber"   -> pemain mengecek pengirim atau bertanya ke orangnya
+     /inspect "sumber"   -> pemain mengecek info pengirim
+     /ask                -> balasan orang yang ditanya
+     /preview            -> apakah file minta dipasang saat dibuka
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
    Memakai dari common.js: escapeHTML.
    Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tampilkanPenutupKasus.
@@ -42,11 +44,14 @@ const WorkspaceChat = (() => {
     function mulai(kasus, nomor, total) {
         nomorMain++;
         const w = kasus.workspace;
+        const pengirim = w.kontak.find(x => x.pesan.some(p => p.file));
+        const fileAwal = pengirim.pesan.find(p => p.file).file;
         k = {
-            kasus, w,
+            kasus, w, pengirim: pengirim.id, fileAwal,
+            fileSusulan: kasus.files.find(f => f.id !== fileAwal).id,
             kontak: w.kontak.map(x => ({
-                ...x, pesan: [...x.pesan], pilihan: [...x.pilihan],
-                baru: x.id === 'penipu' ? x.pesan.length : 0
+                ...x, pesan: [...x.pesan], pilihan: x.pilihan.map((p, no) => ({ ...p, no })),
+                baru: x.id === pengirim.id ? x.pesan.length : 0
             })),
             layar: 'daftar', aktif: null, mengetik: new Set(),
             cek: { sumber: false, jenis: false, tanya: false },
@@ -115,7 +120,7 @@ const WorkspaceChat = (() => {
             const f = file(p.file);
             const ket = !f.status ? f.size
                 : f.aksi === 'delete' ? 'File dihapus'
-                : f.id === k.w.filePenipu ? 'Sudah dipasang' : 'Sudah dibuka';
+                : f.jebakan ? 'Sudah dipasang' : 'Sudah dibuka';
             return `<button type="button" class="gelembung gelembung-file${muncul}" data-aksi="file" data-id="${escapeHTML(f.id)}" ${f.status ? 'disabled' : ''}>${IKON_FILE}<span>${escapeHTML(f.shownName)}<span>${escapeHTML(ket)}</span></span></button>`;
         }
         const kelas = (p.dari === 'saya' ? 'gelembung saya' : 'gelembung') + muncul;
@@ -142,7 +147,7 @@ const WorkspaceChat = (() => {
       function gambarInfo() {
         const x = kontak(k.aktif);
         let tindakan = '';
-        if (x.id === 'penipu') {
+        if (x.id === k.pengirim) {
             tindakan = x.diblokir
                 ? '<p class="info-catatan">Kamu sudah memblokir nomor ini</p>'
                 : tombol('blokir', 'Blokir nomor ini');
@@ -210,8 +215,8 @@ const WorkspaceChat = (() => {
         if (k.asliTerkirim) return;
         k.asliTerkirim = true;
         // Datang dari kontak yang sudah tersimpan -> sumbernya dianggap sudah dicek
-        await periksa(k.w.fileAsli, 'sumber');
-        await ketikLalu('rina', [...pembuka.map(teks => ({ dari: 'dia', teks })), { dari: 'dia', file: k.w.fileAsli }]);
+        await periksa(k.fileSusulan, 'sumber');
+        await ketikLalu('rina', [...pembuka.map(teks => ({ dari: 'dia', teks })), { dari: 'dia', file: k.fileSusulan }]);
     }
 
     
@@ -225,6 +230,7 @@ const WorkspaceChat = (() => {
         if (!data) return null;
         if (!f.inspected) k.diputuskanTanpaCek++;
         f.aksi = aksiFile;
+        f.jebakan = data.is_malware;   // baru diketahui setelah diputuskan
         // nextScenario() di game.js mengecek f.status
         f.status = { malware_opened: 'INFECTED', false_alarm: 'FALSE_ALARM' }[data.outcome]
             || (aksiFile === 'open' ? 'OPENED_SAFE' : 'QUARANTINED_CORRECT');
@@ -238,11 +244,11 @@ const WorkspaceChat = (() => {
 
     /** Undangan asli sudah beres tapi file penipu belum diputuskan -> penipu menagih. */
     async function tagih() {
-        const belum = () => !file(k.w.filePenipu).status && !kontak('penipu').diblokir;
+        const belum = () => !file(k.fileAwal).status && !kontak(k.pengirim).diblokir;
         if (!belum() || k.sudahDitagih) return;
         k.sudahDitagih = true;
         await tunggu(1500);
-        if (belum()) ketikLalu('penipu', [{ dari: 'dia', teks: 'Undangannya udah dibuka belum? Dibuka sekarang ya' }]);
+        if (belum()) ketikLalu(k.pengirim, [{ dari: 'dia', teks: 'Undangannya udah dibuka belum? Dibuka sekarang ya' }]);
     }
 
     async function setelahJebakanHilang() {
@@ -345,7 +351,7 @@ const WorkspaceChat = (() => {
     }
 
     async function besoknya() {
-        kontak('penipu').diblokir = true;
+        kontak(k.pengirim).diblokir = true;
         if (selesai()) return penutup();
         el('wsWaktu').textContent = 'Selasa, 09.00';
         k.layar = 'daftar';
@@ -370,9 +376,9 @@ const WorkspaceChat = (() => {
         ];
         const cerita = [a.ending];
         if (k.kena) cerita.push(k.uangTerkirim ? 'Ibu sempat mentransfer uangnya.' : 'Teleponmu datang sebelum Ibu mentransfer uangnya.');
-        if (file(k.w.fileAsli).aksi === 'delete') cerita.push('Kamu juga menghapus undangan yang asli.');
+        if (file(k.fileSusulan).aksi === 'delete') cerita.push('Kamu juga menghapus undangan yang asli.');
         if (k.diputuskanTanpaCek) cerita.push(`${k.diputuskanTanpaCek} file kamu putuskan tanpa diperiksa.`);
-        const [asli, palsu] = [file(k.w.fileAsli), file(k.w.filePenipu)];
+        const [asli, palsu] = [file(k.fileSusulan), file(k.fileAwal)];
         for (const f of [asli, palsu]) f.bukti = f.bukti || await periksa(f.id, 'properti');
         tampilkanPenutupKasus({
             judul: a.lesson_title, signs: a.signs,
@@ -381,7 +387,7 @@ const WorkspaceChat = (() => {
                 ket: 'Akhiran .apk berarti aplikasi, bukan undangan.'
             },
             cerita, kelompok: [{ tanda }],
-            tips: a.real_life_tip, berita: k.w.kasusNyata
+            tips: a.real_life_tip, berita: a.real_case
         });
     }
 
@@ -407,22 +413,28 @@ const WorkspaceChat = (() => {
             k.layar = 'info';
             gambar();
             fokus('[data-aksi="obrolan"]');
-            if (k.aktif === 'penipu' && !file(k.w.filePenipu).status && !k.cek.sumber && await periksa(k.w.filePenipu, 'sumber')) {
+            if (k.aktif === k.pengirim && !file(k.fileAwal).status && !k.cek.sumber && await periksa(k.fileAwal, 'sumber')) {
                 k.cek.sumber = true;
             }
         },
         async balas(i) {
             const x = kontak(k.aktif), p = x.pilihan[Number(i)];
             if (!p || k.mengetik.has(x.id)) return;
+            const data = await sessionRequest('ask', { scenario_id: k.kasus.id, person_id: x.id, choice: p.no });
+            if (!data) return;
             x.pilihan = x.pilihan.filter(q => q !== p);
             x.pesan.push({ dari: 'saya', teks: p.teks, segar: true });
             el('wsSuara').textContent = `Kamu: ${p.teks}`;
             gambar();
             el('wsIsi').focus({ preventScroll: true });   // tombol balasan tadi sudah hilang
-            if (p.tanya && !file(k.w.filePenipu).status && await periksa(k.w.filePenipu, 'sumber')) k.cek.tanya = true;
+            const dicek = data.checked_file && file(data.checked_file);
+            if (dicek && !dicek.status) {
+                dicek.inspected = true;
+                k.cek.tanya = true;
+            }
             // Tidak ditunggu: selama dia mengetik, pemain tetap bisa pindah obrolan
-            if (p.kirimAsli && !k.asliTerkirim) kirimAsli(p.balas);
-            else ketikLalu(x.id, p.balas.map(teks => ({ dari: 'dia', teks })));
+            if (data.sent_file && !k.asliTerkirim) kirimAsli(data.replies);
+            else ketikLalu(x.id, data.replies.map(teks => ({ dari: 'dia', teks })));
         },
 
          file(id) {
@@ -436,7 +448,9 @@ const WorkspaceChat = (() => {
         },
         tutup() { tutupLembar(); },
         async buka() {
-            if (k.fileAktif === k.w.filePenipu) {
+            const cek = await sessionRequest('preview', { file_id: k.fileAktif });
+            if (!cek) return;
+            if (cek.needs_install) {
                 // Seperti di HP asli: membuka APK belum memasang apa pun
                 bukaLembar(`
                     <h3 id="wsLembarJudul">Pasang aplikasi ini?</h3>
@@ -464,7 +478,7 @@ const WorkspaceChat = (() => {
         async 'hapus-ya'() {
             const id = k.fileAktif;
             if (!await putuskan(id, 'delete')) return;
-            if (id === k.w.filePenipu) { setelahJebakanHilang(); return; }   // tidak ditunggu
+            if (file(id).jebakan) { setelahJebakanHilang(); return; }   // tidak ditunggu
             gambar();
             el('wsIsi').focus({ preventScroll: true });
             (async () => {
@@ -476,15 +490,15 @@ const WorkspaceChat = (() => {
             })();
         },
         async blokir() {
-            const fp = file(k.w.filePenipu);
+            const fp = file(k.fileAwal);
             if (fp.status) {   // file-nya sudah diputuskan, tinggal memblokir nomornya
-                kontak('penipu').diblokir = true;
+                kontak(k.pengirim).diblokir = true;
                 gambar();
                 fokus('[data-aksi="obrolan"]');
                 return;
             }
             if (!await putuskan(fp.id, 'delete')) return;
-            kontak('penipu').diblokir = true;
+            kontak(k.pengirim).diblokir = true;
             setelahJebakanHilang();   // tidak ditunggu
         },
         'kembali-obrolan'() {
@@ -506,7 +520,7 @@ const WorkspaceChat = (() => {
             const b = f.bukti || await periksa(f.id, 'properti');
             if (!b) return;
             f.bukti = b;
-            if (f.id === k.w.filePenipu) k.cek.jenis = true;
+            if (f.id === k.fileAwal) k.cek.jenis = true;
             const baris = d => d.map(([judul, isi]) => `<div><dt>${judul}</dt><dd>${escapeHTML(isi)}</dd></div>`).join('');
             bukaLembar(`
                 <h3 id="wsLembarJudul">Properti</h3>

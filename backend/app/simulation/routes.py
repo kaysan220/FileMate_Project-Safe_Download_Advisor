@@ -4,7 +4,9 @@
 #     GET  /api/session/next-participant -> pratinjau nomor peserta di form registrasi
 #     POST /api/session/start            -> 3 skenario versi publik + nomor peserta
 #     POST /api/session/<sid>/cancel     -> batal/keluar: nomor peserta dilepas
-#     POST /api/session/<sid>/inspect    {file_id, tool: xray|hash} -> bukti forensik 1 file
+#     POST /api/session/<sid>/inspect    {file_id, tool: xray|hash|properti|sumber} -> bukti 1 file
+#     POST /api/session/<sid>/ask        {scenario_id, person_id, choice} -> balasan orang yang ditanya
+#     POST /api/session/<sid>/preview    {file_id} -> apakah file minta dipasang
 #     POST /api/session/<sid>/decide     {file_id, action: open|delete}
 #     POST /api/session/<sid>/hint       {scenario_id}
 #     POST /api/session/<sid>/finish     -> skor akhir + diagnosis + riwayat
@@ -57,6 +59,17 @@ def batal(sid):
 def periksa(sid):
     body = ambil_json()
     return sukses(service.periksa(sid, body.get("file_id"), body.get("tool")))
+
+
+@bp.post("/session/<sid>/ask")
+def tanya(sid):
+    body = ambil_json()
+    return sukses(service.tanya(sid, body.get("scenario_id"), body.get("person_id"), body.get("choice")))
+
+
+@bp.post("/session/<sid>/preview")
+def coba_buka(sid):
+    return sukses(service.coba_buka(sid, ambil_json().get("file_id")))
 
 
 @bp.post("/session/<sid>/decide")
