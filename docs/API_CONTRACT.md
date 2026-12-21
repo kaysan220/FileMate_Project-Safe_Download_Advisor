@@ -159,8 +159,9 @@ Field yang **dihapus** dari versi publik: `isMalware`, `payloadStatus` (file); `
 **Error:** `503` jika sesi aktif mencapai 500.
 
 ### 4.2 `POST /api/session/<sid>/inspect`
-**Request** `{ "file_id": "aw5_f1", "tool": "xray" }` — `tool` ∈ `xray` | `hash`. Dipanggil saat pemain
-menekan **X-Ray Inspect** / **Cek SHA-256**. Server mencatat file sebagai "sudah diperiksa".
+**Request** `{ "file_id": "aw5_f1", "tool": "xray" }` — `tool` ∈ `xray` | `hash` | `properti` | `sumber`.
+Server mencatat file sebagai "sudah diperiksa" beserta aturan yang dicek: `sumber` → sumber,
+`properti`/`xray` → jenis, `hash` → checksum. Pengecekan setelah file diputuskan tidak dihitung sebagai temuan.
 
 **Respons `200`** (`tool: xray`)
 ```json
@@ -213,7 +214,13 @@ Sesi dihapus dan nomor pesertanya kosong lagi. **Respons `200`** `{ "cancelled":
 Menghitung skor akhir (file yang belum diputuskan dianggap `open`). **Belum** menyimpan ke leaderboard.
 `participant_code` = nomor yang dipesan saat `/start`.
 **Respons `200`** `{ score, risk_category, time, seconds, malware_opened, false_alarm, hints_used,
-mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...], participant_code }`.
+mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...], weakest_rule, participant_code }`.
+
+Tiap isi `scenarios` punya `files_total`, `high_risk_files` (file berkategori risiko TINGGI), dan
+`signs` = `{sumber, jenis, checksum}` yang masing-masing berisi `{found, total}`: tanda bahaya yang sempat dicek pemain dari
+jumlah file yang memilikinya. `total` 0 berarti tanda itu tidak berlaku di kasus tersebut. Desakan/`konteks` tidak dihitung.
+`signs` yang sama dikirim `/decide` saat `scenario_done` bernilai `true`.
+`weakest_rule` = `sumber` | `jenis` | `checksum` yang paling sering terlewat, atau `null` kalau tidak ada.
 
 ### 4.6 `GET /api/session/<sid>/result`
 Hasil `/finish` + `saved`, `masked_name`, `participant_code`, `feedback_sent`. Kedaluwarsa 1 jam setelah selesai (`404`).

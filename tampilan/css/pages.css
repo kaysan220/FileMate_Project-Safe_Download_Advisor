@@ -1846,37 +1846,104 @@ details.ios-why[open] summary { margin-bottom: 6px; }
 /* Penutup kasus: menggantikan layar HP atau laptop setelah semua file diputuskan */
 .penutup { display: none; max-width: 640px; margin: 0 auto; }
 .ws-selesai .penutup { display: block; }
+.ws-selesai .ws-bar .btn,
 .ws-selesai .hp,
 .ws-selesai .laptop,
 .ws-selesai .ws-label { display: none; }
 .penutup h2 { font-size: 1.7rem; line-height: 1.2; margin-bottom: 8px; text-wrap: balance; }
 .penutup h2:focus { outline: none; }
-.penutup > p { color: var(--text-secondary); margin-bottom: 8px; }
-.penutup h3 { font-size: 1.05rem; margin: 26px 0 4px; }
-.penutup h4 { font-size: 0.95rem; margin: 18px 0 2px; color: var(--text-secondary); overflow-wrap: anywhere; }
-.tanda { list-style: none; padding: 0; margin: 0; }
-.tanda li { padding: 12px 0; border-top: 1px solid var(--border-color); }
-.tanda strong { display: block; }
-.tanda span { color: var(--text-secondary); font-size: 0.93rem; }
-.tanda em { font-style: normal; font-size: 0.86rem; font-weight: 600; }
-.tanda em.ya { color: var(--safe); }
-.tanda em.tidak { color: var(--warning); }
-/* Warna dasar --safe dan --warning terlalu pucat untuk teks kecil di latar putih */
-:root[data-theme="light"] .tanda em.ya { color: #15803D; }
-:root[data-theme="light"] .tanda em.tidak { color: #B45309; }
-.kasus-nyata {
+.penutup p { color: var(--text-secondary); line-height: 1.5; }
+.penutup > p { color: var(--text-primary); }
+.penutup h3 { font-size: 1.05rem; margin: 24px 0 4px; overflow-wrap: anywhere; }
+.penutup a { color: var(--accent); }
+.penutup .penutup-catatan { margin-top: 8px; font-size: 0.9rem; }
+.penutup .btn { min-height: 44px; font-size: 0.9rem; }
+.penutup .btn:focus-visible, .penutup summary:focus-visible, .penutup a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root[data-theme="light"] .penutup .btn-primary { background: var(--accent-hover); }
+.penutup-rincian { margin: 8px 0 16px; }
+.penutup-rincian summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; }
+.bukti {
+    margin: 16px 0 12px;
+    padding: 16px;
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
     border-radius: 12px;
-    padding: 16px 18px;
-    margin: 24px 0;
 }
-.kasus-nyata h3 { margin: 0 0 4px; }
-.kasus-nyata a { color: var(--accent); }
-.kasus-nyata small { display: block; margin-top: 10px; color: var(--text-muted); }
+.bukti dl { display: grid; gap: 12px; margin-bottom: 12px; }
+.bukti dt { font-size: 0.9rem; color: var(--text-secondary); }
+.bukti dd { margin: 0; font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
+.bukti mark { padding: 0 2px; color: inherit; background: var(--accent-soft); border-bottom: 2px solid var(--accent); }
+.kotak-tanda { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.kotak-tanda li { padding: 10px; background: var(--bg-subtle); border-radius: 8px; }
+.kotak-tanda strong { display: block; font-size: 0.9rem; }
+.status-tanda { display: inline-flex; align-items: baseline; font-size: 0.9rem; }
+.kotak-tanda small, .tabel-tanda small { display: block; font-size: 0.875rem; color: var(--text-secondary); }
+.tanda { list-style: none; padding: 0; margin: 0; }
+.tanda li { padding: 12px 0; border-top: 1px solid var(--border-color); }
+.tanda strong, .tanda li > span:first-of-type { display: block; }
+.tanda li > span:first-of-type { color: var(--text-secondary); font-size: 0.93rem; }
 
 @media (max-width: 640px) {
     .ws-bar .btn { margin-left: 0; }
     .laptop { height: clamp(480px, calc(100vh - 110px), 760px); box-shadow: none; }
     .penutup h2 { font-size: 1.4rem; }
+    .kotak-tanda li { padding: 10px 8px; }
+    .kotak-tanda .titik, .tabel-tanda .titik { margin-right: 5px; }
+    .tabel-tanda th, .tabel-tanda td { padding-right: 6px; }
 }
+
+/* Halaman hasil */
+.container.hasil { max-width: 640px; }
+.hasil h1 { font-size: 1.75rem; line-height: 1.2; }
+.hasil h2 { font-size: 1.25rem; margin: 32px 0 8px; }
+.hasil p { line-height: 1.5; }
+.hasil .hasil-skor { font-size: 2.6rem; font-weight: 700; line-height: 1.2; margin: 8px 0 4px; }
+#hasilPesan { color: var(--text-secondary); }
+.hasil h3 { font-size: 1.05rem; margin: 20px 0 0; }
+.titik {
+    display: inline-block;
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 50%;
+}
+.titik.benar { background: var(--safe); }
+.titik.salah { background: var(--danger); }
+.titik.lewat { background: var(--warning); }
+.titik.netral { border: 2px solid var(--text-muted); }
+.tabel-tanda { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+.tabel-tanda th, .tabel-tanda td { padding: 12px 8px 12px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--border-color); }
+.tabel-tanda thead th { border-top: 0; font-size: 0.9rem; color: var(--text-secondary); }
+.tabel-tanda th { font-weight: 600; }
+.hasil-daftar { list-style: none; margin: 0; padding: 0; }
+.hasil-daftar li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border-color);
+}
+.hasil-daftar strong { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.hasil-putusan { font-size: 0.92rem; }
+.hasil-ket { color: var(--text-secondary); font-size: 0.92rem; }
+.hasil-daftar .hasil-ket { flex-basis: 100%; }
+#weakestRule .btn { margin-top: 12px; }
+.hasil-rincian { margin-top: 24px; }
+.hasil-rincian summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; }
+.hasil-simpan {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 24px;
+    padding: 16px 0;
+    border-top: 1px solid var(--border-color);
+}
+.hasil-simpan p { flex: 1 1 16em; }
+.hasil-aksi { display: flex; flex-wrap: wrap; gap: 12px; }
+.hasil .btn { min-height: 44px; font-size: 0.9rem; }
+.hasil .btn:focus-visible, .hasil summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root[data-theme="light"] .hasil .btn-primary { background: var(--accent-hover); }

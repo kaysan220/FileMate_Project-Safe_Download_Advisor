@@ -281,23 +281,36 @@ const WorkspaceEmail = (() => {
             return {
                 judul: `${s.subjek} (${s.nama})`,
                 tanda: [
-                    ['Alamatnya cocok?', `Dikirim dari ${s.alamat}. Bandingkan dengan email lain dari ${s.nama}.`, c.sumber, 'sumber'],
+                    ['Alamatnya cocok?', `Dikirim dari ${s.alamat}. Bandingkan dengan email lain dari ${s.nama}.`, c.sumber || c.tanya],
                     ['Benar dokumen?', b ? `Nama lengkapnya ${b.real_name}, jenisnya ${b.file_type}.`
-                        : 'Properti lampiran menunjukkan nama lengkap dan jenis aslinya.', c.jenis, 'jenis file'],
+                        : 'Properti lampiran menunjukkan nama lengkap dan jenis aslinya.', c.jenis],
                     ['Bisa dibuktikan?', s.tanya ? `${kapital(s.tanya.ke)} bisa ditanya lewat ${s.tanya.lewat}.`
-                        : 'Pengirimnya bisa ditanya lewat jalur lain.', c.tanya, 'pembuktian']
+                        : 'Pengirimnya bisa ditanya lewat jalur lain.', c.tanya]
                 ]
             };
         });
+        // Pasangan alamat yang paling mirip dijadikan bukti utama
+        const pasangan = k.surat.filter(s => s.file && file(s.file).jebakan).map(s => {
+            const asli = k.surat.find(x => x.nama === s.nama && !(x.file && file(x.file).jebakan));
+            return asli && { asli: asli.alamat, palsu: s.alamat, nama: s.nama };
+        }).filter(Boolean);
+        const mirip = pasangan.find(p => p.asli.length === p.palsu.length) || pasangan[0];
         const files = k.kasus.files;
         const asliDihapus = files.filter(f => !f.jebakan && f.aksi === 'delete').length;
         const cerita = [a.ending];
         if (k.akibat === 'dihentikan') cerita.push('Kamu langsung memutus Wi-Fi dan lapor IT, jadi penyebarannya berhenti.');
         if (k.akibat === 'menyebar') cerita.push('Kamu lanjut kerja dulu, jadi berkas satu kantor ikut rusak sebelum IT turun tangan.');
         if (files.some(f => f.jebakan && f.dilaporkan)) cerita.push('Lampiran palsu yang kamu laporkan membantu IT memblokir pengirimnya.');
-        if (asliDihapus) cerita.push(`${asliDihapus} lampiran asli ikut kamu hapus, jadi skormu berkurang ${asliDihapus * 5}.`);
+        if (asliDihapus) cerita.push(`${asliDihapus} lampiran asli ikut kamu hapus.`);
         if (k.diputuskanTanpaCek) cerita.push(`${k.diputuskanTanpaCek} lampiran kamu putuskan tanpa diperiksa.`);
-        tampilkanPenutupKasus({ judul: a.lesson_title, cerita, kelompok, tips: a.real_life_tip, berita: k.w.kasusNyata });
+        tampilkanPenutupKasus({
+            judul: a.lesson_title, signs: a.signs,
+            bukti: mirip && {
+                asli: [`Alamat asli ${mirip.nama}`, mirip.asli], palsu: ['Alamat di email palsu', mirip.palsu],
+                ket: 'Nama pengirimnya sama, tapi alamatnya beda.'
+            },
+            cerita, kelompok, tips: a.real_life_tip, berita: k.w.kasusNyata
+        });
     }
 
     // ---------------------------------------------------------
@@ -325,7 +338,7 @@ const WorkspaceEmail = (() => {
             gambarBaca();
             pulihkanFokus({ aksi: 'alamat', id });
             if (s.alamatTerlihat) el('wsSuara').textContent = `Alamat pengirim: ${s.alamat}`;
-            if (s.alamatTerlihat && s.file && !k.cek[s.file].sumber && await periksa(s.file, 'sumber')) {
+            if (s.alamatTerlihat && s.file && !file(s.file).status && !k.cek[s.file].sumber && await periksa(s.file, 'sumber')) {
                 k.cek[s.file].sumber = true;
             }
         },

@@ -1306,27 +1306,66 @@ function setScore(nilai) {
     if (elWs) elWs.textContent = `Skor ${currentScore}`;
 }
 
+/** Menandai bagian yang berbeda dari dua teks. */
+function tandaiBeda(asli, palsu) {
+    let awal = 0, akhir = 0;
+    while (awal < Math.min(asli.length, palsu.length) && asli[awal] === palsu[awal]) awal++;
+    while (akhir < Math.min(asli.length, palsu.length) - awal && asli.at(-1 - akhir) === palsu.at(-1 - akhir)) akhir++;
+    const potong = t => [t.slice(0, awal), t.slice(awal, t.length - akhir), t.slice(t.length - akhir)];
+    const html = ([depan, beda, belakang]) => `${escapeHTML(depan)}${beda ? `<mark>${escapeHTML(beda)}</mark>` : ''}${escapeHTML(belakang)}`;
+    const [x, y] = [potong(asli), potong(palsu)];
+    const satuHuruf = x[1].length === 1 && y[1].length === 1 ? ` Huruf "${x[1]}" diganti "${y[1]}".` : '';
+    return { asli: html(x), palsu: html(y), satuHuruf };
+}
+
+function buktiUtama({ asli, palsu, ket }) {
+    const beda = tandaiBeda(asli[1], palsu[1]);
+    return `<div class="bukti">
+        <dl>
+            <div><dt>${escapeHTML(asli[0])}</dt><dd>${beda.asli}</dd></div>
+            <div><dt>${escapeHTML(palsu[0])}</dt><dd>${beda.palsu}</dd></div>
+        </dl>
+        <p>${escapeHTML(ket + beda.satuHuruf)}</p>
+    </div>`;
+}
+
+function dampakSkor(kasus) {
+    const jumlah = status => kasus.files.filter(f => f.status === status).length;
+    const jebakan = jumlah('INFECTED'), aman = jumlah('FALSE_ALARM');
+    const sebab = [];
+    if (jebakan) sebab.push(`membuka ${jebakan} jebakan (-${jebakan * 15})`);
+    if (aman) sebab.push(`menghapus ${aman} file aman (-${aman * 5})`);
+    if (kasus.hint) sebab.push('memakai petunjuk (-5)');
+    if (!sebab.length) return 'Skormu tidak berkurang di kasus ini.';
+    const daftar = sebab.length > 1 ? `${sebab.slice(0, -1).join(', ')} dan ${sebab.at(-1)}` : sebab[0];
+    return `Skormu berkurang karena ${daftar}.`;
+}
+
 // Dipakai semua workspace; semua teks di-escape di sini. sudah === null berarti tanda tanpa label cek
-function tampilkanPenutupKasus({ judul, cerita, kelompok, tips, berita }) {
+function tampilkanPenutupKasus({ judul, bukti, signs, cerita, kelompok, tips, berita }) {
     const wadah = document.getElementById('wsPenutup');
     const kartuBerita = berita && /^https:\/\//.test(berita.url) ? `
-        <div class="kasus-nyata">
-            <h3>Ini pernah terjadi</h3>
-            <p>${escapeHTML(berita.teks)} <a href="${escapeHTML(berita.url)}" target="_blank" rel="noopener noreferrer">Baca di ${escapeHTML(berita.sumber)}</a></p>
-            <small>Nama dan urutan waktu di simulasi ini disederhanakan.</small>
-        </div>` : '';
+        <h3>Ini pernah terjadi</h3>
+        <p>${escapeHTML(berita.teks)} <a href="${escapeHTML(berita.url)}" target="_blank" rel="noopener noreferrer">Baca di ${escapeHTML(berita.sumber)}</a></p>
+        <p class="penutup-catatan">Nama dan urutan waktu di simulasi ini disederhanakan.</p>` : '';
     wadah.innerHTML = `
         <h2 tabindex="-1" id="wsPenutupJudul">${escapeHTML(judul || 'Kasus selesai')}</h2>
-        <p>${cerita.filter(Boolean).map(escapeHTML).join(' ')}</p>
-        <h3>Tanda yang bisa kamu cek</h3>
-        ${kelompok.map(g => `
-            ${g.judul ? `<h4>${escapeHTML(g.judul)}</h4>` : ''}
-            <ul class="tanda">${g.tanda.map(([tanya, fakta, sudah, aturan]) => `
-                <li><strong>${escapeHTML(tanya)}</strong><span>${escapeHTML(fakta)}</span>${sudah === null ? '' : `<br>
-                    <em class="${sudah ? 'ya' : 'tidak'}">${sudah ? 'Sudah kamu cek' : 'Terlewat'}</em> <span>(aturan ${escapeHTML(aturan)})</span>`}</li>`).join('')}
-            </ul>`).join('')}
-        ${tips ? `<h3>Di dunia nyata</h3><p>${escapeHTML(tips)}</p>` : ''}
-        ${kartuBerita}
+        ${bukti ? buktiUtama(bukti) : ''}
+        ${signs ? `<ul class="kotak-tanda" aria-label="Tanda yang kamu cek">${Object.keys(NAMA_TANDA).map(nama =>
+            `<li><strong>${NAMA_TANDA[nama]}</strong>${statusTanda(signs[nama])}</li>`).join('')}</ul>` : ''}
+        <p>${escapeHTML(dampakSkor(sessionScenarios[activeStage]))}</p>
+        <details class="penutup-rincian">
+            <summary>Lihat rincian</summary>
+            <p>${cerita.filter(Boolean).map(escapeHTML).join(' ')}</p>
+            ${kelompok.map(g => `
+                <h3>${escapeHTML(g.judul || 'Tanda yang bisa kamu cek')}</h3>
+                <ul class="tanda">${g.tanda.map(([tanya, fakta, sudah]) => `
+                    <li><strong>${escapeHTML(tanya)}</strong><span>${escapeHTML(fakta)}</span>${sudah === null ? '' :
+                        statusTanda({ found: sudah ? 1 : 0, total: 1 })}</li>`).join('')}
+                </ul>`).join('')}
+            ${tips ? `<h3>Di dunia nyata</h3><p>${escapeHTML(tips)}</p>` : ''}
+            ${kartuBerita}
+        </details>
         <button type="button" class="btn btn-primary" data-aksi="lanjut">Lanjut</button>`;
     wadah.onclick = e => { if (e.target.closest('[data-aksi="lanjut"]')) nextScenario(); };
     const panel = document.getElementById('workspacePanel');

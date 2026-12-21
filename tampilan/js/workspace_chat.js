@@ -359,21 +359,28 @@ const WorkspaceChat = (() => {
     // ---------------------------------------------------------
     // Penutup kasus
     // ---------------------------------------------------------
-    function penutup() {
+    async function penutup() {
         k.layar = 'penutup';   // pesan yang masih masuk tidak menggambar ulang HP
         tutupLembar(false);
         const a = k.akhir;
         const tanda = [
-            ['Ini beneran dari dia?', 'Nomornya nggak tersimpan, dan akunnya baru dibuat 3 hari lalu.', k.cek.sumber, 'sumber'],
-            ['Ini beneran undangan?', 'Nama lengkapnya berakhiran .apk. Itu aplikasi, bukan dokumen.', k.cek.jenis, 'jenis file'],
-            ['Bisa dibuktikan asli?', 'Rina yang asli masih pakai nomor lama, jadi bisa ditanya langsung.', k.cek.tanya, 'pembuktian']
+            ['Ini beneran dari dia?', 'Nomornya nggak tersimpan, dan akunnya baru dibuat 3 hari lalu.', k.cek.sumber || k.cek.tanya],
+            ['Ini beneran undangan?', 'Nama lengkapnya berakhiran .apk. Itu aplikasi, bukan dokumen.', k.cek.jenis],
+            ['Bisa dibuktikan asli?', 'Rina yang asli masih pakai nomor lama, jadi bisa ditanya langsung.', k.cek.tanya]
         ];
         const cerita = [a.ending];
         if (k.kena) cerita.push(k.uangTerkirim ? 'Ibu sempat mentransfer uangnya.' : 'Teleponmu datang sebelum Ibu mentransfer uangnya.');
-        if (file(k.w.fileAsli).aksi === 'delete') cerita.push('Kamu juga menghapus undangan yang asli, jadi skormu berkurang 5.');
+        if (file(k.w.fileAsli).aksi === 'delete') cerita.push('Kamu juga menghapus undangan yang asli.');
         if (k.diputuskanTanpaCek) cerita.push(`${k.diputuskanTanpaCek} file kamu putuskan tanpa diperiksa.`);
+        const [asli, palsu] = [file(k.w.fileAsli), file(k.w.filePenipu)];
+        for (const f of [asli, palsu]) f.bukti = f.bukti || await periksa(f.id, 'properti');
         tampilkanPenutupKasus({
-            judul: a.lesson_title, cerita, kelompok: [{ tanda }],
+            judul: a.lesson_title, signs: a.signs,
+            bukti: asli.bukti && palsu.bukti && {
+                asli: ['Undangan asli', asli.bukti.real_name], palsu: ['Undangan palsu', palsu.bukti.real_name],
+                ket: 'Akhiran .apk berarti aplikasi, bukan undangan.'
+            },
+            cerita, kelompok: [{ tanda }],
             tips: a.real_life_tip, berita: k.w.kasusNyata
         });
     }
@@ -400,7 +407,7 @@ const WorkspaceChat = (() => {
             k.layar = 'info';
             gambar();
             fokus('[data-aksi="obrolan"]');
-            if (k.aktif === 'penipu' && !k.cek.sumber && await periksa(k.w.filePenipu, 'sumber')) {
+            if (k.aktif === 'penipu' && !file(k.w.filePenipu).status && !k.cek.sumber && await periksa(k.w.filePenipu, 'sumber')) {
                 k.cek.sumber = true;
             }
         },
@@ -412,10 +419,7 @@ const WorkspaceChat = (() => {
             el('wsSuara').textContent = `Kamu: ${p.teks}`;
             gambar();
             el('wsIsi').focus({ preventScroll: true });   // tombol balasan tadi sudah hilang
-            if (p.tanya) {
-                k.cek.tanya = true;
-                if (!file(k.w.filePenipu).status) await periksa(k.w.filePenipu, 'sumber');
-            }
+            if (p.tanya && !file(k.w.filePenipu).status && await periksa(k.w.filePenipu, 'sumber')) k.cek.tanya = true;
             // Tidak ditunggu: selama dia mengetik, pemain tetap bisa pindah obrolan
             if (p.kirimAsli && !k.asliTerkirim) kirimAsli(p.balas);
             else ketikLalu(x.id, p.balas.map(teks => ({ dari: 'dia', teks })));

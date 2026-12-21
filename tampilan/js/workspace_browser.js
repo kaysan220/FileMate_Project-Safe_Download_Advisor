@@ -295,22 +295,30 @@ const WorkspaceBrowser = (() => {
             return {
                 judul: f.shownName,
                 tanda: [
-                    ['Link-nya dari situs resmi?', `Link di deskripsi mengarah ke ${unduhan(f.id).dari}, sedangkan situs resminya ${domainResmi()}.`, c.sumber, 'sumber'],
+                    ['Link-nya dari situs resmi?', `Link di deskripsi mengarah ke ${unduhan(f.id).dari}, sedangkan situs resminya ${domainResmi()}.`, c.sumber],
                     ['Kodenya sama dengan situs resmi?', beda.length
                         ? `Bagian tengahnya berbeda: ${beda.map(x => x[0]).join(' ')} di file, ${beda.map(x => x[1]).join(' ')} di situs resmi.`
-                        : 'Kode file bisa dicocokkan dengan kode di halaman unduhan situs resmi.', c.kode, 'checksum'],
-                    ['Ada permintaan yang aneh?', 'Tutorialnya menyuruh mematikan antivirus dulu. Pemasang dari situs resmi tidak meminta itu.', null, '']
+                        : 'Kode file bisa dicocokkan dengan kode di halaman unduhan situs resmi.', c.kode],
+                    ['Ada permintaan yang aneh?', 'Tutorialnya menyuruh mematikan antivirus dulu. Pemasang dari situs resmi tidak meminta itu.', null]
                 ]
             };
         });
         const files = k.kasus.files;
+        const jebakan = files.find(f => f.jebakan);
         const asliDihapus = files.filter(f => !f.jebakan && f.aksi === 'delete').length;
         const cerita = [a.ending];
         if (k.akibat === 'dihentikan') cerita.push('Kamu langsung mengganti password dan mengeluarkan semua perangkat, jadi video palsunya cepat hilang.');
         if (k.akibat === 'menyebar') cerita.push('Kamu menunda, jadi beberapa teman sempat memasang file dari videomu.');
-        if (asliDihapus) cerita.push(`Kamu juga menghapus pemasang resmi, jadi skormu berkurang ${asliDihapus * 5}.`);
+        if (asliDihapus) cerita.push('Kamu juga menghapus pemasang resmi.');
         if (k.diputuskanTanpaCek) cerita.push(`${k.diputuskanTanpaCek} file kamu putuskan tanpa diperiksa.`);
-        tampilkanPenutupKasus({ judul: a.lesson_title, cerita, kelompok, tips: a.real_life_tip, berita: k.w.kasusNyata });
+        tampilkanPenutupKasus({
+            judul: a.lesson_title, signs: a.signs,
+            bukti: jebakan && {
+                asli: ['Situs resmi aplikasinya', domainResmi()], palsu: ['Asal file dari link tutorial', unduhan(jebakan.id).dari],
+                ket: 'Link di deskripsi video tidak mengarah ke situs resminya.'
+            },
+            cerita, kelompok, tips: a.real_life_tip, berita: k.w.kasusNyata
+        });
     }
 
     // ---------------------------------------------------------

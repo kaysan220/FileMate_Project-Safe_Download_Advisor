@@ -322,6 +322,56 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(self.sesi(sid, "inspect", {"file_id": "palsu", "tool": "xray"}).status_code, 404)
         self.assertEqual(self.sesi("sesi-palsu", "inspect", {"file_id": f["id"], "tool": "xray"}).status_code, 404)
 
+    def main_dengan_cek(self, dicek):
+        """Main penuh; dicek = daftar (file_id, alat) sebelum semua file dibuka."""
+        data = self.mulai_sesi()
+        sid = data["session_id"]
+        for fid, alat in dicek:
+            self.sesi(sid, "inspect", {"file_id": fid, "tool": alat})
+        for s in data["scenarios"]:
+            for f in s["files"]:
+                self.sesi(sid, "decide", {"file_id": f["id"], "action": "open"})
+                self.sesi(sid, "inspect", {"file_id": f["id"], "tool": "sumber"})   # terlambat, tidak dihitung
+        self.sesi(sid, "finish")
+        return self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+
+    def test_temuan_per_kasus_dan_aturan_terlemah(self):
+        def temuan(r):
+            return {s["type"]: tuple((s["signs"][n]["found"], s["signs"][n]["total"]) for n in ("sumber", "jenis", "checksum"))
+                    for s in r["scenarios"]}
+
+        r = self.main_dengan_cek([])
+        self.assertEqual(temuan(r), {
+            "FATIGUE": ((0, 2), (0, 2), (0, 0)), "SPOOFING": ((0, 1), (0, 1), (0, 0)), "HASH": ((0, 1), (0, 0), (0, 1))})
+        self.assertEqual([(s["high_risk_files"], s["files_total"]) for s in r["scenarios"]], [(2, 5), (1, 2), (1, 2)])
+        self.assertEqual(r["weakest_rule"], "sumber")   # terlewat 4x, jenis 3x, checksum 1x
+        self.assertEqual(r["score"], 40)
+
+        sumber = [(f, "sumber") for f in ("ek1_f4", "ek1_f5", "cu1_apk", "bt1_f1")]
+        r = self.main_dengan_cek(sumber + [("ek1_f1", "properti")])   # file aman tidak punya tanda
+        self.assertEqual(temuan(r), {
+            "FATIGUE": ((2, 2), (0, 2), (0, 0)), "SPOOFING": ((1, 1), (0, 1), (0, 0)), "HASH": ((1, 1), (0, 0), (0, 1))})
+        self.assertEqual(r["weakest_rule"], "jenis")
+
+        jenis = [(f, "properti") for f in ("ek1_f4", "ek1_f5", "cu1_apk")]
+        self.assertEqual(self.main_dengan_cek(sumber + jenis)["weakest_rule"], "checksum")
+        # sumber dan jenis sama-sama terlewat 1x -> bobot jenis lebih besar
+        r = self.main_dengan_cek(sumber[:2] + sumber[3:] + jenis[:2] + [("bt1_f1", "hash")])
+        self.assertEqual(r["weakest_rule"], "jenis")
+        r = self.main_dengan_cek(sumber + jenis + [("bt1_f1", "hash")])
+        self.assertIsNone(r["weakest_rule"])
+        self.assertEqual(r["mistakes"]["IMPULSIVE"], 5)   # file aman yang tidak diperiksa tetap tercatat
+        self.assertEqual(r["score"], 40)   # mengecek tidak mengubah skor
+
+    def test_tanda_dikirim_hanya_saat_kasus_selesai(self):
+        data = self.mulai_sesi()
+        sid, s = data["session_id"], data["scenarios"][1]
+        self.sesi(sid, "inspect", {"file_id": "cu1_apk", "tool": "sumber"})
+        r = [self.sesi(sid, "decide", {"file_id": f["id"], "action": "open"}).get_json()["data"] for f in s["files"]]
+        self.assertNotIn("signs", r[0])
+        self.assertEqual(r[1]["signs"], {"sumber": {"found": 1, "total": 1}, "jenis": {"found": 0, "total": 1},
+                                         "checksum": {"found": 0, "total": 0}})
+
     def test_alur_main_sampai_simpan_dan_feedback(self):
         data = self.mulai_sesi()
         sid = data["session_id"]
