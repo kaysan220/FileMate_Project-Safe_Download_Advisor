@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panduan Verifikasi File — FileMate</title>
-    <link rel="stylesheet" href="../tampilan/css/base.css?v=5">
+    <title>Panduan — FileMate</title>
+    <link rel="stylesheet" href="../tampilan/css/base.css?v=6">
     <link rel="stylesheet" href="../tampilan/css/components.css?v=6">
-    <link rel="stylesheet" href="../tampilan/css/pages.css?v=7">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=17">
 </head>
 <body>
 
@@ -32,14 +32,88 @@
         </div>
     </nav>
 
-    <main class="container">
-        <div style="margin-bottom: 20px;">
-            <span style="font-size: 0.78rem; font-weight: 700; color: var(--accent); text-transform: uppercase;">Real-Life Security Guide &amp; Multi-OS Playbook</span>
-            <h1 style="font-size: 1.75rem; margin-top: 4px;">Panduan Praktis Verifikasi Keamanan File</h1>
-            <p style="color: var(--text-secondary); font-size: 0.94rem; margin-top: 6px;">
-                Panduan langkah demi langkah bagi pengguna awam maupun mahir di <strong>Windows</strong>, <strong>macOS</strong>, <strong>Linux</strong>, <strong>Android</strong>, dan <strong>iOS (iPhone)</strong>—lengkap dengan cara visual tanpa koding (GUI) serta perintah terminal otomatis.
-            </p>
-        </div>
+    <main class="container panduan">
+        <h1>Panduan sebelum membuka file</h1>
+        <p>Dapat file yang bikin ragu? Jawab tiga pertanyaan ini dulu. Kalau ada yang nggak beres, jangan dibuka.</p>
+        <p>Filenya sudah kamu buka? <a href="#telanjur-klik">Langsung ke langkah darurat</a>.</p>
+
+        <section id="sumber">
+            <h2>Ini beneran dari dia?</h2>
+            <p>Nama pengirim gampang dipalsukan. Yang perlu kamu lihat adalah alamat email atau nomor lengkapnya.</p>
+            <ul>
+                <li>Bandingkan dengan email atau nomor yang biasa dia pakai. <strong>info@harapanjaya.example</strong> dan <strong>info@harapanjaya-id.example</strong> itu dua alamat yang berbeda.</li>
+                <li>Masih ragu? Telepon atau chat orangnya lewat nomor yang sudah kamu simpan, jangan membalas pesan itu.</li>
+            </ul>
+        </section>
+
+        <section id="jenis-file">
+            <h2>Ini beneran dokumen?</h2>
+            <p>Undangan, tagihan, dan foto seharusnya bukan aplikasi. Lihat akhiran nama lengkapnya:</p>
+            <ul>
+                <li><strong>.pdf, .docx, .jpg</strong> adalah dokumen atau gambar. Pengirimnya tetap perlu dicek.</li>
+                <li><strong>.apk, .exe, .msi</strong> adalah aplikasi. Kalau ngakunya undangan atau tagihan, jangan dibuka.</li>
+                <li><strong>Foto.jpg.exe</strong> tetap aplikasi, karena yang menentukan adalah bagian paling belakang.</li>
+            </ul>
+        </section>
+
+        <section id="checksum">
+            <h2>Bisa dibuktikan asli?</h2>
+            <ul>
+                <li><strong>Dokumen:</strong> tanya pengirimnya, "Kamu beneran kirim file ini?"</li>
+                <li><strong>Aplikasi:</strong> ambil dari toko aplikasi atau situs resmi yang kamu cari sendiri.</li>
+                <li><strong>Ada kode file di situs resminya?</strong> Cocokkan dengan file yang kamu unduh. Kalau beda, jangan dipasang.</li>
+            </ul>
+            <p><a href="#cek-kode">Lihat cara mengecek kode file</a></p>
+        </section>
+
+        <section>
+            <h2>Kalau kejadian di HP atau laptopmu</h2>
+            <div class="kartu-panduan">
+                <h3>Undangan di chat</h3>
+                <ol>
+                    <li>Ketuk nama pengirimnya. Nomornya tersimpan di kontakmu atau nggak?</li>
+                    <li>Lihat jenis file di bawah namanya. Kalau tertulis APK, itu aplikasi.</li>
+                    <li>Telanjur diketuk dan HP menawarkan memasang aplikasi? Pilih Batal.</li>
+                    <li>Tanya orangnya lewat nomor yang sudah kamu simpan.</li>
+                </ol>
+            </div>
+            <div class="kartu-panduan">
+                <h3>Lampiran email kantor</h3>
+                <ol>
+                    <li>Klik nama pengirimnya, lalu bandingkan alamatnya dengan email lama dari dia.</li>
+                    <li>Kalau file sudah terunduh, jangan dibuka. Klik kanan, lalu pilih Properties di Windows atau Get Info di Mac untuk melihat jenisnya.</li>
+                    <li>Tanya pengirimnya lewat telepon atau chat kantor.</li>
+                    <li>Ada yang janggal? Laporkan ke bagian IT, jangan diteruskan ke teman.</li>
+                </ol>
+            </div>
+            <div class="kartu-panduan">
+                <h3>Tutorial aplikasi gratis</h3>
+                <ol>
+                    <li>Lewati link di deskripsi dan komentar video.</li>
+                    <li>Cari sendiri situs resminya. Baca alamatnya pelan-pelan, karena iklan di hasil pencarian bisa menyesatkan.</li>
+                    <li>Unduh versi gratisnya dari situs resmi atau toko aplikasi.</li>
+                    <li>Berhenti kalau kamu diminta mematikan antivirus.</li>
+                </ol>
+            </div>
+        </section>
+
+        <section id="telanjur-klik">
+            <h2>Telanjur klik?</h2>
+            <p>Tenang, kerjakan empat langkah ini berurutan.</p>
+            <ol>
+                <li><strong>Putuskan internet.</strong> Matikan Wi-Fi dan data seluler di perangkat yang kena.</li>
+                <li><strong>Hubungi bank atau bagian IT.</strong> Pakai HP lain dan nomor resmi, misalnya yang tertulis di kartu ATM. Kalau itu perangkat kantor, telepon bagian IT.</li>
+                <li><strong>Ganti password dari perangkat lain.</strong> Mulai dari email, lalu akun bank dan chat.</li>
+                <li><strong>Kabari kontakmu lewat telepon.</strong> Minta mereka mengabaikan pesan yang meminta uang atau mengirim file atas namamu.</li>
+            </ol>
+            <p><a href="#darurat">Lihat langkah lengkap untuk tiap perangkat</a></p>
+        </section>
+
+        <section class="panduan-teknis" id="lebih-dalam">
+        <h2>Buat yang mau cek lebih dalam</h2>
+        <p>
+            Panduan langkah demi langkah bagi pengguna awam maupun mahir di <strong>Windows</strong>, <strong>macOS</strong>, <strong>Linux</strong>, <strong>Android</strong>, dan <strong>iOS (iPhone)</strong>—lengkap dengan cara visual tanpa koding (GUI) serta perintah terminal otomatis.
+        </p>
 
         <!-- PEMILIH SISTEM OPERASI GLOBAL (DEFAULT: WINDOWS) -->
         <div class="os-switcher-bar" id="globalOsBar">
@@ -48,23 +122,23 @@
                 <span>Seluruh panduan &amp; perintah di bawah otomatis menyesuaikan pilihanmu</span>
             </div>
             <div class="os-tab-group">
-                <button type="button" class="os-tab-btn active" data-os="win" onclick="switchGuideOS('win')">
+                <button type="button" class="os-tab-btn active" aria-pressed="true" data-os="win" onclick="switchGuideOS('win')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></svg>
                     Windows (Umum)
                 </button>
-                <button type="button" class="os-tab-btn" data-os="mac" onclick="switchGuideOS('mac')">
+                <button type="button" class="os-tab-btn" aria-pressed="false" data-os="mac" onclick="switchGuideOS('mac')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
                     macOS
                 </button>
-                <button type="button" class="os-tab-btn" data-os="lin" onclick="switchGuideOS('lin')">
+                <button type="button" class="os-tab-btn" aria-pressed="false" data-os="lin" onclick="switchGuideOS('lin')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
                     Linux
                 </button>
-                <button type="button" class="os-tab-btn" data-os="and" onclick="switchGuideOS('and')">
+                <button type="button" class="os-tab-btn" aria-pressed="false" data-os="and" onclick="switchGuideOS('and')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
                     Android
                 </button>
-                <button type="button" class="os-tab-btn" data-os="ios" onclick="switchGuideOS('ios')">
+                <button type="button" class="os-tab-btn" aria-pressed="false" data-os="ios" onclick="switchGuideOS('ios')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3" ry="3"/><line x1="10" y1="5" x2="14" y2="5"/></svg>
                     iOS (iPhone)
                 </button>
@@ -73,8 +147,8 @@
 
         <!-- MODUL 1 -->
         <div class="guide-card">
-            <h2 style="font-size: 1.2rem; color: var(--accent);">1. Membongkar Ekstensi Ganda &amp; Memeriksa Segel Biner (Magic Bytes)</h2>
-            <p class="hide-on-ios" style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 6px;">
+            <h3>1. Membongkar Ekstensi Ganda &amp; Memeriksa Segel Biner (Magic Bytes)</h3>
+            <p class="hide-on-ios">
                 Jangan pernah percaya begitu saja pada ikon atau nama file di layar. File bernama <code>Dokumen_Penting.pdf</code> bisa saja sebenarnya adalah program yang menyamar &mdash; <code>.exe</code> di komputer atau aplikasi <code>.apk</code> di HP Android. Berikut cara memeriksa isi aslinya:
             </p>
 
@@ -176,12 +250,12 @@
             </div>
 
             <div class="os-pane" data-os-pane="and">
-                <div class="gui-friendly-box" style="border-style: dashed;">
+                <div class="gui-friendly-box">
                     <div class="gui-box-title">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                         Persiapan Termux (Sekali Saja &mdash; Opsional untuk Pengguna Mahir):
                     </div>
-                    <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <p>
                         Pengguna biasa cukup memakai <strong>Cara Mudah Tanpa Koding</strong> di setiap bagian. Jika ingin memakai perintah seperti di Linux, pasang <strong>Termux dari F-Droid</strong> (versi Play Store sudah lama tidak diperbarui), lalu jalankan perintah di bawah. Saat diminta, pilih <strong>Izinkan</strong> akses penyimpanan.
                     </p>
                 </div>
@@ -295,10 +369,10 @@
                 </details>
             </div>
 
-            <p class="hide-on-ios" style="font-size: 0.86rem; color: var(--text-secondary); margin-top: 14px;">
+            <p class="hide-on-ios">
                 <strong>Kamus Cepat Segel Biner (Magic Bytes Header — Berlaku di Semua OS):</strong>
             </p>
-            <table class="magic-table hide-on-ios">
+            <div class="tabel-geser hide-on-ios" tabindex="0" role="region" aria-label="Tabel magic bytes"><table class="magic-table">
                 <thead>
                     <tr>
                         <th>Ekstensi File</th>
@@ -312,58 +386,58 @@
                         <td class="mono">.pdf</td>
                         <td class="mono">25 50 44 46</td>
                         <td class="mono">%PDF</td>
-                        <td><span style="color: var(--safe); font-weight: 600;">Dokumen PDF Asli</span></td>
+                        <td><span>Dokumen PDF Asli</span></td>
                     </tr>
                     <tr>
                         <td class="mono">.jpg / .jpeg</td>
                         <td class="mono">FF D8 FF E0</td>
                         <td class="mono">JFIF</td>
-                        <td><span style="color: var(--safe); font-weight: 600;">Gambar JPEG Asli</span></td>
+                        <td><span>Gambar JPEG Asli</span></td>
                     </tr>
                     <tr>
                         <td class="mono">.png</td>
                         <td class="mono">89 50 4E 47</td>
                         <td class="mono">.PNG</td>
-                        <td><span style="color: var(--safe); font-weight: 600;">Gambar PNG Asli</span></td>
+                        <td><span>Gambar PNG Asli</span></td>
                     </tr>
                     <tr>
                         <td class="mono">.zip / .docx / .pptx</td>
                         <td class="mono">50 4B 03 04</td>
                         <td class="mono">PK..</td>
-                        <td><span style="color: var(--safe); font-weight: 600;">Arsip ZIP / Dokumen Office Modern</span></td>
+                        <td><span>Arsip ZIP / Dokumen Office Modern</span></td>
                     </tr>
                     <tr>
                         <td class="mono">.exe / .dll / .scr</td>
                         <td class="mono">4D 5A</td>
                         <td class="mono">MZ</td>
-                        <td><span style="color: var(--danger); font-weight: 600;">Program Eksekusi Windows (Bahaya jika menyamar!)</span></td>
+                        <td><span>Program Eksekusi Windows (Bahaya jika menyamar!)</span></td>
                     </tr>
                     <tr>
                         <td class="mono">ELF Binary (Linux)</td>
                         <td class="mono">7F 45 4C 46</td>
                         <td class="mono">.ELF</td>
-                        <td><span style="color: var(--danger); font-weight: 600;">Program Eksekusi Linux</span></td>
+                        <td><span>Program Eksekusi Linux</span></td>
                     </tr>
                     <tr>
                         <td class="mono">.apk (Android)</td>
                         <td class="mono">50 4B 03 04</td>
                         <td class="mono">PK..</td>
-                        <td><span style="color: var(--danger); font-weight: 600;">Aplikasi Android (Bahaya jika menyamar sebagai dokumen!)</span></td>
+                        <td><span>Aplikasi Android (Bahaya jika menyamar sebagai dokumen!)</span></td>
                     </tr>
                     <tr>
                         <td class="mono">.dex (Android)</td>
                         <td class="mono">64 65 78 0A</td>
                         <td class="mono">dex.</td>
-                        <td><span style="color: var(--danger); font-weight: 600;">Kode Program di Dalam Aplikasi Android</span></td>
+                        <td><span>Kode Program di Dalam Aplikasi Android</span></td>
                     </tr>
                 </tbody>
-            </table>
+            </table></div>
         </div>
 
         <!-- MODUL 2 -->
-        <div class="guide-card">
-            <h2 style="font-size: 1.2rem; color: var(--accent);">2. Memastikan Keaslian File dengan Sidik Jari SHA-256</h2>
-            <p class="hide-on-ios" style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 6px;">
+        <div class="guide-card" id="cek-kode">
+            <h3>2. Memastikan Keaslian File dengan Sidik Jari SHA-256</h3>
+            <p class="hide-on-ios">
                 Saat mengunduh installer atau tugas penting, peretas bisa saja menyisipkan trojan tanpa mengubah nama dan ukuran file. Pastikan kode <strong>SHA-256</strong> file tersebut 100% cocok dengan kode resmi dari pengirimnya:
             </p>
 
@@ -373,7 +447,7 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--safe)" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
                         Cara Paling Mudah Tanpa Ketik Perintah (Drag &amp; Drop):
                     </div>
-                    <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <p>
                         Buka menu <strong>Scanner Beranda FileMate</strong> di web ini, seret file dari Windows Explorer ke kotak pemeriksaan, lalu tempel kode SHA-256 resmi untuk langsung melihat hasil pencocokan segelnya secara visual!
                     </p>
                 </div>
@@ -459,7 +533,7 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--safe)" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
                         Cara Paling Mudah Tanpa Ketik Perintah (Pilih File dari HP):
                     </div>
-                    <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <p>
                         Buka FileMate di Chrome &rarr; <strong>Scanner Beranda</strong> &rarr; ketuk kotak pemeriksaan &rarr; pilih file dari folder <strong>Download</strong> &rarr; tempel kode SHA-256 resmi untuk langsung melihat apakah segelnya cocok.
                     </p>
                 </div>
@@ -489,7 +563,7 @@
                         Aplikasi_Resmi.apk: <strong>FAILED</strong>
                     </div>
                 </div>
-                <p style="font-size: 0.86rem; color: var(--text-secondary); margin-top: 10px; display: flex; align-items: flex-start; gap: 8px;">
+                <p class="guide-catatan">
                     <svg class="svg-inline" style="margin-top: 3px; flex-shrink: 0;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
                     <span><strong>Tips Android:</strong> Pasang aplikasi hanya dari <strong>Google Play Store</strong> atau situs resmi pembuatnya &mdash; bukan dari link di chat, SMS, atau grup.</span>
                 </p>
@@ -522,7 +596,7 @@
                     Buka <strong>Pintasan</strong>, buat pintasan baru dengan tindakan:
                     <div class="ios-path"><span class="ios-step">Pilih File</span> <span class="ios-sep">&rsaquo;</span> <span class="ios-step">Buat Hash (SHA256)</span> <span class="ios-sep">&rsaquo;</span> <span class="ios-step">Tampilkan Hasil</span></div>
                 </details>
-                <p style="font-size: 0.86rem; color: var(--text-secondary); margin-top: 10px; display: flex; align-items: flex-start; gap: 8px;">
+                <p class="guide-catatan">
                     <svg class="svg-inline" style="margin-top: 3px; flex-shrink: 0;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
                     <span><strong>Tips:</strong> Pasang aplikasi hanya dari <strong>App Store</strong>. Kalau orang asing menyuruhmu memasang aplikasi lewat link, profil, TestFlight, atau &quot;sertifikat perusahaan&quot;, anggap itu penipuan.</span>
                 </p>
@@ -531,8 +605,8 @@
 
         <!-- MODUL 3 -->
         <div class="guide-card">
-            <h2 style="font-size: 1.2rem; color: var(--accent);">3. Pengaturan Wajib Agar Ekstensi Ganda Selalu Terlihat</h2>
-            <p class="hide-on-ios" style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 6px;">
+            <h3>3. Pengaturan Wajib Agar Ekstensi Ganda Selalu Terlihat</h3>
+            <p class="hide-on-ios">
                 Secara bawaan, Windows dan macOS sering menyembunyikan akhiran nama file sehingga <code>Kontrak_Magang.pdf.exe</code> hanya terlihat sebagai <code>Kontrak_Magang.pdf</code>. Di HP Android, nama panjang seperti <code>Undangan_Nikah.pdf.apk</code> sering terpotong sehingga akhiran <code>.apk</code> tidak terlihat. Aktifkan pengaturan ini sekarang juga:
             </p>
 
@@ -595,7 +669,7 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--safe)" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
                         Tips File Manager Linux (GNOME Files / Dolphin / Thunar):
                     </div>
-                    <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <p>
                         Linux selalu menampilkan ekstensi file secara utuh, namun peretas sering menyembunyikan script dengan awalan titik (<em>dotfile</em> seperti <code>.update_miner.sh</code>). Tekan <code>Ctrl + H</code> di File Manager atau jalankan perintah di bawah untuk melihat seluruh file tersembunyi:
                     </p>
                 </div>
@@ -662,9 +736,9 @@
                 </div>
                 <div class="ios-path"><span class="ios-path-label">Jalur menu</span><span class="ios-step">File</span> <span class="ios-sep">&rsaquo;</span> <span class="ios-step">&ctdot;</span> <span class="ios-sep">&rsaquo;</span> <span class="ios-step">Pilihan Tampilan</span> <span class="ios-sep">&rsaquo;</span> <span class="ios-step">Tampilkan Semua Ekstensi</span> <span class="ios-toggle-on">ON</span></div>
                 <div class="ios-before-after">
-                    <span style="font-size: 0.78rem; color: var(--text-muted);">Sebelum</span> <span class="ios-chip safe">Undangan.pdf</span>
+                    <span>Sebelum</span> <span class="ios-chip safe">Undangan.pdf</span>
                     <span class="ios-sep">&rarr;</span>
-                    <span style="font-size: 0.78rem; color: var(--text-muted);">Sesudah</span> <span class="ios-chip danger">Undangan.pdf.html</span>
+                    <span>Sesudah</span> <span class="ios-chip danger">Undangan.pdf.html</span>
                 </div>
                 <details class="ios-why">
                     <summary>&#9432; Opsinya tidak ada?</summary>
@@ -675,8 +749,8 @@
 
         <!-- MODUL 4 -->
         <div class="guide-card">
-            <h2 style="font-size: 1.2rem; color: var(--accent);">4. Menutup Pintu Masuk Program &amp; Aplikasi Palsu</h2>
-            <p class="hide-on-ios" style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 6px;">
+            <h3>4. Menutup Pintu Masuk Program &amp; Aplikasi Palsu</h3>
+            <p class="hide-on-ios">
                 Dokumen biasa (PDF, Word, Gambar) tidak pernah membutuhkan izin untuk berjalan sebagai program (<em>Executable</em>). Berikut cara melucuti izin eksekusi berbahaya dan memeriksa banyak file sekaligus:
             </p>
 
@@ -686,7 +760,7 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--safe)" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
                         Cara Cek Pengaman "Mark of the Web" di Windows Properties:
                     </div>
-                    <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <p>
                         Klik kanan file unduhan &rarr; <strong>Properties</strong>. Di bagian paling bawah tab <em>General</em>, jika muncul peringatan <strong>"Security: This file came from another computer and might be blocked"</strong>, <strong>JANGAN centang Unblock</strong> sebelum kamu yakin 100% file itu aman!
                     </p>
                 </div>
@@ -759,7 +833,7 @@
             </div>
 
             <div class="os-pane" data-os-pane="and">
-                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">
+                <p>
                     Di Android, file di penyimpanan HP tidak bisa langsung &quot;dijalankan&quot; seperti program di komputer. Pintu masuk bahayanya adalah <strong>izin menginstal aplikasi dari luar Play Store</strong>. Jika izin ini dimatikan, APK yang menyamar tidak bisa terpasang walaupun tidak sengaja diketuk.
                 </p>
                 <div class="gui-friendly-box">
@@ -807,7 +881,7 @@
                     <svg class="svg-inline" style="flex-shrink: 0; margin-top: 3px;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
                     <span><strong class="ios-note-label">Catatan iPhone:</strong> Di iPhone, pintu masuknya adalah <strong>profil</strong>, <strong>Mode Pengembang</strong>, dan tombol <strong>&quot;Percayai&quot;</strong> untuk pengembang asing. Cukup diatur sekali.</span>
                 </div>
-                <p style="font-size: 0.85rem; color: var(--text-secondary);">Centang yang sudah kamu lakukan:</p>
+                <p>Centang yang sudah kamu lakukan:</p>
                 <div class="ios-progress">
                     <div class="ios-progress-bar"><div class="ios-progress-fill" id="iosChecklistFill"></div></div>
                     <span id="iosChecklistText">0/4 selesai</span>
@@ -853,8 +927,8 @@
 
         <!-- MODUL 5 -->
         <div class="guide-card">
-            <h2 style="font-size: 1.2rem; color: var(--accent);">5. Memeriksa Isi Tersembunyi &amp; Privasi VirusTotal</h2>
-            <p class="hide-on-ios" style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 6px;">
+            <h3>5. Memeriksa Isi Tersembunyi &amp; Privasi VirusTotal</h3>
+            <p class="hide-on-ios">
                 Penyerang sering menyisipkan perintah <code>powershell</code>, URL pencuri data, atau skrip berbahaya di dalam file gambar/dokumen. Di Android, aplikasi palsu menyembunyikan kode pencuri SMS/OTP dan alamat server peretas di dalam file <code>classes.dex</code>. Kamu bisa mendeteksinya tanpa membuka atau menginstal file tersebut:
             </p>
 
@@ -988,19 +1062,19 @@
                 </details>
             </div>
 
-            <p class="hide-on-ios" style="font-size: 0.86rem; color: var(--text-secondary); display: flex; align-items: flex-start; gap: 8px;">
+            <p class="guide-catatan hide-on-ios">
                 <svg class="svg-inline" style="margin-top: 3px;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
                 <span><strong>Tips Privasi VirusTotal:</strong> Jangan pernah mengunggah dokumen pribadimu (kontrak, KTP, laporan) langsung ke situs pemindai publik. Gunakan <strong>Scanner Beranda FileMate</strong> untuk mengambil kode <strong>SHA-256</strong>-nya saja, lalu cek reputasi hash tersebut di VirusTotal dengan aman!</span>
             </p>
         </div>
 
         <!-- MODUL 6 -->
-        <div class="guide-card">
-            <h2 style="font-size: 1.2rem; color: var(--accent);">6. Prosedur Darurat Jika Terlanjur Membuka File atau Memasang Aplikasi Mencurigakan</h2>
-            <p class="hide-on-ios" style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 6px;">
+        <div class="guide-card" id="darurat">
+            <h3>6. Prosedur Darurat Jika Terlanjur Membuka File atau Memasang Aplikasi Mencurigakan</h3>
+            <p class="hide-on-ios">
                 Apabila kamu tidak sengaja menjalankan berkas jebakan, lakukan <strong>3 Langkah Penyelamatan Darurat</strong> ini dalam 60 detik pertama:
             </p>
-            <ol class="hide-on-ios" style="font-size: 0.88rem; color: var(--text-secondary); margin-top: 10px; padding-left: 20px; line-height: 1.7;">
+            <ol class="hide-on-ios">
                 <li><strong>Putuskan Internet Seketika:</strong> Matikan Wi-Fi / Mode Pesawat atau cabut kabel LAN agar <em>infostealer</em> gagal mengirim password, <em>session cookies</em>, atau SMS/OTP ke server peretas.</li>
                 <li><strong>Matikan / Hapus Program Mencurigakan:</strong> Ikuti langkah sesuai sistem operasimu di bawah ini (di Android: cabut izin lalu uninstal aplikasinya).</li>
                 <li><strong>Ganti Password dari Perangkat Bersih:</strong> Gunakan perangkat lain yang tidak terinfeksi (HP jika komputermu yang terkena, laptop/HP lain jika HP Android-mu yang terkena) untuk mengganti password email utama dan pilih <em>Logout from all devices</em>.</li>
@@ -1012,7 +1086,7 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--safe)" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
                         Cara Cepat Lewat Task Manager Windows:
                     </div>
-                    <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <p>
                         Tekan <code>Ctrl + Shift + Esc</code> untuk langsung membuka <strong>Task Manager</strong> &rarr; Cari aplikasi asing yang memakan CPU/Network tinggi &rarr; Klik kanan &rarr; pilih <strong>End task</strong>. Cek juga tab <strong>Startup Apps</strong> dan matikan (<em>Disable</em>) program asing.
                     </p>
                 </div>
@@ -1042,7 +1116,7 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--safe)" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
                         Cara Cepat Lewat Activity Monitor macOS:
                     </div>
-                    <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <p>
                         Tekan <code>Cmd + Space</code> lalu ketik <strong>Activity Monitor</strong> &rarr; Urutkan berdasarkan kolom <strong>% CPU</strong> &rarr; Pilih proses mencurigakan lalu klik ikon <strong>[ X ] (Force Quit)</strong> di bagian atas.
                     </p>
                 </div>
@@ -1099,7 +1173,7 @@
                         <li><strong>Hubungi Bank:</strong> Telepon <strong>call center resmi bank</strong> (nomor di balik kartu ATM) untuk memblokir akses sementara, terutama jika ada SMS OTP yang tidak kamu minta.</li>
                     </ol>
                 </div>
-                <p style="font-size: 0.86rem; color: var(--text-secondary); margin-top: 10px; display: flex; align-items: flex-start; gap: 8px;">
+                <p class="guide-catatan">
                     <svg class="svg-inline" style="margin-top: 3px; flex-shrink: 0;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
                     <span><strong>Jangan</strong> menghubungi nomor yang dikirim lewat chat atau SMS yang mengaku dari bank. Selalu gunakan nomor resmi.</span>
                 </p>
@@ -1139,7 +1213,7 @@
                         <div class="ios-mini-box danger"><strong>Peringatan:</strong> Jangan hubungi nomor dari chat atau SMS yang mengaku dari Apple atau bank. Apple tidak pernah meminta kode verifikasi lewat telepon.</div>
                     </div>
                     <div class="ios-wizard-step" data-ios-step="done">
-                        <h5 style="color: var(--safe);">Langkah darurat selesai.</h5>
+                        <h5>Langkah darurat selesai.</h5>
                         <div>Pantau mutasi rekening dan notifikasi Apple ID beberapa hari ke depan.</div>
                     </div>
                     <div class="ios-wizard-nav">
@@ -1151,6 +1225,7 @@
                 </div>
             </div>
         </div>
+        </section>
     </main>
 
     <div class="modal-backdrop" id="modalBackdrop">
@@ -1171,7 +1246,7 @@
     <script src="../tampilan/js/team_data.js?v=1"></script>
     <script src="../tampilan/js/api.js?v=9"></script>
     <script src="../tampilan/js/common.js?v=11"></script>
-    <script src="../tampilan/js/guide.js?v=4"></script>
+    <script src="../tampilan/js/guide.js?v=5"></script>
     <script src="../tampilan/js/admin.js?v=15"></script>
 </body>
 </html>
