@@ -39,6 +39,7 @@
     --ink-raised: #1B4452;
     --ink-text: #C9D6DE;
     --ink-text-strong: #FFFFFF;
+    --ink-muted: #9FB8C6;
 
     --overlay: rgba(14, 22, 32, 0.55);
     --shadow-sm: 0 2px 6px rgba(27, 39, 51, 0.06);
@@ -100,12 +101,18 @@
     --ink-raised: #1E4A59;
     --ink-text: #C9D6DE;
     --ink-text-strong: #FFFFFF;
+    --ink-muted: #9FB8C6;
 
     --overlay: rgba(4, 8, 12, 0.7);
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
     --shadow-md: 0 14px 38px rgba(0, 0, 0, 0.6);
     --shadow-kartu: 0 8px 24px rgba(0, 0, 0, 0.35);
     --focus-ring: 0 0 0 3px rgba(91, 186, 213, 0.45);
+}
+
+/* atribut hidden harus menang dari display di kelas komponen */
+[hidden] {
+    display: none !important;
 }
 
 * {
