@@ -3,7 +3,7 @@
    - escapeHTML (wajib sebelum memasukkan data ke DOM)
    - Tema terang/gelap, konfirmasi keluar dari play.html, toast
    - Modal profil tim (data dari team_data.js) & closeModal
-   Kode khusus halaman ada di dashboard.js, guide.js, forensic_desk.js.
+   Kode khusus halaman ada di guide.js, inspector.js, leaderboard.js, game.js.
    ========================================================= */
 
 function escapeHTML(str) {
@@ -87,47 +87,65 @@ function showToastNotification(htmlMessage) {
     }, 4000);
 }
 
+const WARNA_PERAN = ['accent', 'safe', 'warning', 'ungu'];
+let pembukaModal = null;
+
 function openTeamCredits() {
     const backdrop = document.getElementById('modalBackdrop');
     if (!backdrop || typeof SATGAS_TEAM === 'undefined') return;
 
+    pembukaModal = document.activeElement;
+    document.getElementById('modalCard').classList.add('modal-tim');
     document.getElementById('modalTitle').innerHTML = `
-        <span style="display:inline-flex;align-items:center;gap:8px;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            Profil Tim Pengembang — Satgas Salah Download
+        <span class="judul-tim">
+            <img src="../tampilan/aset/logo/logo-transparency.png" alt="" width="34" height="40">
+            <span>Tim Satgas Salah Download
+                <small>Kelompok 6 · Mini PBL Rekayasa Keamanan Siber, Politeknik Negeri Batam</small>
+            </span>
         </span>
     `;
-    let cardsHtml = '';
-    SATGAS_TEAM.forEach(m => {
+    const cardsHtml = SATGAS_TEAM.map(m => {
         const cleanIg = (m.instagram || '').replace('@', '');
-        cardsHtml += `
+        const warna = WARNA_PERAN.includes(m.warna) ? m.warna : 'accent';
+        return `
             <div class="member-card">
-                <span class="role-badge">${escapeHTML(m.badge)}</span>
-                <strong style="display: block; font-size: 0.96rem;">${escapeHTML(m.name)}</strong>
-                <a href="https://instagram.com/${encodeURIComponent(cleanIg)}" target="_blank" rel="noopener noreferrer" class="mono" style="font-size: 0.78rem; color: var(--accent); text-decoration: none; display: inline-block; margin-top: 2px;">
-                    Instagram: ${escapeHTML(m.instagram)} &nearr;
-                </a>
-                <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px;">${escapeHTML(m.specialty)}</p>
+                <strong>${escapeHTML(m.name)}</strong>
+                <span class="peran ${warna}">${escapeHTML(m.badge)}</span>
+                <a class="ig-pill" href="https://instagram.com/${encodeURIComponent(cleanIg)}" target="_blank" rel="noopener noreferrer">Instagram ${escapeHTML(m.instagram)}<span class="sr-only"> (tab baru)</span></a>
+                <p>${escapeHTML(m.specialty)}</p>
             </div>
         `;
-    });
+    }).join('');
 
     document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.88rem; color: var(--text-secondary);">
-            Aplikasi <strong>FileMate (Safe Download Advisor)</strong> dirancang oleh <strong>Kelompok 6</strong> sebagai Mini PBL Program Studi Rekayasa Keamanan Siber Politeknik Negeri Batam.
-        </p>
+        <p class="tim-intro">FileMate (Safe Download Advisor) dirancang dan dibangun oleh empat anggota berikut.</p>
         <div class="team-grid">${cardsHtml}</div>
+        <p class="catatan-tim">Dibuat untuk tugas kuliah. Semua skenario dan data di FileMate adalah dummy.</p>
     `;
     backdrop.classList.add('open');
+    const tutup = backdrop.querySelector('.tombol-tutup');
+    if (tutup) tutup.focus();
 }
 
 function closeModal() {
     const backdrop = document.getElementById('modalBackdrop');
     if (!backdrop) return;
     backdrop.classList.remove('open');
+    const card = document.getElementById('modalCard');
+    if (card) card.classList.remove('modal-tim');
     // Password menu Satgas tidak boleh tertinggal di kolom tersembunyi (lihat admin.js)
     backdrop.querySelectorAll('.pin-input-clean').forEach(el => { el.value = ''; });
+    if (pembukaModal && document.contains(pembukaModal)) pembukaModal.focus();
+    pembukaModal = null;
 }
+
+// Esc hanya menutup modal yang tombol tutupnya tampil; modal wajib di play.html menyembunyikannya
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const backdrop = document.getElementById('modalBackdrop');
+    const tutup = backdrop && backdrop.querySelector('.tombol-tutup');
+    if (backdrop && backdrop.classList.contains('open') && tutup && tutup.offsetParent !== null) closeModal();
+});
 
 // Tanda per aturan dari server, dipakai penutup kasus dan halaman hasil
 const NAMA_TANDA = { sumber: 'Sumber', jenis: 'Jenis file', checksum: 'Kode file' };

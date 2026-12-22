@@ -30,6 +30,7 @@
     --danger: #D64545;
     --danger-soft: #FCEBEB;
     --danger-text: #A32D2D;
+    --ungu-text: #6A4BC4;
     --on-status: #FFFFFF;
 
     --highlight: #F3C969;
@@ -42,6 +43,7 @@
     --overlay: rgba(14, 22, 32, 0.55);
     --shadow-sm: 0 2px 6px rgba(27, 39, 51, 0.06);
     --shadow-md: 0 12px 32px rgba(27, 39, 51, 0.14);
+    --shadow-kartu: 0 8px 24px rgba(13, 38, 51, 0.08);
     --focus-ring: 0 0 0 3px rgba(10, 105, 133, 0.35);
 
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -89,6 +91,7 @@
     --danger: #EC6A6A;
     --danger-soft: #3E2428;
     --danger-text: #F4A0A0;
+    --ungu-text: #B9A6F2;
     --on-status: #0F1720;
 
     --highlight: #F3C969;
@@ -101,6 +104,7 @@
     --overlay: rgba(4, 8, 12, 0.7);
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
     --shadow-md: 0 14px 38px rgba(0, 0, 0, 0.6);
+    --shadow-kartu: 0 8px 24px rgba(0, 0, 0, 0.35);
     --focus-ring: 0 0 0 3px rgba(91, 186, 213, 0.45);
 }
 
@@ -140,6 +144,18 @@ h1, h2, h3 {
 
 .mono {
     font-family: var(--font-mono);
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 .navbar {
@@ -271,13 +287,29 @@ h1, h2, h3 {
 }
 
 .site-footer {
-    text-align: center;
-    padding: 22px 5%;
-    margin-top: 48px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    min-height: 96px;
+    padding: 16px max(4%, calc((100% - 1088px) / 2));
+    margin-top: 64px;
     background: var(--bg-surface);
     border-top: 1px solid var(--border-color);
     font-size: var(--fs-xs);
     color: var(--text-secondary);
+}
+
+.link-tim {
+    min-height: 44px;
+    padding: 0 2px;
+    background: none;
+    border: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--accent);
+    cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -319,6 +351,11 @@ h1, h2, h3 {
     .container {
         width: 94%;
         margin: 18px auto;
+    }
+    .site-footer {
+        flex-direction: column;
+        justify-content: center;
+        text-align: center;
     }
     h1 {
         font-size: 1.35rem !important;

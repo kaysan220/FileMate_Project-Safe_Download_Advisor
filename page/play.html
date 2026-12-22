@@ -6,9 +6,9 @@
     <script>try{var t=localStorage.getItem('filemate_theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
     <title>Lab Simulasi — FileMate</title>
     <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
-    <link rel="stylesheet" href="../tampilan/css/base.css?v=9">
-    <link rel="stylesheet" href="../tampilan/css/components.css?v=10">
-    <link rel="stylesheet" href="../tampilan/css/pages.css?v=19">
+    <link rel="stylesheet" href="../tampilan/css/base.css?v=10">
+    <link rel="stylesheet" href="../tampilan/css/components.css?v=11">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=21">
     <link rel="stylesheet" href="../tampilan/css/workspace_chat.css?v=6">
     <link rel="stylesheet" href="../tampilan/css/workspace_email.css?v=6">
     <link rel="stylesheet" href="../tampilan/css/workspace_browser.css?v=2">
@@ -111,23 +111,23 @@
     </main>
 
     <div class="modal-backdrop" id="modalBackdrop">
-        <div class="modal-card" id="modalCard">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
-                <h3 id="modalTitle" style="font-size: 1.05rem;"></h3>
-                <button class="btn btn-ghost btn-sm" id="modalCloseBtn" onclick="closeModal()">✕</button>
+        <div class="modal-card" id="modalCard" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-kepala">
+                <h3 id="modalTitle"></h3>
+                <button type="button" class="tombol-tutup" id="modalCloseBtn" onclick="closeModal()" aria-label="Tutup"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <div id="modalContent"></div>
         </div>
     </div>
 
     <footer class="site-footer">
-        Dikembangkan oleh <strong>Tim Satgas Salah Download - Polibatam</strong> &bull; 
-        <a href="javascript:void(0)" onclick="openTeamCredits()" style="color: var(--accent); text-decoration: none; font-weight: 600;">Lihat Profil Tim Pengembang</a>
+        <span>Dikembangkan oleh Tim Satgas Salah Download · Polibatam</span>
+        <button type="button" class="link-tim" onclick="openTeamCredits()">Lihat profil tim</button>
     </footer>
 
-    <script src="../tampilan/js/team_data.js?v=1"></script>
+    <script src="../tampilan/js/team_data.js?v=2"></script>
     <script src="../tampilan/js/api.js?v=9"></script>
-    <script src="../tampilan/js/common.js?v=14"></script>
+    <script src="../tampilan/js/common.js?v=15"></script>
     <script src="../tampilan/js/forensic_desk.js?v=1"></script>
     <script src="../tampilan/js/peta.js?v=1"></script>
     <script src="../tampilan/js/workspace_chat.js?v=8"></script>

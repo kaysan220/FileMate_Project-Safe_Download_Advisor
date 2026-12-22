@@ -4,7 +4,38 @@
 
 let lastScannedFileHash = '';
 
+const KETERANGAN_TAB = {
+    tabCekFile: 'Cek file dan link sebelum dibuka. File diproses di perangkatmu, nggak diunggah.',
+    tabCekLink: 'Cek file dan link sebelum dibuka. Linknya nggak dibuka, yang dicek cuma alamatnya.'
+};
+
+function pilihTabCek(tab, fokus) {
+    document.querySelectorAll('.tab-alat [role="tab"]').forEach(t => {
+        const aktif = t === tab;
+        t.setAttribute('aria-selected', String(aktif));
+        t.tabIndex = aktif ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !aktif;
+    });
+    const ket = document.getElementById('cekKeterangan');
+    if (ket) ket.textContent = KETERANGAN_TAB[tab.id];
+    if (fokus) tab.focus();
+}
+
+function initTabCek() {
+    const tabs = Array.from(document.querySelectorAll('.tab-alat [role="tab"]'));
+    tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => pilihTabCek(tab, false));
+        tab.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            e.preventDefault();
+            const arah = e.key === 'ArrowRight' ? 1 : -1;
+            pilihTabCek(tabs[(i + arah + tabs.length) % tabs.length], true);
+        });
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    initTabCek();
     const dz = document.getElementById('dropzone');
     if (dz) {
         dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
