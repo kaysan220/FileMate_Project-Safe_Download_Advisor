@@ -1,7 +1,7 @@
 /* =========================================================
    COMMON.JS — Dipakai SEMUA halaman
    - escapeHTML (wajib sebelum memasukkan data ke DOM)
-   - Tema terang/gelap, tombol Dashboard di navbar, toast
+   - Tema terang/gelap, konfirmasi keluar dari play.html, toast
    - Modal profil tim (data dari team_data.js) & closeModal
    Kode khusus halaman ada di dashboard.js, guide.js, forensic_desk.js.
    ========================================================= */
@@ -15,57 +15,59 @@ function escapeHTML(str) {
         .replace(/'/g, '&#039;');
 }
 
-function getThemeButtonHTML(theme) {
-    if (theme === 'dark') {
-        return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg> Light`;
+const THEME_KEY = 'filemate_theme';
+const SUN_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+function getSavedTheme() {
+    try {
+        const t = localStorage.getItem(THEME_KEY);
+        return t === 'light' || t === 'dark' ? t : null;
+    } catch (e) {
+        return null;
     }
-    return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Dark`;
+}
+
+function getSystemTheme() {
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = document.getElementById('themeToggle');
+    if (!btn) return;
+    const dark = theme === 'dark';
+    btn.innerHTML = `${dark ? MOON_ICON : SUN_ICON}<span>${dark ? 'Gelap' : 'Terang'}</span>`;
+    btn.setAttribute('aria-label', `Tema ${dark ? 'gelap' : 'terang'}. Ganti ke tema ${dark ? 'terang' : 'gelap'}`);
 }
 
 function initTheme() {
-    const saved = localStorage.getItem('filemate_theme') || 'dark';
-    document.documentElement.setAttribute('data-theme', saved);
-    const btn = document.getElementById('themeToggle');
-    if (btn) btn.innerHTML = getThemeButtonHTML(saved);
+    applyTheme(getSavedTheme() || getSystemTheme());
+    if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+            if (!getSavedTheme()) applyTheme(getSystemTheme());
+        });
+    }
 }
 
 function toggleTheme() {
-    const current = document.documentElement.getAttribute('data-theme');
-    const next = current === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('filemate_theme', next);
-    const btn = document.getElementById('themeToggle');
-    if (btn) btn.innerHTML = getThemeButtonHTML(next);
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* mode privat */ }
 }
 
-function ensureDashboardNavButton() {
-    const navActions = document.querySelector('.nav-actions');
-    if (!navActions) return;
-
-    const currentPath = window.location.pathname.toLowerCase();
-    const isDashboard = currentPath.endsWith('dashboard.html');
-    const hasDashLink = Array.from(navActions.querySelectorAll('a')).some(a =>
-        (a.getAttribute('href') || '').includes('dashboard.html')
-    );
-
-    if (!isDashboard && !hasDashLink) {
-        const dashBtn = document.createElement('a');
-        dashBtn.href = 'dashboard.html';
-        dashBtn.className = 'btn btn-ghost btn-sm';
-        dashBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Dashboard`;
-
-        if (currentPath.endsWith('play.html')) {
-            dashBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                if (typeof confirmRestartSimulation === 'function') {
-                    confirmRestartSimulation('dashboard.html');
-                } else {
-                    window.location.href = 'dashboard.html';
-                }
-            });
-        }
-        navActions.insertBefore(dashBtn, navActions.firstChild);
-    }
+// Keluar dari play.html lewat navbar harus dikonfirmasi dulu, supaya sesi tidak hilang tanpa sengaja
+function guardNavbarOnPlay() {
+    if (!window.location.pathname.toLowerCase().endsWith('play.html')) return;
+    document.querySelectorAll('.navbar a[href]').forEach(a => {
+        const href = a.getAttribute('href');
+        if (href === 'play.html') return;
+        a.addEventListener('click', (e) => {
+            if (typeof confirmRestartSimulation !== 'function') return;
+            e.preventDefault();
+            confirmRestartSimulation(href);
+        });
+    });
 }
 
 let toastTimer = null;
@@ -139,5 +141,5 @@ function statusTanda({ found, total }) {
 
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();
-    ensureDashboardNavButton();
+    guardNavbarOnPlay();
 });

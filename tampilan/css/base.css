@@ -1,63 +1,107 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
-:root[data-theme="light"] {
-    --bg-main: #F4F7FA;
+/* Tema terang = default. Nilai dari Figma (frame B1). */
+:root {
+    color-scheme: light;
+
+    --bg-main: #F6F8FA;
     --bg-surface: #FFFFFF;
-    --bg-subtle: #EDF2F7;
-    --bg-hover: #E2E8F0;
-    --text-primary: #0D1627;
-    --text-secondary: #334155;
-    --text-muted: #64748B;
-    --border-color: #CBD5E1;
+    --bg-subtle: #F7F9FB;
+    --bg-hover: #EEF2F5;
+    --text-primary: #1B2733;
+    --text-secondary: #56657A;
+    /* #8A97A6 di Figma cuma 3:1 di atas putih, digelapkan supaya lolos AA */
+    --text-muted: #5F6D7E;
+    --border-color: #DDE6EC;
+    --border-strong: #9FB8C6;
 
-    --logo-shield-stroke: #0D1627;
-    --logo-folder-body: #0E86A8;
-    --logo-folder-tab: #18B259;
-    --logo-text-file: #0D1627;
-    --logo-text-mate: #0E86A8;
-    --logo-subtext: #5A6B82;
+    --accent: #0A6985;
+    --accent-hover: #08566D;
+    --accent-soft: rgba(10, 105, 133, 0.1);
+    --on-accent: #FFFFFF;
 
-    --accent: #0E86A8;
-    --accent-hover: #0A6985;
-    --accent-soft: rgba(14, 134, 168, 0.1);
-    --safe: #16A34A;
-    --safe-soft: rgba(22, 163, 74, 0.12);
-    --danger: #DC2626;
-    --danger-soft: rgba(220, 38, 38, 0.12);
-    --warning: #D97706;
-    --warning-soft: rgba(217, 119, 6, 0.12);
-    --shadow-sm: 0 2px 6px rgba(13, 22, 39, 0.06);
-    --shadow-md: 0 12px 32px rgba(13, 22, 39, 0.14);
+    /* --safe/--warning/--danger untuk isian, garis, ikon; *-text untuk teks */
+    --safe: #2E9E6A;
+    --safe-soft: #EAF3DE;
+    --safe-text: #3B6D11;
+    --warning: #E0A100;
+    --warning-soft: #FFF1D6;
+    --warning-text: #7A4B00;
+    --danger: #D64545;
+    --danger-soft: #FCEBEB;
+    --danger-text: #A32D2D;
+    --on-status: #FFFFFF;
+
+    --highlight: #F3C969;
+    --on-highlight: #1B2733;
+    --ink: #0E2A35;
+    --ink-raised: #1B4452;
+    --ink-text: #C9D6DE;
+    --ink-text-strong: #FFFFFF;
+
+    --overlay: rgba(14, 22, 32, 0.55);
+    --shadow-sm: 0 2px 6px rgba(27, 39, 51, 0.06);
+    --shadow-md: 0 12px 32px rgba(27, 39, 51, 0.14);
+    --focus-ring: 0 0 0 3px rgba(10, 105, 133, 0.35);
+
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --fs-xs: 13px;
+    --fs-sm: 14px;
+    --fs-body: 15px;
+    --fs-md: 16px;
+    --fs-lead: 18px;
+    --fs-h3: 20px;
+    --fs-h2: 28px;
+    --fs-h1: clamp(30px, 2.2rem + 1.6vw, 46px);
+
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --radius-pill: 999px;
+    --nav-height: 72px;
 }
 
 :root[data-theme="dark"] {
-    --bg-main: #09101D;
-    --bg-surface: #0D1627;
-    --bg-subtle: #152238;
-    --bg-hover: #1E2F4D;
-    --text-primary: #FFFFFF;
-    --text-secondary: #CBD5E1;
-    --text-muted: #8E9BAE;
-    --border-color: #1E2F4D;
+    color-scheme: dark;
 
-    --logo-shield-stroke: #1CC8EE;
-    --logo-folder-body: #1CC8EE;
-    --logo-folder-tab: #2CE574;
-    --logo-text-file: #FFFFFF;
-    --logo-text-mate: #1CC8EE;
-    --logo-subtext: #8E9BAE;
+    --bg-main: #0F1720;
+    --bg-surface: #17212C;
+    --bg-subtle: #1E2A36;
+    --bg-hover: #263441;
+    --text-primary: #E8EEF2;
+    --text-secondary: #B3C0CC;
+    --text-muted: #8D9BAA;
+    --border-color: #2A3846;
+    --border-strong: #4A5E70;
 
-    --accent: #1CC8EE;
-    --accent-hover: #0FA6C8;
-    --accent-soft: rgba(28, 200, 238, 0.12);
-    --safe: #2CE574;
-    --safe-soft: rgba(44, 229, 116, 0.14);
-    --danger: #F87171;
-    --danger-soft: rgba(248, 113, 113, 0.15);
-    --warning: #FBBF24;
-    --warning-soft: rgba(251, 191, 36, 0.15);
+    --accent: #5BBAD5;
+    --accent-hover: #82CDE2;
+    --accent-soft: rgba(91, 186, 213, 0.14);
+    --on-accent: #0F1720;
+
+    --safe: #4CC38A;
+    --safe-soft: #1D3A2D;
+    --safe-text: #7DD3A5;
+    --warning: #E8B53A;
+    --warning-soft: #3A3220;
+    --warning-text: #F2C462;
+    --danger: #EC6A6A;
+    --danger-soft: #3E2428;
+    --danger-text: #F4A0A0;
+    --on-status: #0F1720;
+
+    --highlight: #F3C969;
+    --on-highlight: #1B2733;
+    --ink: #12303C;
+    --ink-raised: #1E4A59;
+    --ink-text: #C9D6DE;
+    --ink-text-strong: #FFFFFF;
+
+    --overlay: rgba(4, 8, 12, 0.7);
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
     --shadow-md: 0 14px 38px rgba(0, 0, 0, 0.6);
+    --focus-ring: 0 0 0 3px rgba(91, 186, 213, 0.45);
 }
 
 * {
@@ -74,7 +118,8 @@ html, body {
 body {
     background-color: var(--bg-main);
     color: var(--text-primary);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--font-sans);
+    font-size: var(--fs-body);
     line-height: 1.5;
     min-height: 100vh;
     display: flex;
@@ -82,59 +127,139 @@ body {
     transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+h1, h2, h3 {
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text-primary);
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .mono {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: var(--font-mono);
 }
 
 .navbar {
     background: var(--bg-surface);
     border-bottom: 1px solid var(--border-color);
-    padding: 10px 5%;
+    min-height: var(--nav-height);
+    padding: 0 max(4%, calc((100% - 1088px) / 2));
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     position: sticky;
     top: 0;
     z-index: 100;
 }
 
-.filemate-logo, .brand {
+.filemate-logo {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     text-decoration: none;
     flex-shrink: 0;
-    transition: transform 0.2s ease;
-}
-
-.filemate-logo:hover {
-    transform: scale(1.03);
+    border-radius: var(--radius-sm);
 }
 
 .logo-img {
-    height: 68px;
+    height: 40px;
     width: auto;
     display: block;
-    object-fit: contain;
 }
 
-:root[data-theme="dark"] .logo-img-light,
-:root[data-theme="light"] .logo-img-dark {
-    display: none;
+.logo-teks {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+}
+
+.logo-nama {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.logo-nama span {
+    color: var(--accent);
+}
+
+.logo-sub {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
 }
 
 .nav-actions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: 4px 28px;
     flex-wrap: wrap;
+}
+
+.nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 2px;
+    background: none;
+    border: none;
+    font: inherit;
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.nav-link:hover {
+    color: var(--text-primary);
+}
+
+.nav-link[aria-current="page"] {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.nav-link[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -14px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+}
+
+.tombol-tema {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 14px;
+    background: var(--bg-hover);
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    font: inherit;
+    font-size: var(--fs-xs);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.tombol-tema:hover {
+    border-color: var(--border-color);
 }
 
 .container {
     width: 92%;
-    max-width: 1100px;
+    max-width: 1088px;
     margin: 28px auto;
     flex: 1;
 }
@@ -151,8 +276,17 @@ body {
     margin-top: 48px;
     background: var(--bg-surface);
     border-top: 1px solid var(--border-color);
-    font-size: 0.84rem;
-    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 @media (max-width: 900px) {
@@ -161,28 +295,26 @@ body {
     }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 760px) {
     .navbar {
+        position: static;
         flex-direction: column;
         align-items: stretch;
-        padding: 10px 4%;
-        gap: 10px;
+        padding: 10px 4% 0;
+        gap: 4px;
     }
     .filemate-logo {
-        justify-content: center;
-    }
-    .logo-img {
-        height: 56px;
+        align-self: center;
     }
     .nav-actions {
         justify-content: center;
-        width: 100%;
-        gap: 6px;
+        gap: 0 18px;
     }
-    .nav-actions .btn-sm {
-        flex: 1 1 auto;
-        padding: 7px 10px;
-        font-size: 0.75rem;
+    .nav-link[aria-current="page"]::after {
+        bottom: 4px;
+    }
+    .tombol-tema {
+        min-height: 36px;
     }
     .container {
         width: 94%;

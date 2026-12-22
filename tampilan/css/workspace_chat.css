@@ -202,7 +202,7 @@ button.hp-nama:hover { background: var(--bg-subtle); }
     z-index: 5;
     display: flex;
     align-items: flex-end;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--overlay);
 }
 .lembar {
     width: 100%;

@@ -336,13 +336,13 @@
 .dash-card-icon.danger-icon-box {
     background: var(--danger-soft);
     color: var(--danger);
-    border: 1px solid rgba(248, 113, 113, 0.28);
+    border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
 }
 
 .dash-card-icon.accent-icon-box {
     background: var(--accent-soft);
     color: var(--accent);
-    border: 1px solid rgba(28, 200, 238, 0.28);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .dash-card h3 {
@@ -475,8 +475,8 @@
 
 .hash-char-match { color: var(--safe); }
 .hash-char-diff {
-    background: var(--danger);
-    color: #fff;
+    background: var(--danger-text);
+    color: var(--on-status);
     padding: 0 2px;
     border-radius: 3px;
 }
@@ -1060,7 +1060,6 @@
 .panduan section > ul, .panduan section > ol, .kartu-panduan ol { padding-left: 22px; }
 .panduan section > ul li, .panduan section > ol li, .kartu-panduan li { margin-bottom: 8px; }
 .panduan p a { color: var(--accent); font-weight: 600; }
-:root[data-theme="light"] .panduan p a { color: var(--accent-hover); }
 .panduan > section { margin-top: 32px; }
 .panduan section { scroll-margin-top: 20px; }
 .kartu-panduan {
@@ -1071,7 +1070,6 @@
     border-radius: 12px;
 }
 .panduan .btn { min-height: 44px; font-size: 0.9rem; }
-:root[data-theme="light"] .panduan .btn-primary { background: var(--accent-hover); }
 .panduan :is(a, button, summary, input, .tabel-geser):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .panduan .panduan-teknis { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--border-color); }
@@ -1580,7 +1578,6 @@ details.ios-why summary { min-height: 44px; padding: 10px 0; font-weight: 600; c
 .penutup .penutup-catatan { margin-top: 8px; font-size: 0.9rem; }
 .penutup .btn { min-height: 44px; font-size: 0.9rem; }
 .penutup .btn:focus-visible, .penutup summary:focus-visible, .penutup a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:root[data-theme="light"] .penutup .btn-primary { background: var(--accent-hover); }
 .penutup-rincian { margin: 8px 0 16px; }
 .penutup-rincian summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; }
 .bukti {
@@ -1667,4 +1664,4 @@ details.ios-why summary { min-height: 44px; padding: 10px 0; font-weight: 600; c
 .hasil-aksi { display: flex; flex-wrap: wrap; gap: 12px; }
 .hasil .btn { min-height: 44px; font-size: 0.9rem; }
 .hasil .btn:focus-visible, .hasil summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:root[data-theme="light"] .hasil .btn-primary { background: var(--accent-hover); }
+

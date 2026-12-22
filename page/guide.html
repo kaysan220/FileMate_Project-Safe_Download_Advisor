@@ -1,35 +1,28 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>try{var t=localStorage.getItem('filemate_theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
     <title>Panduan — FileMate</title>
     <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
-    <link rel="stylesheet" href="../tampilan/css/base.css?v=6">
-    <link rel="stylesheet" href="../tampilan/css/components.css?v=6">
-    <link rel="stylesheet" href="../tampilan/css/pages.css?v=17">
+    <link rel="stylesheet" href="../tampilan/css/base.css?v=9">
+    <link rel="stylesheet" href="../tampilan/css/components.css?v=10">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=19">
 </head>
 <body>
 
-    <nav class="navbar">
-        <a href="dashboard.html" class="filemate-logo" aria-label="FileMate — Safe Download Advisor">
-            <img src="../tampilan/aset/logo/filemate_dark.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-dark">
-            <img src="../tampilan/aset/logo/filemate-light.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-light">
+    <nav class="navbar" aria-label="Navigasi utama">
+        <a href="index.html" class="filemate-logo" aria-label="FileMate, Safe Download Advisor. Ke beranda">
+            <img src="../tampilan/aset/logo/logo-transparency.png" alt="" class="logo-img" width="149" height="178">
+            <span class="logo-teks" aria-hidden="true"><span class="logo-nama">File<span>Mate</span></span><span class="logo-sub">Safe Download Advisor</span></span>
         </a>
         <div class="nav-actions">
-            <a href="index.html" class="btn btn-ghost btn-sm">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                Scanner Beranda
-            </a>
-            <a href="play.html" class="btn btn-primary btn-sm">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                Lab Simulasi
-            </a>
-            <button class="btn btn-ghost btn-sm" onclick="openTeamCredits()">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                Tim Satgas
-            </button>
-            <button class="btn btn-ghost btn-sm" id="themeToggle" onclick="toggleTheme()">Light</button>
+            <a href="index.html" class="nav-link">Beranda</a>
+            <a href="play.html" class="nav-link">Lab Simulasi</a>
+            <a href="guide.html" class="nav-link" aria-current="page">Panduan</a>
+            <button type="button" class="nav-link" onclick="openTeamCredits()">Tim Satgas</button>
+            <button type="button" class="tombol-tema" id="themeToggle" onclick="toggleTheme()">Terang</button>
         </div>
     </nav>
 
@@ -1246,7 +1239,7 @@
 
     <script src="../tampilan/js/team_data.js?v=1"></script>
     <script src="../tampilan/js/api.js?v=9"></script>
-    <script src="../tampilan/js/common.js?v=11"></script>
+    <script src="../tampilan/js/common.js?v=14"></script>
     <script src="../tampilan/js/guide.js?v=5"></script>
     <script src="../tampilan/js/admin.js?v=15"></script>
 </body>
