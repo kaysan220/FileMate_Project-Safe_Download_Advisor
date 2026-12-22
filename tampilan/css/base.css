@@ -40,6 +40,10 @@
     --ink-text: #C9D6DE;
     --ink-text-strong: #FFFFFF;
     --ink-muted: #9FB8C6;
+    --kode-bg: #0E141B;
+    --kode-teks: #E8EEF2;
+    --kode-prompt: #7FB069;
+    --kode-tombol: #1F2A36;
 
     --overlay: rgba(14, 22, 32, 0.55);
     --shadow-sm: 0 2px 6px rgba(27, 39, 51, 0.06);
@@ -102,6 +106,10 @@
     --ink-text: #C9D6DE;
     --ink-text-strong: #FFFFFF;
     --ink-muted: #9FB8C6;
+    --kode-bg: #0A0F14;
+    --kode-teks: #E8EEF2;
+    --kode-prompt: #8FC27A;
+    --kode-tombol: #222E3B;
 
     --overlay: rgba(4, 8, 12, 0.7);
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
@@ -110,8 +118,8 @@
     --focus-ring: 0 0 0 3px rgba(91, 186, 213, 0.45);
 }
 
-/* atribut hidden harus menang dari display di kelas komponen */
-[hidden] {
+/* atribut hidden harus menang dari display di kelas komponen; until-found dibiarkan supaya Ctrl+F bisa menemukannya */
+[hidden]:not([hidden="until-found" i]) {
     display: none !important;
 }
 

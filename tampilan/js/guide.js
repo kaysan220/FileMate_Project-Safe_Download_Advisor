@@ -1,6 +1,7 @@
 /* =========================================================
    GUIDE.JS — Khusus page/guide.html
    - Tab OS (switchGuideOS) & salin perintah (copyGuideCommand), dipanggil dari HTML
+   - Navigasi per bagian: satu bagian tampil, sisanya hidden="until-found"
    - Command builder: argumen perintah mengikuti nama file pengguna
    Butuh: common.js (escapeHTML, showToastNotification)
    ========================================================= */
@@ -151,7 +152,7 @@ function copyGuideCommand(cmdText, targetFileExample) {
 
     if (currentCustomGuideFile && targetFileExample) {
         showToastNotification(`
-            <strong style="color: var(--safe); display: block; margin-bottom: 2px;">Perintah Kustom Disalin ke Clipboard</strong>
+            <strong style="color: var(--safe); display: block; margin-bottom: 2px;">Perintah kustom disalin ke clipboard</strong>
             <span style="color: var(--text-secondary);">Menggunakan target file: <code class="mono" style="color: var(--text-primary);">${escapeHTML(currentCustomGuideFile)}</code></span>
         `);
     } else if (targetFileExample) {
@@ -168,8 +169,8 @@ function copyGuideCommand(cmdText, targetFileExample) {
 }
 
 function initGuideCommandGenerator() {
-    const firstGuideCard = document.querySelector('.guide-card');
-    if (!firstGuideCard || document.getElementById('realCaseCmdGenerator')) return;
+    const slot = document.getElementById('slotGenerator');
+    if (!slot || document.getElementById('realCaseCmdGenerator')) return;
 
     document.querySelectorAll('.cmd-arg').forEach(el => {
         el.setAttribute('data-orig-arg', el.textContent);
@@ -179,7 +180,7 @@ function initGuideCommandGenerator() {
     banner.id = 'realCaseCmdGenerator';
     banner.className = 'cmd-generator-banner';
     banner.innerHTML = `
-        <h3>Sesuaikan Seluruh Perintah Terminal dengan Nama File Aslimu</h3>
+        <h3>Sesuaikan seluruh perintah terminal dengan nama file aslimu</h3>
         <p>
             Pilih berkas dari perangkatmu atau ketik namanya di bawah ini. Seluruh sintaks perintah <strong>Windows PowerShell/CMD</strong>, <strong>macOS</strong>, <strong>Linux</strong>, dan <strong>Android (Termux)</strong> di halaman ini akan otomatis mengikat nama berkas tersebut!
         </p>
@@ -187,16 +188,16 @@ function initGuideCommandGenerator() {
             <input type="text" id="customGuideFileName" class="cmd-gen-input" aria-label="Nama berkas target" placeholder="Ketik nama berkas target (misal: Kontrak Kerja 2026.pdf)..." oninput="applyCustomGuideFileName(this.value)">
             <input type="file" id="customGuideFilePicker" style="display: none;" onchange="if(this.files[0]) { document.getElementById('customGuideFileName').value = this.files[0].name; applyCustomGuideFileName(this.files[0].name); }">
             <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('customGuideFilePicker').click()">
-                Pilih Berkas Lokal
+                Pilih berkas lokal
             </button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('customGuideFileName').value=''; applyCustomGuideFileName('');">
-                Reset Argumen
+                Reset argumen
             </button>
         </div>
         <div id="customGuideStatus" role="status" style="display: none;"></div>
     `;
 
-    firstGuideCard.parentNode.insertBefore(banner, firstGuideCard);
+    slot.appendChild(banner);
 }
 
 function applyCustomGuideFileName(rawName) {
@@ -239,7 +240,101 @@ function applyCustomGuideFileName(rawName) {
     }
 }
 
+// =========================================================
+// NAVIGASI BAGIAN PANDUAN
+// =========================================================
+const BAGIAN_AWAL = 'mulai';
+
+function bagianDariHash() {
+    let id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { id = ''; }
+    const target = id ? document.getElementById(id) : null;
+    const bagian = target ? target.closest('.bagian-panduan') : null;
+    return { bagian: bagian ? bagian.id : BAGIAN_AWAL, target: bagian ? target : null };
+}
+
+function tampilkanBagian(id) {
+    const tata = document.getElementById('panduanTata');
+    if (!tata) return;
+    const semua = tata.classList.contains('tampil-semua');
+    document.querySelectorAll('.bagian-panduan').forEach(b => {
+        if (semua || b.id === id) b.removeAttribute('hidden');
+        else b.setAttribute('hidden', 'until-found');
+    });
+    document.querySelectorAll('.isi-panduan a[data-bagian]').forEach(a => {
+        if (a.dataset.bagian === id) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+    });
+    tata.dataset.bagian = id;
+    geserChipAktif();
+}
+
+// Di HP daftar isi jadi baris chip yang digeser; chip aktif harus kelihatan
+function geserChipAktif() {
+    const nav = document.querySelector('.isi-panduan');
+    const aktif = nav && nav.querySelector('a[aria-current]');
+    if (!aktif || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft += aktif.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16;
+}
+
+function gulirKe(el) {
+    if (!el) return;
+    const halus = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: halus ? 'smooth' : 'auto', block: 'start' });
+}
+
+function pindahKeBagian(id) {
+    if (location.hash !== `#${id}`) history.pushState(null, '', `#${id}`);
+    tampilkanBagian(id);
+    const tata = document.getElementById('panduanTata');
+    const semua = tata && tata.classList.contains('tampil-semua');
+    gulirKe(semua ? document.getElementById(id) : document.querySelector('.isi-bagian'));
+    const judul = document.getElementById(`judul-${id}`);
+    if (judul) judul.focus({ preventScroll: true });
+}
+
+function sinkronDariHash() {
+    const { bagian, target } = bagianDariHash();
+    tampilkanBagian(bagian);
+    if (target) gulirKe(target);
+}
+
+function aturTampilSemua(ya) {
+    const tata = document.getElementById('panduanTata');
+    const tombol = document.getElementById('tombolSemuaBagian');
+    if (!tata || !tombol) return;
+    tata.classList.toggle('tampil-semua', ya);
+    tombol.setAttribute('aria-pressed', String(ya));
+    tampilkanBagian(tata.dataset.bagian || BAGIAN_AWAL);
+}
+
+function initNavigasiPanduan() {
+    if (!document.getElementById('panduanTata')) return;
+    document.addEventListener('click', e => {
+        const link = e.target.closest('a[data-bagian]');
+        if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        pindahKeBagian(link.dataset.bagian);
+    });
+    window.addEventListener('popstate', sinkronDariHash);
+    window.addEventListener('hashchange', sinkronDariHash);
+    // Ctrl+F menemukan teks di bagian tersembunyi: browser membuka bagiannya, kita samakan daftar isi
+    document.addEventListener('beforematch', e => {
+        const bagian = e.target.closest('.bagian-panduan');
+        if (!bagian) return;
+        history.replaceState(null, '', `#${bagian.id}`);
+        tampilkanBagian(bagian.id);
+    });
+    const tombol = document.getElementById('tombolSemuaBagian');
+    if (tombol) {
+        tombol.hidden = false;
+        tombol.addEventListener('click', () => aturTampilSemua(tombol.getAttribute('aria-pressed') !== 'true'));
+    }
+    sinkronDariHash();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    initNavigasiPanduan();
     initGuideCommandGenerator();
     iosChecklistMuat();
     iosWizardTampilkan();
