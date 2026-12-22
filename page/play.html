@@ -4,19 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lab Simulasi — FileMate</title>
+    <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
     <link rel="stylesheet" href="../tampilan/css/base.css?v=6">
     <link rel="stylesheet" href="../tampilan/css/components.css?v=6">
     <link rel="stylesheet" href="../tampilan/css/pages.css?v=16">
     <link rel="stylesheet" href="../tampilan/css/workspace_chat.css?v=5">
     <link rel="stylesheet" href="../tampilan/css/workspace_email.css?v=5">
     <link rel="stylesheet" href="../tampilan/css/workspace_browser.css?v=2">
+    <link rel="stylesheet" href="../tampilan/css/peta.css?v=1">
 </head>
 <body>
 
     <nav class="navbar">
         <a href="dashboard.html" class="filemate-logo" aria-label="FileMate — Safe Download Advisor">
-            <img src="../image/filemate_dark.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-dark">
-            <img src="../image/filemate-light.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-light">
+            <img src="../tampilan/aset/logo/filemate_dark.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-dark">
+            <img src="../tampilan/aset/logo/filemate-light.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-light">
         </a>
         <div class="nav-actions">
             <a href="index.html" class="btn btn-ghost btn-sm">
@@ -71,6 +73,7 @@
                 <strong id="wsSkor">Skor 100</strong>
                 <button type="button" class="btn btn-ghost btn-sm" onclick="showHint()">Petunjuk (skor -5)</button>
             </div>
+            <div class="peta" id="wsPeta"></div>
             <div class="ws-label" id="wsLabel">HP kamu</div>
             <div class="hp" id="wsHp">
                 <div class="hp-atas" id="wsAtas"></div>
@@ -133,10 +136,11 @@
     <script src="../tampilan/js/api.js?v=9"></script>
     <script src="../tampilan/js/common.js?v=12"></script>
     <script src="../tampilan/js/forensic_desk.js?v=1"></script>
+    <script src="../tampilan/js/peta.js?v=1"></script>
     <script src="../tampilan/js/workspace_chat.js?v=8"></script>
     <script src="../tampilan/js/workspace_email.js?v=5"></script>
     <script src="../tampilan/js/workspace_browser.js?v=5"></script>
-    <script src="../tampilan/js/game.js?v=19"></script>
+    <script src="../tampilan/js/game.js?v=20"></script>
     <script src="../tampilan/js/admin.js?v=15"></script>
 </body>
 </html>

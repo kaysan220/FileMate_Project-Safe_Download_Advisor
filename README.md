@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="image/filemate_dark.png">
-    <img src="image/filemate-light.png" alt="FileMate — Safe Download Advisor" width="520">
+    <source media="(prefers-color-scheme: dark)" srcset="tampilan/aset/logo/filemate_dark.png">
+    <img src="tampilan/aset/logo/filemate-light.png" alt="FileMate — Safe Download Advisor" width="520">
   </picture>
 </p>
 
@@ -108,7 +108,7 @@ Jangan pernah meng-commit file `.env`. Untuk pemasangan di server, lihat [pandua
 ├── backend/            Server Flask: wsgi.py (titik masuk) dan app/ (rute, logika, database)
 ├── page/               Halaman HTML
 ├── tampilan/           CSS dan JavaScript
-├── image/              Logo
+├── tampilan/aset/      Logo dan gambar peta
 ├── data/               Bank skenario, file latihan, dan database (dibuat otomatis)
 ├── tests/              Tes otomatis
 └── docs/               Dokumentasi teknis

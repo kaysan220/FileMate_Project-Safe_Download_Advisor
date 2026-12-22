@@ -1,0 +1,131 @@
+/* Peta sebelum tiap kasus workspace (peta.js). Ukuran dasar frame Figma 960 x 540. */
+.peta { display: none; max-width: 980px; margin: 0 auto; }
+.ws-peta .peta { display: block; }
+/* !important: aturan .laptop di pages.css memakai selektor id yang lebih kuat */
+.ws-peta .hp, .ws-peta .laptop, .ws-peta .ws-label, .ws-peta .ws-bar .btn { display: none !important; }
+
+.peta-gambar {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    container-type: inline-size;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+}
+.peta-latar { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: auto; }
+.peta-gambar.malam::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(23, 28, 64, 0.5);   /* lapisan "Tint malam" di Figma */
+    pointer-events: none;
+}
+.peta-benda { position: absolute; z-index: 1; pointer-events: none; }
+.peta-benda img { width: 100%; height: 100%; object-fit: contain; image-rendering: auto; }
+.peta-benda p {
+    position: absolute;
+    top: 26.5%;
+    left: 11.8%;
+    margin: 0;
+    color: #3B2E55;
+    line-height: 1.25;
+}
+.peta-benda strong { display: block; font-size: 1.25cqw; font-weight: 600; margin-bottom: 0.6cqw; }
+.peta-benda span { display: block; font-size: 1.15cqw; }
+
+.peta-hotspot {
+    position: absolute;
+    z-index: 2;
+    padding: 0;
+    background: transparent;
+    border: 1.5px dashed transparent;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.peta-hotspot:hover, .peta-hotspot.aktif { border-color: #0A6985; }
+.peta-hotspot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: #0A6985; }
+.peta-titik { position: absolute; z-index: 3; width: 1.667%; pointer-events: none; animation: peta-denyut 1.2s ease-out 3; }
+@keyframes peta-denyut {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.35); }
+    100% { transform: scale(1); }
+}
+
+.peta-tugas {
+    position: absolute;
+    z-index: 3;
+    left: 2.083%;
+    right: 2.083%;
+    bottom: 2.963%;
+    margin: 0;
+    padding: 10px 16px;
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+    border-radius: 10px;
+}
+.peta-gelembung {
+    position: absolute;
+    z-index: 4;
+    width: max-content;
+    max-width: min(248px, 40%);
+    padding: 10px 14px;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transform: translateX(-50%);
+    overflow-wrap: anywhere;
+    animation: peta-muncul 0.15s ease-out;
+}
+.peta-gelembung[hidden], .peta-gelembung-kecil[hidden] { display: none; }
+@keyframes peta-muncul { from { opacity: 0; } to { opacity: 1; } }
+
+/* Layar kecil: peta diganti daftar tempat */
+.peta-kecil { display: none; }
+@media (max-width: 639px) {
+    .peta-gambar { display: none; }
+    .peta-kecil { display: block; }
+}
+.peta-tugas-kecil { margin: 0 0 12px; color: var(--text-primary); line-height: 1.5; }
+.peta-daftar { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.peta-daftar li, .peta-tempat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 12px 16px;
+    font: inherit;
+    text-align: left;
+    color: var(--text-muted);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+.peta-daftar li:has(.peta-tempat) { padding: 0; border: 0; background: none; }
+.peta-daftar small { font-size: 0.875rem; }
+.peta-tempat { color: var(--text-primary); font-weight: 600; background: var(--bg-surface); border-color: var(--accent); cursor: pointer; }
+.peta-tempat small { font-weight: 400; color: var(--accent); }
+.peta-tempat:focus-visible, .peta-lain .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.peta-lain { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.peta-lain .btn { min-height: 44px; }
+.peta-lain .btn[aria-expanded="true"] { border-color: var(--accent); color: var(--text-primary); }
+.peta-gelembung-kecil {
+    margin: 10px 0 0;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border-radius: 10px;
+    box-shadow: var(--shadow-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .peta-titik, .peta-gelembung { animation: none; }
+}

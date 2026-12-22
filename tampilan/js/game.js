@@ -351,7 +351,8 @@ function switchScenario(num) {
     panel.classList.remove('ws-selesai');
     panel.dataset.jenis = ws ? c.workspace.jenis : '';
     if (ws) {
-        ws.mulai(c, num, Object.keys(sessionScenarios).length);
+        const semua = Object.values(sessionScenarios);
+        Peta.tampilkan(c, num, semua, () => ws.mulai(c, num, semua.length));
         return;
     }
 
