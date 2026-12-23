@@ -40,6 +40,19 @@ const Peta = (() => {
         return `<div class="peta-layar${l.jam ? ' hp-mini' : ''}" style="${posisi(l.kotak)}" aria-hidden="true">${atas}${ikon}</div>`;
     }
 
+    // Gambar tempat tanpa hotspot; workspace memakainya lagi sebagai latar yang diperbesar
+    function isiAdegan(t) {
+        return `<img class="peta-latar" src="${ASET}${t.latar}" alt="${escapeHTML(t.nama)}">
+                ${t.malam ? '<div class="peta-gelap" aria-hidden="true"></div><div class="peta-meja" aria-hidden="true"></div>' : ''}
+                ${(t.gambar || []).map(gambarBenda).join('')}
+                ${layarMini(t.layar)}`;
+    }
+
+    function adegan(jenis) {
+        const t = TAMPILAN_SEMENTARA.tempat[jenis];
+        return `<div class="peta-gambar ${t.malam ? 'malam' : ''}" aria-hidden="true">${isiAdegan(t)}</div>`;
+    }
+
     function tampilkan(kasus, nomor, semuaKasus, bukaWorkspace) {
         const t = TAMPILAN_SEMENTARA.tempat[kasus.workspace.jenis];
         buka = bukaWorkspace;
@@ -50,7 +63,6 @@ const Peta = (() => {
         aturHud(t);
         el('wsKasus').textContent = `Kasus ${nomor} dari ${semuaKasus.length}`;
         el('wsSkor').textContent = `Skor ${currentScore}`;
-        el('wsLabel').textContent = '';
         el('workspacePanel').classList.add('ws-peta');
 
         const hotspot = (b, i) => `<button type="button" class="peta-hotspot" data-benda="${i}"
@@ -74,10 +86,7 @@ const Peta = (() => {
 
         el('wsPeta').innerHTML = `
             <div class="peta-gambar ${t.malam ? 'malam' : ''}" id="petaGambar">
-                <img class="peta-latar" src="${ASET}${t.latar}" alt="${escapeHTML(t.nama)}">
-                ${t.malam ? '<div class="peta-gelap" aria-hidden="true"></div><div class="peta-meja" aria-hidden="true"></div>' : ''}
-                ${(t.gambar || []).map(gambarBenda).join('')}
-                ${layarMini(t.layar)}
+                ${isiAdegan(t)}
                 ${t.benda.map(hotspot).join('')}
                 <button type="button" class="peta-hotspot" data-perangkat style="${posisi(t.perangkat.kotak)}"
                     aria-label="Buka ${escapeHTML(t.perangkat.label.toLowerCase())}, ada notifikasi baru"></button>
@@ -150,7 +159,7 @@ const Peta = (() => {
             el('workspacePanel').classList.remove('ws-peta');
             el('wsPeta').innerHTML = '';
             buka();
-            const pertama = [...el('workspacePanel').querySelectorAll('#wsLayar [data-aksi], .hp [data-aksi], .laptop [data-aksi]')].find(b => b.offsetParent);
+            const pertama = [...el('workspacePanel').querySelectorAll('#wsLayar [data-aksi]')].find(b => b.offsetParent);
             if (pertama) pertama.focus({ preventScroll: true });
         };
         if (!gambar || !gambar.offsetParent || gerakDikurangi()) return selesai();
@@ -162,5 +171,5 @@ const Peta = (() => {
         setTimeout(selesai, 480);
     }
 
-    return { tampilkan, temuan: () => [...temuan] };
+    return { tampilkan, adegan, temuan: () => [...temuan] };
 })();

@@ -197,9 +197,96 @@ const TAMPILAN_SEMENTARA = {
         }
     },
 
+    // Laptop di kamar (workspace_browser.js)
+    kamar: {
+        app: { editor: 'Editor', browser: 'Browser', file: 'File', download: 'Download' },
+        editor: {
+            judul: 'EditVideo Gratis · Video liburan.mp4',
+            merek: 'EditVideo',
+            menu: ['Filter', 'Musik', 'Teks'],
+            ekspor: 'Ekspor',
+            terkunci: 'Watermark tetap ada · fitur premium terkunci',
+            diekspor: 'Video diekspor · watermark kecil di pojok'
+        },
+        promo: { judul: 'Hapus watermark & buka fitur premium', teks: (nama, harga) => `${nama} · ${harga}`, ya: 'Langganan', nanti: 'Nanti aja' },
+        // Langganan mengirim "hapus" untuk pemasang bajakan; tidak ada form pembayaran
+        langganan: 'Langganan dicatat (simulasi, tanpa pembayaran). Pemasang lain di Download nggak dibutuhkan lagi.',
+        sudahLangganan: 'Langganan EditVideo Pro aktif',
+        tabBaru: 'Tab baru',
+        kembali: 'Kembali',
+        cari: 'Cari atau ketik alamat',
+        saran: ['aplikasi edit video gratis', 'aplikasi edit video full version', 'aplikasi edit video tanpa watermark'],
+        hasil: {
+            alamat: q => `cari.example/?q=${q.replace(/ /g, '+')}`,
+            jumlah: 'Sekitar 1.240.000 hasil',
+            video: 'Video · 12:04 · 48 rb x ditonton',
+            resmi: { judul: 'EditVideo · Edit video liburan langsung dari laptop', ket: 'Unduh EditVideo Gratis atau Pro dari situs resmi.' },
+            lain: { alamat: 'unduh-gratis.example', judul: 'EditVideo Pro full version gratis, tanpa watermark', ket: 'Unduh cepat, tanpa daftar.' }
+        },
+        video: {
+            putar: 'Putar video',
+            poster: ['EditVideo PRO', 'GRATIS · semua fitur kebuka'],
+            langkah: n => `Langkah ${n}`,
+            layar: ['Memasang EditVideo Pro...', 'Link ada di deskripsi', 'Buruan sebelum dihapus'],
+            subscribe: 'Subscribe',
+            komentar: n => `${n} komentar`,
+            baruSaja: 'baru saja'
+        },
+        adaDiDownload: nama => `${nama} sudah ada di Download`,
+        situs: { unduh: 'Unduh', langganan: 'Langganan', salin: 'Salin kode', disalin: 'Kode SHA-256 disalin.', kode: 'Kode SHA-256' },
+        download: {
+            judul: 'File · ~/Downloads',
+            kolom: ['Nama', 'Ukuran', 'Diunduh dari'],
+            menu: { jalankan: 'Jalankan', properti: 'Properti', terminal: 'Cek lewat Terminal (opsional)', hapus: 'Hapus' },
+            dihapus: 'Dihapus',
+            dijalankan: 'Sudah dijalankan',
+            belumDicek: 'Lihat di Properti',
+            terminal: 'Terminal'
+        },
+        properti: {
+            judul: 'Properti',
+            kolom: { nama: 'Nama file', jenis: 'Jenis', ukuran: 'Ukuran', izin: 'Izin file', dari: 'Diunduh dari', kode: 'Kode SHA-256' },
+            bisaJalan: '(bisa dijalankan)',
+            bandingkan: 'Bandingkan dengan kode resmi'
+        },
+        banding: {
+            beda: (a, b) => a === b ? `Kode berbeda di karakter ${a}` : `Kode berbeda di karakter ${a}–${b}`,
+            sama: 'Kode sama persis',
+            punyamu: 'Kode file kamu',
+            resmi: situs => `Kode di situs resmi (${situs})`,
+            catatan: 'Cuma membandingkan kode. Keputusannya tetap di kamu.'
+        },
+        catat: {
+            sumber: (nama, dari) => `${nama} diunduh dari ${dari}`,
+            beda: nama => `${nama}: kodenya beda dengan situs resmi`,
+            sama: nama => `${nama}: kodenya sama dengan situs resmi`,
+            terminal: (nama, kode) => `sha256sum ${nama}: ${kode.slice(0, 12)}...`
+        },
+        dihapus: 'File dihapus.',
+        terpasang: { judul: 'EditVideo Gratis terpasang', teks: 'Video bisa diekspor, watermark kecil tetap ada di pojok.' },
+        akibat: {
+            banner: nama => `${nama} sudah dijalankan`,
+            notif: [
+                { dari: 'NontonIn', waktu: '2 menit lalu', teks: 'Kata sandi akun kamu baru saja diubah' },
+                { dari: 'NontonIn', waktu: '1 menit lalu', teks: 'Login baru dari perangkat yang nggak dikenal' },
+                { dari: 'Channel kamu', waktu: 'baru saja', teks: 'Video baru diunggah: "Cara pasang EditVideo Pro gratis, semua fitur kebuka"' }
+            ]
+        },
+        catatanJudul: 'Catatan temuan',
+        catatanKosong: 'Belum ada temuan.',
+        keluar: 'Tutup laptop',
+        lampu: 'Lampu dimatikan',
+        penutup: {
+            lanjut: 'Lihat hasil',
+            bahaya: 'Pemasang itu sempat dijalankan.',
+            awal: 'Kamu menutup laptop lebih dulu.',
+            belum: 'file belum kamu putuskan, dan dicatat "belum diperiksa".'
+        }
+    },
+
     penutupHari: {
         tanda: 'Tanda yang kamu cek',
-        tanpaKode: 'belum bisa dibuktikan, nggak ada kode resmi',
+        tanpaKode: 'bukan tanda di kasus ini',
         berita: 'Ini pernah terjadi',
         sumber: 'Sumber'
     },

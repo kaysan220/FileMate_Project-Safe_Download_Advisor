@@ -188,3 +188,19 @@ Karena ini, jam di HUD berubah begitu kasus Kamar dibuka.
 ## 9. Endpoint yang tidak dipakai lagi
 
 - `GET /api/dashboard-stats`: `dashboard.js` sudah dihapus, dan `dashboard.html` cuma redirect ke beranda. Kalau endpoint ini dihapus, tes `test_dashboard_stats_sesuai_dashboard_js` juga perlu dihapus.
+
+## 10. Data Kamar yang belum cocok dengan Figma (untuk Rohit)
+
+| Bagian | `skenario.json` sekarang | Figma |
+| --- | --- | --- |
+| Domain video | `tontonan.example` | `nontonin.example` (aplikasinya NontonIn) |
+| Harga EditVideo Pro | Rp99.000 per tahun | Rp99 rb/bulan |
+| Jam | Sabtu, 21.30 | Senin, 22.40 (lihat item 8) |
+
+UI menampilkan apa adanya dari `skenario.json`, jadi cukup diganti di data.
+
+Catatan lain di Kamar, tanpa perubahan backend:
+- "Langganan" (pop-up editor dan kartu Pro di situs) memakai `decide` `delete` untuk pemasang Pro yang diunduh dari luar situs resmi, sesuai catatan di item 1. Tidak ada form pembayaran. File gratis tetap diputuskan pemain.
+- `unduhan[].dari` disembunyikan `_workspace_publik()`, jadi kolom "Diunduh dari" di Download baru terisi setelah pemain membuka Properti (`inspect` `sumber`). Ini sudah benar dan tidak perlu diubah.
+- `signs` hanya menghitung aturan yang jadi tanda di tiap file. Di Kamar kedua pemasang benar-benar `.exe`, jadi "Jenis file" selalu `total: 0` dan tampil "Tidak berlaku". Kalau tim ingin baris itu tetap dihitung, itu perubahan rumus dan perlu disetujui dulu.
+- Kotak "Hasil cek FileMate" di penutup Rpen menunggu item 3.

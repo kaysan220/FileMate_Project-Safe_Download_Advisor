@@ -73,6 +73,20 @@
         linear-gradient(#57575c, #57575c) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
         linear-gradient(to right, #57575b 0 calc(var(--kiri) + var(--sw) * 0.246), #161b26 calc(var(--kiri) + var(--sw) * 0.246) calc(var(--kiri) + var(--sw) * 0.533), #57575b calc(var(--kiri) + var(--sw) * 0.533) 100%) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
 }
+.sim[data-latar="kerja-browser"] .sim-latar {
+    background:
+        linear-gradient(#2d3935, #2d3935) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(#2c3834, #2c3834) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(#2b3833, #2b3833) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
+        linear-gradient(to right, #2f3a36 0 calc(var(--kiri) + var(--sw) * 0.017), #ffffff calc(var(--kiri) + var(--sw) * 0.017) calc(var(--kiri) + var(--sw) * 0.024), #181a1c calc(var(--kiri) + var(--sw) * 0.024) calc(var(--kiri) + var(--sw) * 0.724), #ffffff calc(var(--kiri) + var(--sw) * 0.724) calc(var(--kiri) + var(--sw) * 0.731), #2f3a36 calc(var(--kiri) + var(--sw) * 0.731) 100%) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
+}
+.sim[data-latar="keluar-browser"] .sim-latar {
+    background:
+        linear-gradient(#171a23, #171a23) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(#1d2224, #1d2224) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(#1d2527, #1d2527) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
+        linear-gradient(#1e1c20, #1e1c20) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
+}
 .sim[data-latar="peta-browser"] .sim-latar {
     background:
         linear-gradient(to bottom, #6c8656 0 calc(var(--atas) + var(--sh) * 0.179), #202b51 calc(var(--atas) + var(--sh) * 0.179) calc(var(--atas) + var(--sh) * 0.656), #7a4f35 calc(var(--atas) + var(--sh) * 0.656) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
@@ -101,8 +115,6 @@
         linear-gradient(#bad171, #bad171) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
         linear-gradient(to right, #e88849 0 calc(var(--kiri) + var(--sw) * 0.403), #d0dd84 calc(var(--kiri) + var(--sw) * 0.403) calc(var(--kiri) + var(--sw) * 0.564), #e88849 calc(var(--kiri) + var(--sw) * 0.564) 100%) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
 }
-/* Workspace lama (sampai langkah 2–4) memakai seluruh layar, bukan bingkai 16:9 */
-.sim[data-layar="kerja"]:not(:has(.ws-peta, .ws-baru)) .panggung { width: 100vw; height: 100dvh; aspect-ratio: auto; }
 
 .layar-nama, .layar-prolog, #workspacePanel { display: none; position: absolute; inset: 0; }
 .sim[data-layar="nama"] .layar-nama { display: flex; }
@@ -382,12 +394,10 @@
 /* Peta tiap tempat */
 .peta { display: none; position: absolute; inset: 0; }
 .ws-peta .peta { display: block; }
-/* !important: aturan .laptop di pages.css memakai selektor id yang lebih kuat */
-.ws-peta .ws-kerja { display: none !important; }
-/* Layar gaya Figma (langkah 2–4) di #wsLayar; workspace lama disembunyikan */
+/* Layar perangkat tiap tempat (Kantor, Halte, Kamar) di #wsLayar */
 .ws-layar { display: none; position: absolute; inset: 0; }
 .ws-baru .ws-layar { display: block; }
-.ws-baru .ws-kerja, .ws-peta .ws-layar { display: none !important; }
+.ws-peta .ws-layar { display: none !important; }
 
 .peta-gambar { position: absolute; inset: 0; overflow: hidden; background: #2B3866; }
 .peta-gambar.mendekat { transition: transform 0.48s cubic-bezier(0.4, 0, 0.6, 1); pointer-events: none; }
@@ -508,9 +518,6 @@
 .peta-gelembung[hidden], .peta-gelembung-kecil[hidden] { display: none; }
 @keyframes peta-muncul { from { opacity: 0; } to { opacity: 1; } }
 
-/* Workspace lama sampai langkah 2–4: digulir di bawah HUD */
-#workspacePanel:not(.ws-peta, .ws-baru) { overflow-y: auto; padding: calc(var(--hud) + 16px) 16px 24px; background: var(--bg-main); }
-.ws-kerja { max-width: 980px; margin: 0 auto; }
 
 /* Dialog di atas seluruh layar */
 .sim-dialog-latar {
