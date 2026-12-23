@@ -127,12 +127,16 @@ const Peta = (() => {
                 return;
             }
             if (t2.hasAttribute('data-perangkat')) return masuk(t.perangkat.kotak);
+            if (t2.getAttribute('aria-expanded') !== 'true') bunyi(bendaKertas(t, Number(t2.dataset.benda)) ? 'kertas' : 'ketuk');
             tukarGelembung(t2, t.benda[Number(t2.dataset.benda)]);
         };
         wadah.onkeydown = e => {
             if (e.key === 'Escape' && !el('wsGelembung').hidden) { e.preventDefault(); tutupGelembung(true); }
         };
     }
+
+    // Notes, amplop, dan poster berbunyi kertas; benda lain berbunyi ketukan
+    const bendaKertas = (t, i) => (t.gambar || []).some(g => g.untuk === i && /catatan|amplop|poster/.test(g.src));
 
     function tukarGelembung(tombol, benda) {
         if (tombol.getAttribute('aria-expanded') === 'true') return tutupGelembung();
@@ -172,6 +176,7 @@ const Peta = (() => {
         if (sedangMasuk) return;
         sedangMasuk = true;
         tutupGelembung();
+        bunyi('masuk');
         const gambar = el('petaGambar');
         const selesai = () => {
             el('workspacePanel').classList.remove('ws-peta');

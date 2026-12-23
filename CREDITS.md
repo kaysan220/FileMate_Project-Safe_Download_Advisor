@@ -18,3 +18,21 @@ Perubahan yang kami buat: gambar diperkecil, latar dilebarkan dengan warna pingg
 CC0 tidak mewajibkan kredit. Daftar ini dibuat supaya sumber setiap aset mudah dicek.
 
 Catatan: strip kiri `kantor_wide.png` dan `halte_wide.png` sudah disesuaikan warnanya supaya tidak ada garis sambungan saat latar dilebarkan. Isi gambar tidak diubah.
+
+## Suara
+
+Suara hanya dipakai di simulasi. Taruh file di `tampilan/aset/suara/`, lalu isi namanya di `FILE_SUARA` di `tampilan/js/suara.js`. Usahakan tiap file di bawah ±50 KB. Kolom sumber, pembuat, dan lisensi diisi setelah filenya dipilih.
+
+| Dipakai untuk | Nama file | Durasi saran | Sumber | Pembuat / penerbit | Lisensi |
+|---|---|---|---|---|---|
+| Alarm pagi di prolog, diulang sampai Matikan | `alarm.mp3` | 1–2 detik, bisa disambung | | | |
+| HP bergetar di prolog | `getar.mp3` | < 1 detik | | | |
+| Email masuk | `notif-email.mp3` | < 1 detik | | | |
+| Pesan chat masuk (beda dari email) | `notif-chat.mp3` | < 1 detik | | | |
+| Mengetuk benda di peta | `ketuk.mp3` | < 0,3 detik | | | |
+| Membuka notes, amplop, atau poster | `kertas.mp3` | < 0,5 detik | | | |
+| Mendekat ke HP atau laptop (whoosh pelan) | `masuk.mp3` | < 0,5 detik | | | |
+| Kembali dari HP atau laptop (whoosh pelan) | `keluar.mp3` | < 0,5 detik | | | |
+| File dihapus | `hapus.mp3` | < 0,5 detik | | | |
+| Membuka file jebakan: nada pendek dan rendah, bukan sirene | `nada-rendah.mp3` | < 1 detik | | | |
+| Kartu penutup dan layar hari selesai (ting lembut) | `ting.mp3` | < 1 detik | | | |

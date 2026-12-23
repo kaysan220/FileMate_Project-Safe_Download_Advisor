@@ -368,6 +368,8 @@ const WorkspaceBrowser = (() => {
         const data = await sessionRequest('decide', { file_id: idFile, action: aksiFile });
         if (!data) return null;
         f.aksi = aksiFile;
+        if (data.outcome === 'malware_opened') bunyi('nada-rendah');
+        else if (aksiFile === 'delete') bunyi('hapus');
         f.jebakan = data.is_malware;   // baru diketahui setelah diputuskan
         // nextScenario() di game.js mengecek f.status
         f.status = { malware_opened: 'INFECTED', false_alarm: 'FALSE_ALARM' }[data.outcome]
@@ -421,6 +423,7 @@ const WorkspaceBrowser = (() => {
             k.akibat.notif.push({ ...n, segar: true });
             gambar();
             suara(`${n.dari}: ${n.teks}`);
+            bunyi('notif-chat');
         }
     }
 
@@ -446,6 +449,7 @@ const WorkspaceBrowser = (() => {
         nomorMain++;   // video dan notifikasi yang masih tertunda dibatalkan
         belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
         aturLatar('keluar-browser');
+        bunyi('keluar');
         layar().innerHTML = `<div class="kz kz-rapat rz-lampu-mati">
             ${Peta.adegan('browser')}
             <div class="rz-gelap" aria-hidden="true"></div>

@@ -211,9 +211,8 @@ function updateLiveMaskedPreview(val) {
     document.getElementById('startAgentError').textContent = '';
 }
 
-const KUNCI_SUARA = 'filemate_suara';
 function suaraNyala() {
-    try { return localStorage.getItem(KUNCI_SUARA) !== 'mati'; } catch (e) { return true; }
+    return window.Suara ? window.Suara.nyala() : false;
 }
 function aturTombolSuara() {
     const nyala = suaraNyala();
@@ -225,10 +224,8 @@ function aturTombolSuara() {
     });
 }
 function tukarSuara() {
-    const nyala = !suaraNyala();
-    try { localStorage.setItem(KUNCI_SUARA, nyala ? 'nyala' : 'mati'); } catch (e) { /* mode privat: berlaku sampai halaman ditutup */ }
+    if (window.Suara) window.Suara.aturNyala(!suaraNyala());
     aturTombolSuara();
-    if (window.Suara) window.Suara.aturNyala(nyala);
 }
 
 async function confirmStartAgentSession() {
@@ -250,6 +247,7 @@ async function confirmStartAgentSession() {
     localStorage.setItem('filemate_agent_raw', currentAgentRawName);
     localStorage.setItem('filemate_agent_masked', currentAgentMaskedName);
 
+    if (window.Suara) window.Suara.buka();
     gameRequestBusy = true;
     if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan hari...'; }
     if (err) err.textContent = '';
@@ -303,7 +301,6 @@ const PROLOG_KETIK = 35;
 const PROLOG_JEMBATAN = 1700;
 let prologTimer = null;
 
-// Titik panggil suara; tidak melakukan apa-apa sampai suara.js dipasang (bagian D)
 function bunyi(nama, opsi) { if (window.Suara) window.Suara.putar(nama, opsi); }
 function bunyiBerhenti(nama) { if (window.Suara) window.Suara.berhenti(nama); }
 
@@ -642,6 +639,7 @@ function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, lanju
     const kartu = wadah.querySelector('.penutup-hari');
     kartu.querySelector('[data-aksi="lanjut-hari"]').onclick = e => { e.stopPropagation(); nextScenario(); };
     document.getElementById('phJudul').focus({ preventScroll: true });
+    bunyi('ting');
 }
 
 function nextScenario() {
@@ -675,6 +673,7 @@ function nextScenario() {
             el.setAttribute('role', 'status');
             el.innerHTML = `<p class="hs-judul">${escapeHTML(t.judul)}</p><p class="hs-teks">${escapeHTML(t.teks)}</p>`;
             document.getElementById('sim').append(el);
+            bunyi('ting');
             setTimeout(() => { window.location.href = 'result.html'; }, gerakDikurangi() ? 900 : 1800);
         });
     }

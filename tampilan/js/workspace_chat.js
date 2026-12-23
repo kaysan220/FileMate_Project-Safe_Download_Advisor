@@ -295,6 +295,7 @@ const WorkspaceChat = (() => {
         x.pesan.push({ ...pesan, segar: dilihat });
         const teks = pesan.file ? `${T().mengirimFile}: ${file(pesan.file).shownName}` : pesan.teks;
         suara(`${x.nama}: ${teks}`);
+        bunyi('notif-chat');
         if (!dilihat) {
             x.baru++;
             if (!k.akibat) notif(x, teks);
@@ -328,6 +329,8 @@ const WorkspaceChat = (() => {
         const data = await sessionRequest('decide', { file_id: idFile, action: aksiFile });
         if (!data) return null;
         f.aksi = aksiFile;
+        if (data.outcome === 'malware_opened') bunyi('nada-rendah');
+        else if (aksiFile === 'delete') bunyi('hapus');
         f.jebakan = data.is_malware;   // baru diketahui setelah diputuskan
         // nextScenario() di game.js mengecek f.status
         f.status = { malware_opened: 'INFECTED', false_alarm: 'FALSE_ALARM' }[data.outcome]
@@ -439,6 +442,7 @@ const WorkspaceChat = (() => {
         nomorMain++;   // pesan yang masih tertunda dibatalkan
         belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
         aturLatar('keluar-chat');
+        bunyi('keluar');
         layar().innerHTML = `<div class="kz kz-rapat">
             <img class="kz-latar-penuh" src="${ASET}halte_wide.png" alt="Halte, bus datang">
             <p class="kz-jam hz-bus-datang" role="status">${escapeHTML(T().busDatang)}</p></div>`;

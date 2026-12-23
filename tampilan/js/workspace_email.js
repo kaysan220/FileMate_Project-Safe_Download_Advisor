@@ -244,6 +244,7 @@ const WorkspaceEmail = (() => {
             <button type="button" class="kz-notif" id="kzNotif" data-aksi="buka-notif" data-id="${escapeHTML(dari)}">
                 ${IKON.pesan}<span><small>Pesan kantor · ${escapeHTML(dari)}</small>${escapeHTML(teks)}</span></button>`);
         suara(`Pesan kantor dari ${dari}: ${teks}`);
+        bunyi('notif-chat');
         const ini = el('kzNotif');
         await tunggu(6000);
         ini.remove();
@@ -264,6 +265,8 @@ const WorkspaceEmail = (() => {
         const data = await sessionRequest('decide', { file_id: idFile, action: aksiFile });
         if (!data) return null;
         f.aksi = aksiFile;
+        if (data.outcome === 'malware_opened') bunyi('nada-rendah');
+        else if (aksiFile === 'delete') bunyi('hapus');
         // nextScenario() di game.js mengecek f.status
         f.status = { malware_opened: 'INFECTED', false_alarm: 'FALSE_ALARM' }[data.outcome]
             || (aksiFile === 'open' ? 'OPENED_SAFE' : 'QUARANTINED_CORRECT');
@@ -292,6 +295,7 @@ const WorkspaceEmail = (() => {
             const hari = (k.w.waktu || '').split(',')[0];
             aturJamHud(hari ? `${hari}, ${s.jam}` : s.jam);
             suara(`Email baru dari ${s.nama}: ${s.subjek}`);
+            bunyi('notif-email');
             if (k.app === 'email' && !k.akibat) {
                 const f = document.activeElement;
                 gambar();
@@ -332,6 +336,7 @@ const WorkspaceEmail = (() => {
         belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
         aturJamHud(T().rapat.waktu);
         aturLatar('keluar-email');
+        bunyi('keluar');
         layar().innerHTML = `<div class="kz kz-rapat">
             <img class="kz-latar-penuh" src="${ASET}kantor_wide.png" alt="Kantor, jam 10.00">
             <p class="kz-jam" role="status">${escapeHTML(T().rapat.chip)}</p></div>`;
