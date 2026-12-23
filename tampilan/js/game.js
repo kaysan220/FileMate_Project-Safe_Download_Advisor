@@ -545,6 +545,14 @@ function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, lanju
             <p>${escapeHTML(berita.teks)}</p>
             <p class="ph-sumber">${escapeHTML(t.sumber)}: <a href="${escapeHTML(berita.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(berita.sumber)}</a></p>
         </div>` : '';
+    const fm = t.contohFileMate[sessionScenarios[activeStage].workspace.jenis];
+    const kotakFileMate = fm ? `
+        <div class="ph-filemate">
+            <p class="ph-fm-kepala"><strong>${escapeHTML(t.filemate.judul)}</strong><span class="ph-fm-risiko ${fm.risiko.toLowerCase()}">${escapeHTML(t.filemate.risiko[fm.risiko])} · ${Number(fm.nilai)}</span></p>
+            <p class="ph-fm-file">${escapeHTML(fm.file)}</p>
+            <p class="ph-fm-cocok">${escapeHTML(t.filemate.cocok)}: ${escapeHTML(fm.cocok)} · ${escapeHTML(fm.lain)}</p>
+            <p class="ph-fm-contoh">${escapeHTML(t.filemate.contoh)}</p>
+        </div>` : '';
     wadah.insertAdjacentHTML('beforeend', `
         <div class="ph-latar">
             <section class="penutup-hari" role="dialog" aria-modal="true" aria-labelledby="phJudul">
@@ -552,6 +560,7 @@ function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, lanju
                 ${teks ? `<p class="ph-teks">${escapeHTML(teks)}</p>` : ''}
                 <h3>${escapeHTML(t.tanda)}</h3>
                 <ul class="ph-tanda">${baris}</ul>
+                ${kotakFileMate}
                 ${kartuBerita}
                 <button type="button" class="btn btn-primary" data-aksi="lanjut-hari">${escapeHTML(lanjut)}</button>
             </section>
@@ -578,6 +587,7 @@ function nextScenario() {
         const berikut = activeStage + 1;
         transisiHari(sessionScenarios[activeStage], sessionScenarios[berikut], () => switchScenario(berikut));
     } else {
+        if (sessionFinished) return;
         // Server menghitung skor akhir; result.js mengambilnya lewat /api/session/<sid>/result
         withGameLock(async () => {
             const btn = document.getElementById('btnNextStage');
@@ -590,7 +600,13 @@ function nextScenario() {
             clearInterval(sessionTimerInterval);
             sessionFinished = true;
             isNavigatingIntentionally = true;
-            window.location.href = 'result.html';
+            const t = TAMPILAN_SEMENTARA.selesai;
+            const el = document.createElement('div');
+            el.className = 'hari-selesai';
+            el.setAttribute('role', 'status');
+            el.innerHTML = `<p class="hs-judul">${escapeHTML(t.judul)}</p><p class="hs-teks">${escapeHTML(t.teks)}</p>`;
+            document.getElementById('sim').append(el);
+            setTimeout(() => { window.location.href = 'result.html'; }, gerakDikurangi() ? 900 : 1800);
         });
     }
 }

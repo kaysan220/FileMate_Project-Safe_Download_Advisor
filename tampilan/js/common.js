@@ -150,13 +150,6 @@ document.addEventListener('keydown', (e) => {
 // Tanda per aturan dari server, dipakai penutup kasus dan halaman hasil
 const NAMA_TANDA = { sumber: 'Sumber', jenis: 'Jenis file', checksum: 'Kode file' };
 
-function statusTanda({ found, total }) {
-    if (!total) return '<span class="status-tanda"><i class="titik netral" aria-hidden="true"></i>Tidak berlaku</span>';
-    const sudah = found === total;
-    const rinci = !sudah && total > 1 ? `<small>${Number(found)} dari ${Number(total)} dicek</small>` : '';
-    return `<span class="status-tanda"><i class="titik ${sudah ? 'benar' : 'lewat'}" aria-hidden="true"></i>${sudah ? 'Sudah' : 'Terlewat'}</span>${rinci}`;
-}
-
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     guardNavbarOnPlay();

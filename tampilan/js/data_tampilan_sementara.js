@@ -288,8 +288,22 @@ const TAMPILAN_SEMENTARA = {
         tanda: 'Tanda yang kamu cek',
         tanpaKode: 'bukan tanda di kasus ini',
         berita: 'Ini pernah terjadi',
-        sumber: 'Sumber'
+        sumber: 'Sumber',
+        filemate: {
+            judul: 'Hasil cek FileMate',
+            contoh: 'Contoh, menunggu data server',
+            risiko: { TINGGI: 'Risiko tinggi', SEDANG: 'Risiko sedang', RENDAH: 'Risiko rendah' },
+            cocok: 'Cocok'
+        },
+        // CONTOH — menunggu backend item #3. Nama file rekaan supaya tidak jadi kunci jawaban.
+        contohFileMate: {
+            email: { file: 'contoh-lampiran.pdf.exe', risiko: 'TINGGI', nilai: 7, cocok: 'sumber (2) · jenis file (4) · konteks (1)', lain: 'kode file: tidak berlaku, nggak ada kode resmi' },
+            chat: { file: 'contoh-undangan.apk', risiko: 'TINGGI', nilai: 6, cocok: 'sumber (2) · jenis file (4)', lain: 'kode file: tidak berlaku, nggak ada kode resmi' },
+            browser: { file: 'contoh-pemasang.exe', risiko: 'TINGGI', nilai: 7, cocok: 'sumber (2) · kode file (4) · konteks (1)', lain: 'jenis file: sesuai, memang aplikasi' }
+        }
     },
+
+    selesai: { judul: 'Hari selesai', teks: 'Lanjut ke halaman hasil' },
 
     // Dipakai di langkah 2–4 saat pemain keluar dari perangkat sebelum semua file diputuskan
     keluarKasus: {

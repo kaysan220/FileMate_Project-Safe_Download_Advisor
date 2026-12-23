@@ -72,21 +72,35 @@ Isinya sama dengan pembahasan di respons `decide` saat `scenario_done: true`. Se
 
 ## 3. Risiko per file setelah kasus selesai
 
-**Kebutuhan:** Kartu penutup Kantor (Kpen) di Figma punya kotak "Hasil cek FileMate · Risiko TINGGI" untuk tiap file. Kotak ini belum dibuat di UI karena datanya belum ada.
+**Kebutuhan:** Kartu penutup di ketiga tempat (Kpen, Hpen, Rpen) punya kotak "Hasil cek FileMate". Isinya:
+- nama asli file;
+- label risiko plus angkanya, misalnya "Risiko tinggi · 7";
+- aturan yang cocok beserta bobotnya, misalnya "Cocok: sumber (2) · jenis file (4) · konteks (1)";
+- aturan yang tidak berlaku, misalnya "kode file: tidak berlaku, nggak ada kode resmi".
 
-**Usulan:** tambah `files` ke pembahasan kasus, di `decide` saat `scenario_done: true` dan di `leave` (item 2). Nilainya dari `nilai_risiko_file()` yang sudah ada. Dikirim hanya setelah kasus selesai, supaya tidak jadi kunci jawaban.
+Di Figma, kotak ini menampilkan satu file, yaitu file dengan risiko tertinggi di kasus itu.
+
+**Sekarang di UI:** kotaknya sudah dibuat, tapi isinya data contoh dengan nama file rekaan (`contoh-lampiran.pdf.exe`, `contoh-undangan.apk`, `contoh-pemasang.exe`). Data ini ada di `contohFileMate` di `tampilan/js/data_tampilan_sementara.js`, ditandai "CONTOH — menunggu backend item #3". Kotaknya juga diberi tulisan "Contoh, menunggu data server". Nama file asli sengaja tidak dipakai, karena file itu dimuat sejak awal sesi dan akan jadi kunci jawaban.
+
+**Usulan:** tambah `filemate` ke pembahasan kasus, di `decide` saat `scenario_done: true` dan di `leave` (item 2). Nilainya dari `nilai_risiko_file()` yang sudah ada. Dikirim hanya setelah kasus selesai, supaya tidak jadi kunci jawaban.
 
 ```json
 {
   "scenario_done": true,
-  "files": [
-    {"file_id": "ek1_f4", "shown_name": "Tagihan_Jatuh_Tempo.pdf", "real_name": "Tagihan_Jatuh_Tempo.pdf.exe", "risk_category": "TINGGI"},
-    {"file_id": "ek1_f1", "shown_name": "Daftar_Berkas_Rapat.pdf", "real_name": "Daftar_Berkas_Rapat.pdf", "risk_category": "RENDAH"}
-  ]
+  "filemate": {
+    "file_id": "ek1_f4",
+    "real_name": "Tagihan_Jatuh_Tempo.pdf.exe",
+    "risk_category": "TINGGI",
+    "risk_score": 7,
+    "matched": [{"rule": "sumber", "weight": 2}, {"rule": "jenis", "weight": 4}, {"rule": "konteks", "weight": 1}],
+    "not_applicable": [{"rule": "checksum", "reason": "nggak ada kode resmi"}]
+  }
 }
 ```
 
-**Layar:** Kantor (Kpen), lalu penutup Halte dan Kamar.
+Kalau nanti semua file perlu ditampilkan, cukup ubah `filemate` jadi daftar dengan bentuk yang sama.
+
+**Layar:** penutup Kantor (Kpen), Halte (Hpen), Kamar (Rpen), termasuk versi akibatnya.
 
 ## 4. Nama asli file saat jebakan dibuka
 
@@ -131,6 +145,11 @@ GET /api/session/<sid>/result
 }
 ```
 
+**Sekarang di UI:** "Rincian keputusan" di halaman hasil menampilkan baris "2 dihapus · 1 dibuka · 1 dilaporkan · 1 belum diputuskan" per kasus.
+- Angka dihapus dan dibuka dihitung dari `history`. Angka belum diputuskan = `files_total` dikurangi jumlah file di `history`, karena `history` hanya berisi file yang diputuskan.
+- Angka dilaporkan masih contoh, ada di `CONTOH_DILAPORKAN` di `tampilan/js/result.js`, ditandai "CONTOH — menunggu backend item #5". Di layar tertulis "(contoh, menunggu data server)".
+- Contohnya ditaruh di `result.js`, bukan `data_tampilan_sementara.js`, karena tes `test_halaman_hasil_hanya_memakai_tanda_dari_server` melarang halaman hasil memuat data sementara. Setelah `counts` ada, `CONTOH_DILAPORKAN` dihapus dan semua angka diambil dari `counts`.
+
 "Catatan temuan" di layar Kantor ditulis browser selama main, dan tidak perlu disimpan di server.
 
 **Layar:** 8 Hasil.
@@ -145,7 +164,9 @@ GET /api/session/<sid>/result
 | SEDANG | Perlu latihan |
 | TINGGI | Rawan |
 
-**Layar:** 7 Hari selesai, 8 Hasil.
+Sudah dipakai di UI (`LABEL_HASIL` di `result.js`): label tampil sebagai "Kebiasaan amanmu: Baik", "Perlu latihan", atau "Rawan".
+
+**Layar:** 8 Hasil.
 
 ## 7. Teks sementara yang nanti pindah ke `data/skenario.json`
 
@@ -203,4 +224,21 @@ Catatan lain di Kamar, tanpa perubahan backend:
 - "Langganan" (pop-up editor dan kartu Pro di situs) memakai `decide` `delete` untuk pemasang Pro yang diunduh dari luar situs resmi, sesuai catatan di item 1. Tidak ada form pembayaran. File gratis tetap diputuskan pemain.
 - `unduhan[].dari` disembunyikan `_workspace_publik()`, jadi kolom "Diunduh dari" di Download baru terisi setelah pemain membuka Properti (`inspect` `sumber`). Ini sudah benar dan tidak perlu diubah.
 - `signs` hanya menghitung aturan yang jadi tanda di tiap file. Di Kamar kedua pemasang benar-benar `.exe`, jadi "Jenis file" selalu `total: 0` dan tampil "Tidak berlaku". Kalau tim ingin baris itu tetap dihitung, itu perubahan rumus dan perlu disetujui dulu.
-- Kotak "Hasil cek FileMate" di penutup Rpen menunggu item 3.
+- Kotak "Hasil cek FileMate" di penutup Rpen sudah tampil dengan data contoh (item 3).
+
+## 11. Cara sementara di UI yang nanti harus diganti
+
+Bagian UI berikut sengaja memakai jalan pintas supaya alurnya bisa dimainkan sekarang. Setelah backend siap, bagian ini diganti.
+
+| Cara sementara | File UI | Diganti dengan |
+| --- | --- | --- |
+| "Laporkan ke IT" (Kantor) dikirim sebagai `inspect` `sumber` | `workspace_email.js` | `inspect` `report` (item 1) |
+| "Blokir & laporkan" (Halte) dikirim sebagai `inspect` `sumber`, lalu `decide` `delete` | `workspace_chat.js` | `inspect` `report`, lalu `decide` `delete` (item 1) |
+| "Langganan" (Kamar) dikirim sebagai `decide` `delete` untuk pemasang Pro | `workspace_browser.js` | Tetap begini, tidak perlu aksi baru (item 1) |
+| Keluar sebelum semua file diputuskan: file ditandai di browser saja, lalu server menganggapnya `open` saat `finish`, jadi jebakan kena −15 | `workspace_*.js`, `game.js` | `leave` yang menghitungnya 0 dan mencatat "belum diperiksa" (item 2, mengubah skor) |
+| Tanda di kartu penutup dihitung di browser kalau pemain keluar lebih awal | `game.js` (`tampilkanPenutupHari`) | `signs` dari `leave` (item 2) |
+| Kotak "Hasil cek FileMate" memakai data contoh | `data_tampilan_sementara.js` (`contohFileMate`) | `filemate` di pembahasan kasus (item 3) |
+| Hitungan dilaporkan di halaman hasil memakai data contoh | `result.js` (`CONTOH_DILAPORKAN`) | `counts` di `/result` (item 5) |
+| Teks tampilan Figma disimpan di browser | `data_tampilan_sementara.js` | `workspace` di `skenario.json` (item 7) |
+
+Cari penanda "CONTOH — menunggu backend item #" di `tampilan/js/` untuk menemukan semua data contoh.

@@ -163,6 +163,25 @@
 @keyframes th-tutup { 0% { opacity: 0; } 20%, 78% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes th-langit { 0%, 22% { opacity: 0; } 62%, 100% { opacity: 1; } }
 @keyframes th-judul { 0%, 25% { opacity: 0; transform: translateY(10px); } 45%, 100% { opacity: 1; transform: none; } }
+/* Frame Figma "7 Hari selesai": jeda singkat lalu pindah ke halaman hasil */
+.hari-selesai {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    text-align: center;
+    color: var(--text-primary);
+    background: var(--bg-main);
+    animation: hs-masuk 0.5s ease-out both;
+}
+.hs-judul { margin: 0; font-size: clamp(28px, calc(var(--u) * 32), 44px); font-weight: 600; animation: th-judul 1s ease-out both; }
+.hs-teks { margin: 0; font-size: max(15px, calc(var(--u) * 16)); color: var(--text-secondary); animation: th-judul 1.2s ease-out both; }
+@keyframes hs-masuk { from { opacity: 0; } }
 .hud-tempat { flex: 1 1 0; min-width: 0; margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-tempat > span + span::before { content: " · "; }
 .jam-ganti { display: inline-block; animation: jam-gulir 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -626,7 +645,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .peta-titik, .peta-gelembung, .adegan, .adegan::before, .jam-ganti, .transisi-hari, .th-langit, .th-judul, .th-waktu, .prolog-hp.bergetar, .ikon-putar,
+    .peta-titik, .peta-gelembung, .adegan, .adegan::before, .jam-ganti, .transisi-hari, .th-langit, .th-judul, .th-waktu, .hari-selesai, .hs-judul, .hs-teks, .prolog-hp.bergetar, .ikon-putar,
     .adegan-hp.notifikasi .hp-besar, .adegan-hp.notifikasi .hp-notif { animation: none; }
     .peta-gambar.mendekat, .peta-gambar.mendekat::after, .sim-latar::after { transition: none; }
 }

@@ -427,6 +427,16 @@
 .ph-berita p { margin: 0; font-size: 14px; line-height: 1.45; }
 .ph-berita .ph-sumber { margin-top: 8px; font-size: 13px; color: var(--text-secondary); }
 .ph-berita a { color: var(--accent); }
+.ph-filemate { margin-bottom: 12px; padding: 10px 14px; background: var(--accent-soft); border-radius: 10px; }
+.ph-filemate p { margin: 0; }
+.ph-fm-kepala { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; font-size: 13px; color: var(--accent); }
+.ph-fm-risiko { padding: 2px 12px; font-size: 13px; font-weight: 600; border-radius: var(--radius-pill); }
+.ph-fm-risiko.tinggi { color: var(--danger-text); background: var(--danger-soft); }
+.ph-fm-risiko.sedang { color: var(--warning-text); background: var(--warning-soft); }
+.ph-fm-risiko.rendah { color: var(--safe-text); background: var(--safe-soft); }
+.ph-filemate .ph-fm-file { margin-top: 4px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ph-fm-cocok { font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+.ph-filemate .ph-fm-contoh { margin-top: 4px; font-size: 13px; font-style: italic; color: var(--text-muted); }
 .penutup-hari .btn { min-height: 44px; padding: 0 40px; }
 .penutup-hari .btn:focus-visible, .ph-berita a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

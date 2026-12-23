@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
     <link rel="stylesheet" href="../tampilan/css/base.css?v=13">
     <link rel="stylesheet" href="../tampilan/css/components.css?v=12">
-    <link rel="stylesheet" href="../tampilan/css/pages.css?v=29">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=30">
 </head>
 <body>
 
@@ -28,36 +28,39 @@
 
     <main class="container hasil">
         <h1>Hasil simulasimu</h1>
-        <p class="hasil-skor" id="displayScore">100 / 100</p>
-        <p id="riskCategoryBadge"></p>
-        <p id="hasilPesan"></p>
+        <p id="hasilPesan" hidden></p>
 
-        <section id="hasilTerlemah" hidden>
-            <h2>Kebiasaan yang perlu dilatih</h2>
-            <div id="weakestRule"></div>
-        </section>
+        <div class="hasil-grid">
+            <section class="hasil-kartu hasil-utama" aria-label="Skor">
+                <p class="hasil-skor" id="displayScore">… / 100</p>
+                <p class="hasil-label" id="riskCategoryBadge" hidden></p>
+                <p class="hasil-waktu" id="hasilWaktu"></p>
+                <p class="hasil-simpan" id="saveStatusText" role="status">Memuat hasil dari server...</p>
+            </section>
 
-        <section id="hasilKasus" hidden>
-            <h2 id="judulTabel">Tanda yang kamu cek</h2>
-            <table class="tabel-tanda" id="tabelTanda" aria-labelledby="judulTabel">
-                <thead><tr><th scope="col">Kasus</th><th scope="col">Sumber</th><th scope="col">Jenis file</th><th scope="col">Kode file</th></tr></thead>
-                <tbody></tbody>
-            </table>
-        </section>
+            <section class="hasil-kartu hasil-latih" id="hasilTerlemah" aria-labelledby="judulLatih" hidden>
+                <h2 id="judulLatih">Kebiasaan yang perlu dilatih</h2>
+                <div id="weakestRule"></div>
+            </section>
 
-        <details class="hasil-rincian" id="hasilRincian" hidden>
-            <summary>Lihat keputusan tiap file</summary>
-            <div id="historyReviewList"></div>
-        </details>
+            <section class="hasil-kartu hasil-tanda" id="hasilKasus" aria-labelledby="judulTabel" hidden>
+                <h2 id="judulTabel">Tanda yang kamu cek</h2>
+                <table class="tabel-tanda" id="tabelTanda" aria-labelledby="judulTabel">
+                    <thead><tr><th scope="col"><span class="sr-only">Kasus</span></th><th scope="col">Sumber</th><th scope="col">Jenis file</th><th scope="col">Kode file</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <p class="hasil-ket">Tidak berlaku: bukan tanda di kasus itu.</p>
+            </section>
 
-        <div class="hasil-simpan">
-            <p id="saveStatusText" role="status">Memuat hasil dari server...</p>
-            <button type="button" id="btnOpenFeedback" class="btn btn-ghost" onclick="openFeedbackModalManual()">Beri masukan</button>
+            <details class="hasil-kartu hasil-rincian" id="hasilRincian" open hidden>
+                <summary>Rincian keputusan</summary>
+                <div id="historyReviewList"></div>
+            </details>
         </div>
 
         <div class="hasil-aksi">
+            <button type="button" id="btnOpenFeedback" class="btn btn-ghost" onclick="openFeedbackModalManual()">Beri masukan</button>
             <button type="button" class="btn btn-primary" onclick="confirmRestartSimulation('play.html')">Main lagi</button>
-            <a href="index.html" class="btn btn-ghost">Lihat papan peringkat</a>
         </div>
     </main>
 
@@ -79,8 +82,8 @@
 
     <script src="../tampilan/js/team_data.js?v=2"></script>
     <script src="../tampilan/js/api.js?v=9"></script>
-    <script src="../tampilan/js/common.js?v=15"></script>
-    <script src="../tampilan/js/result.js?v=14"></script>
+    <script src="../tampilan/js/common.js?v=16"></script>
+    <script src="../tampilan/js/result.js?v=15"></script>
     <script src="../tampilan/js/admin.js?v=15"></script>
 </body>
 </html>

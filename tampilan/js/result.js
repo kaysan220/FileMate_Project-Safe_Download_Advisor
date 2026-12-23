@@ -1,5 +1,5 @@
 /* =========================================================
-   RESULT.JS — Hasil Akhir dari Server & Simpan Skor Agen
+   RESULT.JS — Hasil Akhir dari Server & Simpan Skor (frame Figma 8 Hasil)
 
    Semua data hasil berasal dari server (dihitung saat /finish di game.js):
      GET  /api/session/<sid>/result    -> skor, kategori, ringkasan kasus, riwayat
@@ -32,11 +32,12 @@ function setSaveStatusText(teks) {
 
 function showResultUnavailable(pesan) {
     document.getElementById('displayScore').textContent = '– / 100';
-    document.getElementById('riskCategoryBadge').textContent = '';
-    document.getElementById('hasilPesan').textContent = pesan;
+    const info = document.getElementById('hasilPesan');
+    info.textContent = pesan;
+    info.hidden = false;
     setSaveStatusText('Belum ada skor yang bisa disimpan.');
     const btn = document.getElementById('btnOpenFeedback');
-    if (btn) btn.style.display = 'none';
+    if (btn) btn.hidden = true;
 }
 
 async function saveScoreToLeaderboard() {
@@ -59,10 +60,11 @@ async function saveScoreToLeaderboard() {
     showToastNotification(`<strong style="color: var(--danger);">${escapeHTML(pesan)}</strong>`);
 }
 
-const RISIKO_PERILAKU = {
-    RENDAH: ['Rendah', 'var(--safe)'],
-    SEDANG: ['Sedang', 'var(--warning)'],
-    TINGGI: ['Tinggi', 'var(--danger)']
+// kategori_risiko dari server tetap RENDAH/SEDANG/TINGGI; hanya labelnya yang mengikuti Figma
+const LABEL_HASIL = {
+    RENDAH: ['Baik', 'baik'],
+    SEDANG: ['Perlu latihan', 'latihan'],
+    TINGGI: ['Rawan', 'rawan']
 };
 
 // [kebiasaan, cara melatihnya, bagian Panduan]
@@ -75,34 +77,61 @@ const KEBIASAAN = {
 
 const NAMA_KASUS = { FATIGUE: 'Email kantor', SPOOFING: 'Chat undangan', HASH: 'Tutorial aplikasi' };
 
+// CONTOH — menunggu backend item #5. Dihapus, dibuka, dan belum diputuskan sudah dihitung dari data server.
+const CONTOH_DILAPORKAN = { FATIGUE: 1, SPOOFING: 1, HASH: 0 };
+
+function formatWaktu(r) {
+    const detik = Number(r.seconds);
+    if (!Number.isFinite(detik)) return `Waktu ${r.time}`;
+    const menit = Math.floor(detik / 60);
+    return `Waktu ${menit ? `${menit} mnt ` : ''}${detik % 60} dtk`;
+}
+
 function isiKebiasaan(r) {
     const tanpaCek = Number((r.mistakes || {}).IMPULSIVE) || 0;
     const k = KEBIASAAN[r.weakest_rule] || (tanpaCek ? KEBIASAAN.impulsif : null);
-    if (!k) return '<p>Kamu ngecek semua tanda.</p><a class="btn btn-ghost" href="guide.html">Buka Panduan</a>';
+    if (!k) return '<p class="hasil-latih-judul">Kamu ngecek semua tanda.</p><a class="btn btn-latih" href="guide.html">Buka Panduan</a>';
     const catatan = tanpaCek ? ` ${tanpaCek} file kamu putuskan tanpa diperiksa.` : '';
-    return `<p><strong>${k[0]}</strong></p><p>${k[1]}${catatan}</p>
-        <a class="btn btn-ghost" href="guide.html${k[2]}">Pelajari di Panduan</a>`;
+    return `<p class="hasil-latih-judul">${k[0]}</p><p class="hasil-latih-teks">${k[1]}${catatan}</p>
+        <a class="btn btn-latih" href="guide.html${k[2]}">Pelajari di Panduan</a>`;
+}
+
+function selTanda(s) {
+    const { found, total } = s || { found: 0, total: 0 };
+    if (!total) return '<td class="tidak-berlaku">Tidak berlaku</td>';
+    const kelas = found === total ? 'penuh' : found ? 'sebagian' : 'kosong';
+    return `<td class="${kelas}">${Number(found)} dari ${Number(total)}</td>`;
 }
 
 function barisTanda(s) {
     return `<tr><th scope="row">${escapeHTML(NAMA_KASUS[s.type] || s.title)}</th>${Object.keys(NAMA_TANDA)
-        .map(nama => `<td>${statusTanda(s.signs[nama])}</td>`).join('')}</tr>`;
+        .map(nama => selTanda(s.signs[nama])).join('')}</tr>`;
+}
+
+function hitunganKasus(s, daftar) {
+    const dihapus = daftar.filter(h => h.userAction !== 'Dibuka').length;
+    const dibuka = daftar.length - dihapus;
+    // history hanya berisi file yang diputuskan, jadi sisanya belum diputuskan
+    const belum = Math.max(0, (Number(s.files_total) || daftar.length) - daftar.length);
+    const contoh = s.type in CONTOH_DILAPORKAN
+        ? ` <span class="hasil-contoh">· ${Number(CONTOH_DILAPORKAN[s.type])} dilaporkan (contoh, menunggu data server)</span>` : '';
+    return `<p class="hasil-hitung">${dihapus} dihapus · ${dibuka} dibuka · ${belum} belum diputuskan${contoh}</p>`;
 }
 
 function rincianKasus(s, i, history) {
     const daftar = history.filter(h => h.stage === i + 1);
     return `<h3>${escapeHTML(NAMA_KASUS[s.type] || s.title)}</h3>
-        <p class="hasil-ket">Risiko file: ${Number(s.high_risk_files)} dari ${Number(s.files_total)} berisiko tinggi</p>
+        ${hitunganKasus(s, daftar)}
         <ul class="hasil-daftar">${daftar.map(barisFile).join('')}</ul>`;
 }
 
 function barisFile(h) {
     const akibat = h.userAction === 'Dibuka'
-        ? (h.correct ? 'Dibuka, filenya aman' : 'Dibuka, ternyata jebakan (-15)')
-        : (h.correct ? 'Dihapus, memang jebakan' : 'Dihapus, padahal aman (-5)');
+        ? (h.correct ? 'Dibuka, filenya aman' : 'Dibuka, ternyata jebakan (−15)')
+        : (h.correct ? 'Dihapus, memang jebakan' : 'Dihapus, padahal aman (−5)');
     return `<li>
-        <strong>${escapeHTML(h.file)}</strong>
-        <span class="hasil-putusan"><i class="titik ${h.correct ? 'benar' : 'salah'}" aria-hidden="true"></i>${akibat}</span>
+        <strong><i class="titik ${h.correct ? 'benar' : 'salah'}" aria-hidden="true"></i>${escapeHTML(h.file)}</strong>
+        <span class="hasil-putusan">${akibat}</span>
     </li>`;
 }
 
@@ -117,7 +146,6 @@ async function initResultPage() {
         return;
     }
 
-    scoreEl.textContent = '… / 100';
     const hasil = await apiFetchJSON(`/api/session/${encodeURIComponent(resultSessionId)}/result`);
     const r = hasil && hasil.data;
     if (!r) {
@@ -131,10 +159,13 @@ async function initResultPage() {
     currentParticipantCode = r.participant_code || '';
 
     scoreEl.textContent = `${finalSessionScore} / 100`;
-    const [nama, warna] = RISIKO_PERILAKU[r.risk_category] || [r.risk_category, 'var(--text-muted)'];
-    document.getElementById('riskCategoryBadge').innerHTML =
-        `<i class="titik" style="background: ${warna};" aria-hidden="true"></i>Risiko perilaku: <strong>${escapeHTML(nama)}</strong>` +
-        `<span class="hasil-ket"> · Waktu ${escapeHTML(r.time)}</span>`;
+    const [nama, kelas] = LABEL_HASIL[r.risk_category] || [r.risk_category, ''];
+    const label = document.getElementById('riskCategoryBadge');
+    label.textContent = `Kebiasaan amanmu: ${nama}`;
+    label.className = `hasil-label ${kelas}`;
+    label.hidden = false;
+    document.getElementById('hasilWaktu').textContent = formatWaktu(r);
+    if (feedbackAlreadySent) tandaiMasukanTerkirim();
 
     // Server versi lama belum mengirim data tanda
     const lengkap = r.weakest_rule !== undefined && r.scenarios.every(s => s.signs);
@@ -144,7 +175,9 @@ async function initResultPage() {
         document.getElementById('historyReviewList').innerHTML = r.scenarios.map((s, i) => rincianKasus(s, i, r.history)).join('');
         ['hasilTerlemah', 'hasilKasus', 'hasilRincian'].forEach(id => { document.getElementById(id).hidden = false; });
     } else {
-        document.getElementById('hasilPesan').textContent = 'Rincian tanda belum tersedia untuk sesi ini. Nyalakan ulang server simulasi, lalu main lagi.';
+        const info = document.getElementById('hasilPesan');
+        info.textContent = 'Rincian tanda belum tersedia untuk sesi ini. Nyalakan ulang server simulasi, lalu main lagi.';
+        info.hidden = false;
     }
 
     if (r.saved) {
@@ -156,6 +189,12 @@ async function initResultPage() {
     }
 }
 
+function tandaiMasukanTerkirim() {
+    feedbackAlreadySent = true;
+    const btn = document.getElementById('btnOpenFeedback');
+    if (btn) btn.textContent = 'Masukan terkirim';
+}
+
 function openFeedbackModalManual() {
     if (feedbackAlreadySent) {
         showToastNotification(`<strong style="color: var(--safe);">Terima kasih! Masukanmu untuk sesi ini sudah kami terima.</strong>`);
@@ -163,28 +202,32 @@ function openFeedbackModalManual() {
     }
     document.getElementById('modalTitle').textContent = 'Beri masukan';
     const statusSkor = scoreSaveStatus === 'saved'
-        ? `Skormu (<strong>${finalSessionScore}</strong>) sudah tercatat di papan peringkat.`
+        ? `Skormu (${finalSessionScore}) sudah tercatat.`
         : (scoreSaveStatus === 'failed'
-            ? `Skormu (<strong>${finalSessionScore}</strong>) belum berhasil tersimpan di server.`
-            : `Skormu (<strong>${finalSessionScore}</strong>) sedang disimpan ke papan peringkat.`);
+            ? `Skormu (${finalSessionScore}) belum berhasil tersimpan di server.`
+            : `Skormu (${finalSessionScore}) sedang disimpan.`);
     document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 12px;">
-            ${statusSkor} Boleh berikan <strong>saran atau masukanmu</strong> mengenai simulasi FileMate ini?
-        </p>
-        <textarea id="userFeedbackInput" rows="4" maxlength="${FEEDBACK_MAKS_KARAKTER}" placeholder="Tulis saran atau masukanmu di sini (misal: tampilannya mudah dipahami, atau tambahkan variasi soal lain)..." oninput="updateFeedbackCounter()" aria-describedby="feedbackCharCounter" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-family: inherit; font-size: 0.88rem; resize: vertical;"></textarea>
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-top: 6px;">
-            <div id="feedbackErrorMsg" style="color: var(--danger); font-size: 0.78rem; min-height: 18px; font-weight: 500;"></div>
-            <div id="feedbackCharCounter" aria-live="polite" style="font-size: 0.76rem; color: var(--text-muted); white-space: nowrap;"></div>
+        <p class="masukan-teks" id="masukanTeks">${statusSkor} Boleh kasih saran atau masukan soal simulasi ini?</p>
+        <label class="sr-only" for="userFeedbackInput">Saran atau masukan</label>
+        <textarea id="userFeedbackInput" class="masukan-kolom" rows="5" maxlength="${FEEDBACK_MAKS_KARAKTER}" placeholder="Misalnya: tampilannya enak, tapi videonya bisa dipercepat..." oninput="updateFeedbackCounter()" aria-describedby="masukanTeks feedbackCharCounter"></textarea>
+        <div class="masukan-bawah">
+            <p id="feedbackErrorMsg" class="masukan-galat" role="alert"></p>
+            <p id="feedbackCharCounter" class="masukan-hitung" aria-live="polite"></p>
         </div>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px;">
-            <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
-            <button class="btn btn-primary btn-sm" onclick="submitUserFeedback()">
-                Kirim masukan
-            </button>
+        <div class="masukan-aksi">
+            <button type="button" class="btn btn-ghost" onclick="tutupMasukan()">Tutup</button>
+            <button type="button" class="btn btn-primary" id="btnKirimMasukan" onclick="submitUserFeedback()" disabled>Kirim</button>
         </div>
     `;
     document.getElementById('modalBackdrop').classList.add('open');
     updateFeedbackCounter();
+    document.getElementById('userFeedbackInput').focus();
+}
+
+function tutupMasukan() {
+    closeModal();
+    const btn = document.getElementById('btnOpenFeedback');
+    if (btn) btn.focus();
 }
 
 // Penghitung karakter masukan: "120 / 300 · sisa 180 karakter"
@@ -195,18 +238,14 @@ function updateFeedbackCounter() {
     const terpakai = input.value.length;
     const sisa = Math.max(0, FEEDBACK_MAKS_KARAKTER - terpakai);
     counter.textContent = `${terpakai} / ${FEEDBACK_MAKS_KARAKTER} · sisa ${sisa} karakter`;
-    counter.style.color = sisa === 0
-        ? 'var(--danger)'
-        : (sisa <= 30 ? 'var(--warning)' : 'var(--text-muted)');
+    counter.dataset.batas = sisa === 0 ? 'habis' : (sisa <= 30 ? 'hampir' : '');
+    const kirim = document.getElementById('btnKirimMasukan');
+    if (kirim) kirim.disabled = !input.value.trim();
 }
 
 async function submitUserFeedback() {
-    const rawMsg = document.getElementById('userFeedbackInput').value.trim();
-    const cleanMsg = rawMsg.replace(/[<>]/g, '');
-    if (!cleanMsg) {
-        window.location.href = 'index.html';
-        return;
-    }
+    const cleanMsg = document.getElementById('userFeedbackInput').value.trim().replace(/[<>]/g, '');
+    if (!cleanMsg) return;
 
     const tombol = document.querySelectorAll('#modalContent button');
     tombol.forEach(b => { b.disabled = true; });
@@ -215,8 +254,9 @@ async function submitUserFeedback() {
         message: cleanMsg
     });
     if (hasil.ok || hasil.status === 409) {
-        feedbackAlreadySent = true;
-        window.location.href = 'index.html';
+        tandaiMasukanTerkirim();
+        tutupMasukan();
+        showToastNotification(`<strong style="color: var(--safe);">Terima kasih, masukanmu sudah terkirim.</strong>`);
         return;
     }
     // Gagal: modal tetap terbuka agar masukan tidak hilang & bisa dicoba lagi
