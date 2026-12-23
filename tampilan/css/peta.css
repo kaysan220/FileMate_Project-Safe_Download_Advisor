@@ -46,18 +46,18 @@
 .sim[data-latar="prolog-hp"] .sim-latar { background: #1B2A33; }
 .sim[data-latar="keluar-chat"] .sim-latar {
     background:
-        linear-gradient(to bottom, #d5efff 0 calc(var(--atas) + var(--sh) * 0.22), #c0e3fa calc(var(--atas) + var(--sh) * 0.22) calc(var(--atas) + var(--sh) * 0.501), #aac434 calc(var(--atas) + var(--sh) * 0.501) calc(var(--atas) + var(--sh) * 0.641), #b6bcac calc(var(--atas) + var(--sh) * 0.641) calc(var(--atas) + var(--sh) * 0.807), #5d6155 calc(var(--atas) + var(--sh) * 0.807) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
-        linear-gradient(to bottom, #d6efff 0 calc(var(--atas) + var(--sh) * 0.174), #bde3fc calc(var(--atas) + var(--sh) * 0.174) calc(var(--atas) + var(--sh) * 0.501), #a7bf1c calc(var(--atas) + var(--sh) * 0.501) calc(var(--atas) + var(--sh) * 0.641), #b4b8a4 calc(var(--atas) + var(--sh) * 0.641) calc(var(--atas) + var(--sh) * 0.807), #4f5241 calc(var(--atas) + var(--sh) * 0.807) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #d6efff 0 calc(var(--atas) + var(--sh) * 0.217), #bde3fc calc(var(--atas) + var(--sh) * 0.217) calc(var(--atas) + var(--sh) * 0.500), #a7bf1c calc(var(--atas) + var(--sh) * 0.500) calc(var(--atas) + var(--sh) * 0.622), #e4f19b calc(var(--atas) + var(--sh) * 0.622) calc(var(--atas) + var(--sh) * 0.639), #b4b9a4 calc(var(--atas) + var(--sh) * 0.639) calc(var(--atas) + var(--sh) * 0.746), #e8eade calc(var(--atas) + var(--sh) * 0.746) calc(var(--atas) + var(--sh) * 0.772), #4f5241 calc(var(--atas) + var(--sh) * 0.772) calc(var(--atas) + var(--sh) * 0.789), #ffcc00 calc(var(--atas) + var(--sh) * 0.789) calc(var(--atas) + var(--sh) * 0.806), #4f5241 calc(var(--atas) + var(--sh) * 0.806) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #d6efff 0 calc(var(--atas) + var(--sh) * 0.174), #bde3fc calc(var(--atas) + var(--sh) * 0.174) calc(var(--atas) + var(--sh) * 0.500), #a7bf1c calc(var(--atas) + var(--sh) * 0.500) calc(var(--atas) + var(--sh) * 0.622), #e4f19b calc(var(--atas) + var(--sh) * 0.622) calc(var(--atas) + var(--sh) * 0.639), #b4b9a4 calc(var(--atas) + var(--sh) * 0.639) calc(var(--atas) + var(--sh) * 0.746), #e8eade calc(var(--atas) + var(--sh) * 0.746) calc(var(--atas) + var(--sh) * 0.772), #4f5241 calc(var(--atas) + var(--sh) * 0.772) calc(var(--atas) + var(--sh) * 0.789), #ffcc00 calc(var(--atas) + var(--sh) * 0.789) calc(var(--atas) + var(--sh) * 0.806), #4f5241 calc(var(--atas) + var(--sh) * 0.806) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
         linear-gradient(#d6efff, #d6efff) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
-        linear-gradient(to right, #5e6357 0 calc(var(--kiri) + var(--sw) * 0.22), #515444 calc(var(--kiri) + var(--sw) * 0.22) 100%) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
+        linear-gradient(#4f5241, #4f5241) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
 }
 .sim[data-latar="keluar-email"] .sim-latar,
 .sim[data-latar="peta-email"] .sim-latar {
     background:
-        linear-gradient(to bottom, #f8e9d4 0 calc(var(--atas) + var(--sh) * 0.768), #dfd9c9 calc(var(--atas) + var(--sh) * 0.768) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
-        linear-gradient(to bottom, #f8e9d6 0 calc(var(--atas) + var(--sh) * 0.519), #a0d1ca calc(var(--atas) + var(--sh) * 0.519) calc(var(--atas) + var(--sh) * 0.831), #d6d2c4 calc(var(--atas) + var(--sh) * 0.831) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #f8e9d6 0 calc(var(--atas) + var(--sh) * 0.139), #ffffff calc(var(--atas) + var(--sh) * 0.139) calc(var(--atas) + var(--sh) * 0.215), #f2f0e9 calc(var(--atas) + var(--sh) * 0.215) calc(var(--atas) + var(--sh) * 0.257), #f8e9d6 calc(var(--atas) + var(--sh) * 0.257) calc(var(--atas) + var(--sh) * 0.765), #d6d2c4 calc(var(--atas) + var(--sh) * 0.765) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #f8e9d6 0 calc(var(--atas) + var(--sh) * 0.174), #ac4925 calc(var(--atas) + var(--sh) * 0.174) calc(var(--atas) + var(--sh) * 0.185), #dcb1a2 calc(var(--atas) + var(--sh) * 0.185) calc(var(--atas) + var(--sh) * 0.239), #ac4925 calc(var(--atas) + var(--sh) * 0.239) calc(var(--atas) + var(--sh) * 0.293), #ffffff calc(var(--atas) + var(--sh) * 0.293) calc(var(--atas) + var(--sh) * 0.309), #e8d6be calc(var(--atas) + var(--sh) * 0.309) calc(var(--atas) + var(--sh) * 0.339), #f8e9d6 calc(var(--atas) + var(--sh) * 0.339) calc(var(--atas) + var(--sh) * 0.494), #ffffff calc(var(--atas) + var(--sh) * 0.494) calc(var(--atas) + var(--sh) * 0.519), #a0d1ca calc(var(--atas) + var(--sh) * 0.519) calc(var(--atas) + var(--sh) * 0.809), #c2bdaa calc(var(--atas) + var(--sh) * 0.809) calc(var(--atas) + var(--sh) * 0.831), #d6d2c4 calc(var(--atas) + var(--sh) * 0.831) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
         linear-gradient(#f8e9d6, #f8e9d6) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
-        linear-gradient(#d8d4c5, #d8d4c5) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
+        linear-gradient(#d6d2c4, #d6d2c4) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
 }
 .sim[data-latar="kerja-chat"] .sim-latar {
     background:
@@ -89,28 +89,28 @@
 }
 .sim[data-latar="peta-browser"] .sim-latar {
     background:
-        linear-gradient(to bottom, #6c8656 0 calc(var(--atas) + var(--sh) * 0.179), #202b51 calc(var(--atas) + var(--sh) * 0.179) calc(var(--atas) + var(--sh) * 0.656), #7a4f35 calc(var(--atas) + var(--sh) * 0.656) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
-        linear-gradient(to bottom, #6c8656 0 calc(var(--atas) + var(--sh) * 0.656), #7a4f35 calc(var(--atas) + var(--sh) * 0.656) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #6c8656 0 calc(var(--atas) + var(--sh) * 0.127), #7b3f28 calc(var(--atas) + var(--sh) * 0.127) calc(var(--atas) + var(--sh) * 0.179), #202b51 calc(var(--atas) + var(--sh) * 0.179) calc(var(--atas) + var(--sh) * 0.630), #8e5d3e calc(var(--atas) + var(--sh) * 0.630) calc(var(--atas) + var(--sh) * 0.656), #7a4f35 calc(var(--atas) + var(--sh) * 0.656) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #6c8656 0 calc(var(--atas) + var(--sh) * 0.630), #8e5d3e calc(var(--atas) + var(--sh) * 0.630) calc(var(--atas) + var(--sh) * 0.656), #7a4f35 calc(var(--atas) + var(--sh) * 0.656) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
         linear-gradient(#6c8656, #6c8656) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
         linear-gradient(#7a4f35, #7a4f35) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
 }
 .sim[data-latar="peta-chat"] .sim-latar {
     background:
-        linear-gradient(to bottom, #d5efff 0 calc(var(--atas) + var(--sh) * 0.22), #c0e3fa calc(var(--atas) + var(--sh) * 0.22) calc(var(--atas) + var(--sh) * 0.501), #aac434 calc(var(--atas) + var(--sh) * 0.501) calc(var(--atas) + var(--sh) * 0.641), #b6bcac calc(var(--atas) + var(--sh) * 0.641) calc(var(--atas) + var(--sh) * 0.807), #5d6155 calc(var(--atas) + var(--sh) * 0.807) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
-        linear-gradient(to bottom, #d6efff 0 calc(var(--atas) + var(--sh) * 0.174), #bde3fc calc(var(--atas) + var(--sh) * 0.174) calc(var(--atas) + var(--sh) * 0.501), #a7bf1c calc(var(--atas) + var(--sh) * 0.501) calc(var(--atas) + var(--sh) * 0.641), #b4b8a4 calc(var(--atas) + var(--sh) * 0.641) calc(var(--atas) + var(--sh) * 0.807), #4f5241 calc(var(--atas) + var(--sh) * 0.807) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #d6efff 0 calc(var(--atas) + var(--sh) * 0.217), #bde3fc calc(var(--atas) + var(--sh) * 0.217) calc(var(--atas) + var(--sh) * 0.500), #a7bf1c calc(var(--atas) + var(--sh) * 0.500) calc(var(--atas) + var(--sh) * 0.622), #e4f19b calc(var(--atas) + var(--sh) * 0.622) calc(var(--atas) + var(--sh) * 0.639), #b4b9a4 calc(var(--atas) + var(--sh) * 0.639) calc(var(--atas) + var(--sh) * 0.746), #e8eade calc(var(--atas) + var(--sh) * 0.746) calc(var(--atas) + var(--sh) * 0.772), #4f5241 calc(var(--atas) + var(--sh) * 0.772) calc(var(--atas) + var(--sh) * 0.789), #ffcc00 calc(var(--atas) + var(--sh) * 0.789) calc(var(--atas) + var(--sh) * 0.806), #4f5241 calc(var(--atas) + var(--sh) * 0.806) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #d6efff 0 calc(var(--atas) + var(--sh) * 0.174), #bde3fc calc(var(--atas) + var(--sh) * 0.174) calc(var(--atas) + var(--sh) * 0.500), #a7bf1c calc(var(--atas) + var(--sh) * 0.500) calc(var(--atas) + var(--sh) * 0.622), #e4f19b calc(var(--atas) + var(--sh) * 0.622) calc(var(--atas) + var(--sh) * 0.639), #b4b9a4 calc(var(--atas) + var(--sh) * 0.639) calc(var(--atas) + var(--sh) * 0.746), #e8eade calc(var(--atas) + var(--sh) * 0.746) calc(var(--atas) + var(--sh) * 0.772), #4f5241 calc(var(--atas) + var(--sh) * 0.772) calc(var(--atas) + var(--sh) * 0.789), #ffcc00 calc(var(--atas) + var(--sh) * 0.789) calc(var(--atas) + var(--sh) * 0.806), #4f5241 calc(var(--atas) + var(--sh) * 0.806) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
         linear-gradient(#d6efff, #d6efff) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
-        linear-gradient(to right, #5e6357 0 calc(var(--kiri) + var(--sw) * 0.22), #515444 calc(var(--kiri) + var(--sw) * 0.22) calc(var(--kiri) + var(--sw) * 0.678), #1b2733 calc(var(--kiri) + var(--sw) * 0.678) calc(var(--kiri) + var(--sw) * 0.829), #ecb68c calc(var(--kiri) + var(--sw) * 0.829) 100%) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
+        linear-gradient(to right, #4f5241 0 calc(var(--kiri) + var(--sw) * 0.678), #1b2733 calc(var(--kiri) + var(--sw) * 0.678) calc(var(--kiri) + var(--sw) * 0.829), #ecb68c calc(var(--kiri) + var(--sw) * 0.829) 100%) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
 }
 .sim[data-latar="prolog-kamar-terang"] .sim-latar {
     background:
-        linear-gradient(to bottom, #f0f9ff 0 calc(var(--atas) + var(--sh) * 0.735), #daeaab calc(var(--atas) + var(--sh) * 0.735) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #f0f9ff 0 calc(var(--atas) + var(--sh) * 0.683), #d99167 calc(var(--atas) + var(--sh) * 0.683) calc(var(--atas) + var(--sh) * 0.735), #daeaab calc(var(--atas) + var(--sh) * 0.735) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
         linear-gradient(to bottom, #c8e09b 0 calc(var(--atas) + var(--sh) * 0.449), #daeaab calc(var(--atas) + var(--sh) * 0.449) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
         linear-gradient(#c8e09b, #c8e09b) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
         linear-gradient(to right, #eda67c 0 calc(var(--kiri) + var(--sw) * 0.403), #daeaab calc(var(--kiri) + var(--sw) * 0.403) calc(var(--kiri) + var(--sw) * 0.564), #eda67c calc(var(--kiri) + var(--sw) * 0.564) 100%) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
 }
 .sim[data-latar="prolog-kamar"] .sim-latar {
     background:
-        linear-gradient(to bottom, #edf0ee 0 calc(var(--atas) + var(--sh) * 0.735), #d0dd84 calc(var(--atas) + var(--sh) * 0.735) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
+        linear-gradient(to bottom, #edf0ee 0 calc(var(--atas) + var(--sh) * 0.683), #cf6d2f calc(var(--atas) + var(--sh) * 0.683) calc(var(--atas) + var(--sh) * 0.735), #d0dd84 calc(var(--atas) + var(--sh) * 0.735) 100%) left top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
         linear-gradient(to bottom, #bad171 0 calc(var(--atas) + var(--sh) * 0.449), #d0dd84 calc(var(--atas) + var(--sh) * 0.449) 100%) right top / min(var(--kiri) + 2px, var(--kiri) * 1000) 100% no-repeat,
         linear-gradient(#bad171, #bad171) left top / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat,
         linear-gradient(to right, #e88849 0 calc(var(--kiri) + var(--sw) * 0.403), #d0dd84 calc(var(--kiri) + var(--sw) * 0.403) calc(var(--kiri) + var(--sw) * 0.564), #e88849 calc(var(--kiri) + var(--sw) * 0.564) 100%) left bottom / 100% min(var(--atas) + 2px, var(--atas) * 1000) no-repeat;
@@ -206,11 +206,41 @@
     cursor: pointer;
 }
 .hud-tombol:hover { background: var(--border-color); }
+.hud-suara { display: grid; place-items: center; width: 36px; padding: 0; }
+.ikon-suara .silang, [aria-pressed="false"] > .ikon-suara .gelombang { display: none; }
+[aria-pressed="false"] > .ikon-suara .silang { display: inline; }
 .hud-tombol:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hud-kecil { font-weight: 400; color: var(--text-secondary); }
 
-/* S0: nama panggilan */
+/* S0: nama panggilan, di atas kamar pagi yang diburamkan supaya nyambung ke prolog */
 .layar-nama { align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.sim[data-layar="nama"] .panggung { background: transparent; }
+.sim[data-latar="nama"] .sim-latar { background: #CFDF95 url(../aset/peta/kamar_pagi.svg) center / cover no-repeat; filter: blur(10px); transform: scale(1.06); }
+.sim[data-latar="nama"] .sim-latar::after { opacity: 1; background: rgba(14, 22, 32, 0.28); }
+[data-theme="dark"] .sim[data-latar="nama"] .sim-latar::after { background: rgba(14, 22, 32, 0.6); }
+.nama-suara {
+    position: absolute;
+    top: max(12px, calc(var(--u) * 20));
+    right: max(12px, calc(var(--u) * 24));
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border: 0;
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.nama-suara:active { transform: scale(0.97); }
+.nama-suara:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .nama-suara:hover { background: var(--bg-hover); } }
 .kartu-nama {
     width: min(440px, 100%);
     margin: auto;
@@ -568,17 +598,100 @@
     z-index: 2;
     padding: 0;
     background: transparent;
-    border: 1.5px dashed transparent;
-    border-radius: 8px;
+    border: 0;
+    border-radius: calc(var(--u) * 10);
     cursor: pointer;
+    transition: box-shadow 0.18s ease, background-color 0.18s ease;
 }
-.peta-hotspot:hover, .peta-hotspot.aktif { border-color: var(--accent); }
-.peta-hotspot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
-.peta-titik { position: absolute; z-index: 3; width: 1.667%; pointer-events: none; animation: peta-denyut 1.2s ease-out 3; }
-@keyframes peta-denyut {
-    0% { transform: scale(1); }
-    40% { transform: scale(1.35); }
-    100% { transform: scale(1); }
+/* Nama benda dari data-label; muncul saat hover, fokus, atau ketukan pertama di layar sentuh */
+.peta-hotspot::after {
+    content: attr(data-label);
+    position: absolute;
+    left: 50%;
+    top: calc(100% + var(--u) * 10);
+    padding: max(6px, calc(var(--u) * 7)) max(12px, calc(var(--u) * 14));
+    font-size: max(13px, calc(var(--u) * 14));
+    font-weight: 600;
+    white-space: nowrap;
+    color: #FFFFFF;
+    background: #1B2733;
+    border-radius: var(--radius-pill);
+    opacity: 0;
+    transform: translate(-50%, 4px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    pointer-events: none;
+}
+.peta-hotspot.label-atas::after { top: auto; bottom: calc(100% + var(--u) * 10); transform: translate(-50%, -4px); }
+.peta-hotspot:focus-visible, .peta-hotspot.disentuh, .peta-hotspot.aktif {
+    background: rgba(255, 236, 179, 0.18);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 calc(var(--u) * 22) calc(var(--u) * 6) rgba(255, 190, 80, 0.6);
+}
+.peta-hotspot:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.peta-hotspot:focus-visible::after, .peta-hotspot.disentuh::after { opacity: 1; transform: translate(-50%, 0); }
+@media (hover: hover) {
+    .peta-hotspot:hover {
+        background: rgba(255, 236, 179, 0.18);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 calc(var(--u) * 22) calc(var(--u) * 6) rgba(255, 190, 80, 0.6);
+    }
+    .peta-hotspot:hover::after { opacity: 1; transform: translate(-50%, 0); }
+}
+.peta-hotspot.ada-gambar { background: transparent !important; box-shadow: none !important; }
+.peta-benda img { transition: filter 0.18s ease; }
+.peta-gambar:has(.peta-hotspot[data-perangkat]:is(:focus-visible, .disentuh, .aktif)) .peta-benda[data-untuk="perangkat"] img,
+.peta-gambar:has(.peta-hotspot[data-benda="0"]:is(:focus-visible, .disentuh, .aktif)) .peta-benda[data-untuk="0"] img,
+.peta-gambar:has(.peta-hotspot[data-benda="1"]:is(:focus-visible, .disentuh, .aktif)) .peta-benda[data-untuk="1"] img,
+.peta-gambar:has(.peta-hotspot[data-benda="2"]:is(:focus-visible, .disentuh, .aktif)) .peta-benda[data-untuk="2"] img {
+    filter: drop-shadow(0 0 3px #FFFFFF) drop-shadow(0 0 calc(var(--u) * 12) rgba(255, 176, 50, 0.95));
+}
+@media (hover: hover) {
+    .peta-gambar:has(.peta-hotspot[data-perangkat]:hover) .peta-benda[data-untuk="perangkat"] img,
+    .peta-gambar:has(.peta-hotspot[data-benda="0"]:hover) .peta-benda[data-untuk="0"] img,
+    .peta-gambar:has(.peta-hotspot[data-benda="1"]:hover) .peta-benda[data-untuk="1"] img,
+    .peta-gambar:has(.peta-hotspot[data-benda="2"]:hover) .peta-benda[data-untuk="2"] img {
+        filter: drop-shadow(0 0 3px #FFFFFF) drop-shadow(0 0 calc(var(--u) * 12) rgba(255, 176, 50, 0.95));
+    }
+}
+/* Gelembung teks sudah terbuka, labelnya tidak perlu lagi */
+.peta-hotspot[aria-expanded="true"]::after { opacity: 0 !important; }
+
+/* Titik: belum dicek berdenyut pelan, sudah dicek jadi centang abu */
+.peta-titik {
+    position: absolute;
+    z-index: 3;
+    box-sizing: border-box;
+    width: max(12px, 1.667%);
+    aspect-ratio: 1;
+    background: #0A6985;
+    border: max(2px, calc(var(--u) * 3)) solid #FFFFFF;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.peta-titik.kecil { width: max(10px, 1.25%); border-width: max(2px, calc(var(--u) * 2)); }
+.peta-titik::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid #0A6985;
+    border-radius: 50%;
+    opacity: 0;
+    animation: titik-denyut 2s ease-out infinite;
+}
+@keyframes titik-denyut {
+    0% { opacity: 0.7; transform: scale(0.8); }
+    100% { opacity: 0; transform: scale(2.4); }
+}
+.peta-titik.dicek { width: max(14px, 1.875%); margin: calc(var(--u) * -3) 0 0 calc(var(--u) * -3); background: #8C98A4; transition: background-color 0.2s ease; }
+.peta-titik.dicek::after { animation: none; }
+.peta-titik.dicek::before {
+    content: "";
+    position: absolute;
+    left: 32%;
+    top: 16%;
+    width: 24%;
+    height: 46%;
+    border: solid #FFFFFF;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
 }
 
 .peta-tugas {
@@ -699,6 +812,8 @@
     .hud-tempat { flex-basis: 100%; }
     .hud-kanan { flex: 1 1 auto; }
     .layar-nama, #workspacePanel { position: static; }
+    .sim[data-latar="nama"] .sim-latar { display: block; position: fixed; }
+    .layar-nama { padding-top: 64px; }
     .layar-prolog { position: relative; aspect-ratio: 16 / 9; }
     .sim[data-layar="prolog"] .panggung { display: flex; flex-direction: column; justify-content: center; background: #1B2A33; }
     .prolog-narasi { top: auto; bottom: 8px; white-space: normal; text-align: center; width: max-content; max-width: 92%; }
@@ -760,7 +875,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .peta-titik, .peta-gelembung, .adegan, .adegan::before, .jam-ganti, .transisi-hari, .th-langit, .th-judul, .th-waktu, .hari-selesai, .hs-judul, .hs-teks, .prolog-hp.bergetar, .ikon-putar,
+    .peta-titik, .peta-titik::after, .peta-gelembung, .adegan, .adegan::before, .jam-ganti, .transisi-hari, .th-langit, .th-judul, .th-waktu, .hari-selesai, .hs-judul, .hs-teks, .prolog-hp.bergetar, .ikon-putar,
     .adegan-hp.notifikasi .hp-besar, .adegan-hp.notifikasi .hp-notif, .adegan-hp.alarm .hp-besar, .getar-hp, .adegan-jadwal li, .hp-ajakan,
     .adegan-jembatan, .sim[data-latar="prolog-jembatan"] .sim-latar { animation: none; }
     .siap-lanjut .prolog-klik { animation: none; opacity: 1; }

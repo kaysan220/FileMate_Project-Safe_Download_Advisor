@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="../tampilan/css/workspace_chat.css?v=11">
     <link rel="stylesheet" href="../tampilan/css/workspace_email.css?v=12">
     <link rel="stylesheet" href="../tampilan/css/workspace_browser.css?v=4">
-    <link rel="stylesheet" href="../tampilan/css/peta.css?v=14">
+    <link rel="stylesheet" href="../tampilan/css/peta.css?v=16">
 </head>
 <body class="halaman-sim">
 
@@ -26,6 +26,7 @@
                 <span class="sr-only" id="wsKasus"></span>
                 <strong class="sr-only" id="wsSkor" aria-live="polite">Skor 100</strong>
                 <button type="button" class="hud-tombol" id="tombolPetunjuk" onclick="showHint()">Petunjuk <span class="hud-kecil">(−5)</span></button>
+                <button type="button" class="hud-tombol hud-suara" data-suara aria-pressed="true" aria-label="Suara" title="Suara"><svg class="ikon-suara" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor"/><path class="gelombang" d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path class="silang" d="M10.5 6l4 4M14.5 6l-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
                 <button type="button" class="hud-tombol" id="tombolKeluar" onclick="bukaKeluarSimulasi()">Keluar</button>
             </div>
         </header>
@@ -33,6 +34,7 @@
         <div class="panggung" id="panggung">
 
             <section class="layar-nama" id="layarNama" aria-labelledby="namaJudul">
+                <button type="button" class="nama-suara" data-suara aria-pressed="true"><svg class="ikon-suara" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor"/><path class="gelombang" d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path class="silang" d="M10.5 6l4 4M14.5 6l-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span class="suara-teks">Suara nyala</span></button>
                 <form class="kartu-nama" id="formNama" novalidate>
                     <h1 id="namaJudul"></h1>
                     <p class="nama-teks" id="namaTeks"></p>
@@ -40,8 +42,8 @@
                     <input type="text" id="startAgentInput" maxlength="18" autocomplete="off" spellcheck="false" aria-describedby="namaPetunjuk startAgentError">
                     <p class="nama-petunjuk" id="namaPetunjuk"></p>
                     <dl class="nama-pratinjau">
-                        <div><dt id="namaDisimpan"></dt><dd id="liveMaskedPreview">A****M</dd></div>
-                        <div><dt id="namaPeringkat"></dt><dd id="nextParticipantCode">…</dd></div>
+                        <div><dt id="namaDisimpan"></dt><dd id="liveMaskedPreview">—</dd></div>
+                        <div><dt id="namaPeringkat"></dt><dd id="nextParticipantCode">—</dd></div>
                     </dl>
                     <p class="nama-catatan" id="namaCatatan"></p>
                     <p class="nama-galat" id="startAgentError" role="alert"></p>
@@ -100,11 +102,11 @@
 
     <script src="../tampilan/js/api.js?v=9"></script>
     <script src="../tampilan/js/common.js?v=17"></script>
-    <script src="../tampilan/js/data_tampilan_sementara.js?v=8"></script>
-    <script src="../tampilan/js/peta.js?v=5"></script>
+    <script src="../tampilan/js/data_tampilan_sementara.js?v=9"></script>
+    <script src="../tampilan/js/peta.js?v=6"></script>
     <script src="../tampilan/js/workspace_chat.js?v=11"></script>
     <script src="../tampilan/js/workspace_email.js?v=8"></script>
     <script src="../tampilan/js/workspace_browser.js?v=7"></script>
-    <script src="../tampilan/js/game.js?v=28"></script>
+    <script src="../tampilan/js/game.js?v=29"></script>
 </body>
 </html>

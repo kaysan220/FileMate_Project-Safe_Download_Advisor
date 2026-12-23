@@ -16,11 +16,15 @@ const Peta = (() => {
     let jenis = '';
     let sedangMasuk = false;
     let temuan = [];   // teks gelembung yang sudah dibaca, masuk ke Catatan temuan
+    let jenisSentuhan = 'mouse';
     const el = id => document.getElementById(id);
     const persen = (n, total) => `${(n / total * 100).toFixed(3)}%`;
     const posisi = ([x, y, w, h]) =>
         `left:${persen(x, LEBAR)};top:${persen(y, TINGGI)};width:${persen(w, LEBAR)};height:${persen(h, TINGGI)}`;
-    const titik = ([x, y]) => `<img class="peta-titik" src="${ASET}titik.svg" alt="" style="left:${persen(x, LEBAR)};top:${persen(y, TINGGI)}">`;
+    // Titik benda 12px, titik perangkat (ada notifikasi) 16px, seperti frame Figma
+    const titik = ([x, y], id) => `<span class="peta-titik${id === 'perangkat' ? '' : ' kecil'}" data-titik="${id}" aria-hidden="true" style="left:${persen(x, LEBAR)};top:${persen(y, TINGGI)}"></span>`;
+    // Label di atas benda kalau bendanya menempel di bawah layar
+    const labelAtas = ([, y, , h]) => (y + h > TINGGI * 0.7 ? ' label-atas' : '');
     const gerakDikurangi = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function gambarBenda(g) {
@@ -30,7 +34,8 @@ const Peta = (() => {
             ? `<img src="${ASET}${g.src}" alt="" style="position:absolute;left:50%;top:50%;width:${(h / w * 100).toFixed(2)}%;height:${(w / h * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(90deg)">`
             : `<img src="${ASET}${g.src}" alt=""${g.putar ? ` style="transform:rotate(${g.putar}deg)"` : ''}>`;
         const isi = g.isi ? `<p><strong>${escapeHTML(g.isi[0])}</strong><span>${escapeHTML(g.isi[1])}</span></p>` : '';
-        return `<div class="peta-benda" style="${posisi(g.kotak)}">${isiGambar}${isi}</div>`;
+        const untuk = g.untuk === undefined ? '' : ` data-untuk="${g.untuk}"`;
+        return `<div class="peta-benda"${untuk} style="${posisi(g.kotak)}">${isiGambar}${isi}</div>`;
     }
 
     function layarMini(l) {
@@ -65,7 +70,9 @@ const Peta = (() => {
         el('wsSkor').textContent = `Skor ${currentScore}`;
         el('workspacePanel').classList.add('ws-peta');
 
-        const hotspot = (b, i) => `<button type="button" class="peta-hotspot" data-benda="${i}"
+        // Benda yang punya gambar sendiri menyala mengikuti bentuk gambarnya, bukan kotak
+        const adaGambar = id => ((t.gambar || []).some(g => g.untuk === id) ? ' ada-gambar' : '');
+        const hotspot = (b, i) => `<button type="button" class="peta-hotspot${labelAtas(b.kotak)}${adaGambar(i)}" data-benda="${i}" data-label="${escapeHTML(b.label)}"
             style="${posisi(b.kotak)}" aria-label="${escapeHTML(b.label)}" aria-expanded="false"></button>`;
         const daftarTempat = semuaKasus.map((s, i) => {
             const nama = TAMPILAN_SEMENTARA.tempat[s.workspace.jenis].nama;
@@ -88,10 +95,10 @@ const Peta = (() => {
             <div class="peta-gambar ${t.malam ? 'malam' : ''}" id="petaGambar">
                 ${isiAdegan(t)}
                 ${t.benda.map(hotspot).join('')}
-                <button type="button" class="peta-hotspot" data-perangkat style="${posisi(t.perangkat.kotak)}"
+                <button type="button" class="peta-hotspot${labelAtas(t.perangkat.kotak)}${adaGambar('perangkat')}" data-perangkat data-label="${escapeHTML(t.perangkat.label)}" style="${posisi(t.perangkat.kotak)}"
                     aria-label="Buka ${escapeHTML(t.perangkat.label.toLowerCase())}, ada notifikasi baru"></button>
-                ${titik(t.perangkat.titik)}
-                ${t.benda.map(b => titik(b.titik)).join('')}
+                ${titik(t.perangkat.titik, 'perangkat')}
+                ${t.benda.map((b, i) => titik(b.titik, i)).join('')}
                 <p class="peta-tugas">${escapeHTML(t.tugas)}</p>
                 ${petunjuk}
                 <div class="peta-gelembung" id="wsGelembung" role="status" hidden></div>
@@ -105,11 +112,20 @@ const Peta = (() => {
                 <p class="peta-gelembung-kecil" id="wsGelembungKecil" role="status" hidden></p>
             </div>`;
         const wadah = el('wsPeta');
+        wadah.onpointerdown = e => { jenisSentuhan = e.pointerType; };
         wadah.onclick = e => {
             const p = el('petaPetunjuk');
             if (p) p.remove();
             const t2 = e.target.closest('[data-perangkat], [data-benda]');
+            const disentuh = wadah.querySelector('.disentuh');
+            if (disentuh && disentuh !== t2) disentuh.classList.remove('disentuh');
             if (!t2) return tutupGelembung();
+            // Layar sentuh tidak punya hover: ketukan pertama menampilkan nama benda, ketukan kedua membukanya
+            if (jenisSentuhan === 'touch' && t2.classList.contains('peta-hotspot') && !t2.classList.contains('disentuh')) {
+                tutupGelembung();
+                t2.classList.add('disentuh');
+                return;
+            }
             if (t2.hasAttribute('data-perangkat')) return masuk(t.perangkat.kotak);
             tukarGelembung(t2, t.benda[Number(t2.dataset.benda)]);
         };
@@ -132,6 +148,8 @@ const Peta = (() => {
         const tengah = Math.min(Math.max((x + w / 2) / LEBAR, 0.16), 0.84);
         g.textContent = benda.teks;
         if (!temuan.includes(benda.teks)) temuan.push(benda.teks);
+        const t = el('wsPeta').querySelector(`[data-titik="${tombol.dataset.benda}"]`);
+        if (t) t.classList.add('dicek');
         g.style.left = `${(tengah * 100).toFixed(2)}%`;
         g.style.top = bawah ? persen(y + h + 8, TINGGI) : '';
         g.style.bottom = bawah ? '' : persen(TINGGI - y + 8, TINGGI);

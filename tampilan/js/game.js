@@ -171,12 +171,11 @@ function tampilkanLayarNama() {
     isi('namaKembali', t.kembali);
     isi('btnStartAgent', t.tombol);
     isi('startAgentError', '');
-    isi('liveMaskedPreview', maskAgentName('Anonim'));
     const inp = document.getElementById('startAgentInput');
     inp.value = '';
-    document.getElementById('btnStartAgent').disabled = false;
+    updateLiveMaskedPreview('');
     gantiLayar('nama');
-    aturLatar('polos');
+    aturLatar('nama');
     loadNextParticipantCode();
     setTimeout(() => inp.focus(), 60);
 }
@@ -187,7 +186,8 @@ async function loadNextParticipantCode() {
     if (!el) return;
     const hasil = await apiFetchJSON('/api/session/next-participant');
     const kode = hasil && hasil.data ? hasil.data.participant_code : null;
-    el.textContent = kode || (hasil ? 'Kuota penuh' : '–');
+    kodePesertaBerikut = kode || (hasil ? 'Kuota penuh' : '–');
+    updateLiveMaskedPreview(document.getElementById('startAgentInput').value);
 }
 
 /** Pemain keluar/refresh/tutup tab sebelum selesai -> nomor pesertanya dilepas di server. */
@@ -200,11 +200,35 @@ function cancelActiveSession() {
     } catch (e) { /* abaikan; sesi tetap kedaluwarsa sendiri setelah 1 jam */ }
 }
 
+let kodePesertaBerikut = '–';
+
+/** Pratinjau berisi "—" dan tombol Mulai nonaktif selama kolom nama kosong. */
 function updateLiveMaskedPreview(val) {
-    const prev = document.getElementById('liveMaskedPreview');
-    if (prev) prev.textContent = maskAgentName(val || 'Anonim');
-    const err = document.getElementById('startAgentError');
-    if (err) err.textContent = '';
+    const ada = (val || '').trim() !== '';
+    document.getElementById('liveMaskedPreview').textContent = ada ? maskAgentName(val) : '—';
+    document.getElementById('nextParticipantCode').textContent = ada ? kodePesertaBerikut : '—';
+    document.getElementById('btnStartAgent').disabled = !ada || gameRequestBusy;
+    document.getElementById('startAgentError').textContent = '';
+}
+
+const KUNCI_SUARA = 'filemate_suara';
+function suaraNyala() {
+    try { return localStorage.getItem(KUNCI_SUARA) !== 'mati'; } catch (e) { return true; }
+}
+function aturTombolSuara() {
+    const nyala = suaraNyala();
+    const t = TAMPILAN_SEMENTARA.suara;
+    document.querySelectorAll('[data-suara]').forEach(b => {
+        b.setAttribute('aria-pressed', String(nyala));
+        const teks = b.querySelector('.suara-teks');
+        if (teks) teks.textContent = nyala ? t.nyala : t.mati;
+    });
+}
+function tukarSuara() {
+    const nyala = !suaraNyala();
+    try { localStorage.setItem(KUNCI_SUARA, nyala ? 'nyala' : 'mati'); } catch (e) { /* mode privat: berlaku sampai halaman ditutup */ }
+    aturTombolSuara();
+    if (window.Suara) window.Suara.aturNyala(nyala);
 }
 
 async function confirmStartAgentSession() {
@@ -503,6 +527,8 @@ function initSandboxSession() {
         confirmStartAgentSession();
     });
     document.getElementById('startAgentInput').addEventListener('input', e => updateLiveMaskedPreview(e.target.value));
+    document.querySelectorAll('[data-suara]').forEach(b => b.addEventListener('click', tukarSuara));
+    aturTombolSuara();
     initLayarPutar();
     tampilkanLayarNama();
 }

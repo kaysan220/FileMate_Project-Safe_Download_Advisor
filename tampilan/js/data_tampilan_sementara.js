@@ -15,6 +15,9 @@ const TAMPILAN_SEMENTARA = {
         kosong: 'Isi nama panggilan dulu, minimal satu huruf.'
     },
 
+    // Tombol suara di layar nama dan HUD; bunyinya baru diisi di bagian D
+    suara: { nyala: 'Suara nyala', mati: 'Suara mati' },
+
     // lanjut: 'otomatis' = jalan sendiri, 'klik' = tunggu klik/Enter/Spasi, 'tombol' = tunggu tombol di adegan
     prolog: [
         { jenis: 'kamar', narasi: 'Senin, 06.45', getar: true, lanjut: 'otomatis' },
@@ -44,10 +47,10 @@ const TAMPILAN_SEMENTARA = {
             latar: 'kantor_wide.png',
             tugas: 'Rapikan berkas sebelum rapat jam 10.',
             gambar: [
-                { src: 'catatan.png', kotak: [389, 154, 38, 31], putar: 4 },
-                { src: 'amplop.svg', kotak: [650, 268, 50, 30], putar: 90, svg: true }
+                { src: 'catatan.png', kotak: [389, 154, 38, 31], putar: 4, untuk: 0 },
+                { src: 'amplop.svg', kotak: [650, 268, 50, 30], putar: 90, svg: true, untuk: 2 }
             ],
-            perangkat: { label: 'Komputer kerja', kotak: [495, 170, 145, 105], titik: [632, 163] },
+            perangkat: { label: 'Komputer kerja', kotak: [495, 170, 145, 105], titik: [612, 176] },
             benda: [
                 { label: 'Notes di pintu', kotak: [380, 142, 64, 58], titik: [436, 138],
                   teks: 'Notes di pintu: Ruang Dewi Lestari · Bagian Keuangan dewi@sinarjaya.example' },
@@ -61,7 +64,7 @@ const TAMPILAN_SEMENTARA = {
             nama: 'Halte', waktu: 'Senin, 16.10', bagian: 1,
             latar: 'halte_wide.png',
             tugas: 'HP kamu bergetar.',
-            gambar: [{ src: 'tangan_hp.png', kotak: [600, 250, 300, 385] }],
+            gambar: [{ src: 'tangan_hp.png', kotak: [600, 250, 300, 385], untuk: 'perangkat' }],
             layar: { kotak: [647, 292, 146, 250], jam: '16.10', judul: 'Status bus', ikon: ['Chat', 'Kontak', 'Telepon'] },
             perangkat: { label: 'HP kamu', kotak: [636, 270, 168, 270], titik: [794, 266] },
             benda: [
@@ -74,10 +77,10 @@ const TAMPILAN_SEMENTARA = {
             latar: 'kamar_malam.svg', malam: true,
             tugas: 'Video liburan tinggal diekspor.',
             gambar: [
-                { src: 'catatan.png', kotak: [150, 96, 60, 50] },
-                { src: 'poster.svg', kotak: [760, 70, 136, 111], svg: true,
+                { src: 'catatan.png', kotak: [150, 96, 60, 50], untuk: 1 },
+                { src: 'poster.svg', kotak: [760, 70, 136, 111], svg: true, untuk: 0,
                   isi: ['Channel kamu', '1.204 subscriber'] },
-                { src: 'laptop.svg', kotak: [260, 102, 440, 378], svg: true }
+                { src: 'laptop.svg', kotak: [260, 102, 440, 378], svg: true, untuk: 'perangkat' }
             ],
             layar: { kotak: [341, 120, 279, 178], ikon: ['Editor', 'Browser', 'File', 'Download'] },
             perangkat: { label: 'Laptop pribadi', kotak: [290, 102, 380, 208], titik: [612, 112] },
