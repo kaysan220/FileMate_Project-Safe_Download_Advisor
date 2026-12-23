@@ -103,7 +103,8 @@
 .rz-cari-kotak i { position: absolute; left: 18px; top: 25%; width: 1.5px; height: 50%; background: var(--text-primary); }
 .rz-saran { margin: 6px 0 0; padding: 4px 0; list-style: none; border: 1px solid var(--border-color); border-radius: 10px; }
 .rz-saran button { display: flex; gap: 10px; width: 100%; min-height: max(36px, calc(var(--p) * 42)); padding: 0 16px; align-items: center; text-align: left; background: none; border: 0; }
-.rz-saran button:hover { background: var(--bg-hover); }
+.rz-saran button:focus-visible { background: var(--bg-hover); }
+@media (hover: hover) { .rz-saran button:hover { background: var(--bg-hover); } }
 
 .rz-jumlah { margin: 0 0 10px; color: var(--text-muted); }
 .rz-hasil { margin: 0; padding: 0; list-style: none; }
@@ -114,7 +115,8 @@
 .rz-thumb { position: relative; flex: none; width: calc(var(--p) * 96); height: calc(var(--p) * 58); background: #2A3342; border-radius: 6px; }
 .rz-thumb i { position: absolute; left: 45%; top: 35%; border-left: 10px solid #FFFFFF; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
 .rz-judul-hasil { display: block; padding: 2px 0; font-size: max(14px, calc(var(--p) * 14)) !important; font-weight: 600 !important; text-align: left; color: var(--accent) !important; background: none; border: 0; }
-.rz-judul-hasil:hover { text-decoration: underline; }
+.rz-judul-hasil:focus-visible { text-decoration: underline; }
+@media (hover: hover) { .rz-judul-hasil:hover { text-decoration: underline; } }
 
 .rz-video { display: grid; grid-template-columns: 320fr 240fr; gap: calc(var(--p) * 12); }
 .rz-pemutar { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #1E2433; border-radius: 6px; }
@@ -187,7 +189,8 @@
 .rz-file-daftar { margin: 0; padding: 0; list-style: none; }
 .rz-file-daftar li { position: relative; }
 .rz-baris { width: 100%; min-height: max(34px, calc(var(--p) * 34)); padding: 0 calc(var(--p) * 14); text-align: left; background: none; border: 0; }
-.rz-baris:hover, .rz-file-daftar li.aktif .rz-baris { background: var(--accent-soft); }
+.rz-file-daftar li.aktif .rz-baris, .rz-baris:focus-visible { background: var(--accent-soft); }
+@media (hover: hover) { .rz-baris:hover { background: var(--accent-soft); } }
 .rz-file-daftar li.selesai { min-height: max(34px, calc(var(--p) * 34)); padding: 0 calc(var(--p) * 14); color: var(--text-muted); }
 .rz-nama { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .rz-belum { color: var(--text-muted); font-style: italic; }
@@ -206,7 +209,8 @@
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
 .rz-menu-file button { display: block; width: 100%; min-height: 32px; padding: 0 10px; text-align: left; white-space: nowrap; background: none; border: 0; border-radius: 6px; }
-.rz-menu-file button:hover { background: var(--bg-hover); }
+.rz-menu-file button:focus-visible { background: var(--bg-hover); }
+@media (hover: hover) { .rz-menu-file button:hover { background: var(--bg-hover); } }
 .rz-menu-file .bahaya { color: var(--danger-text) !important; }
 .rz-terminal { flex: 1; min-height: 0; margin-top: auto; padding: 8px calc(var(--p) * 14); overflow-y: auto; font-family: ui-monospace, Consolas, monospace; color: #E8EEF2; background: #0B111A; }
 .rz-terminal h3 { margin: 0 0 6px; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; color: #8A97A6; }

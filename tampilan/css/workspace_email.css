@@ -67,7 +67,9 @@
     border: 0;
     border-radius: 6px;
 }
-.kz-baris:hover { background: var(--bg-subtle); }
+
+.kz-baris:focus-visible { background: var(--bg-subtle); }
+@media (hover: hover) { .kz-baris:hover { background: var(--bg-subtle); } }
 .kz-baris[aria-current] { background: var(--accent-soft); }
 .kz-baris.belum::before {
     content: "";
@@ -115,7 +117,9 @@
     text-decoration: underline dotted;
     text-underline-offset: 3px;
 }
-.kz-alamat:hover { color: var(--accent) !important; }
+
+.kz-alamat:focus-visible { color: var(--accent) !important; }
+@media (hover: hover) { .kz-alamat:hover { color: var(--accent) !important; } }
 .kz-baca h3 { margin: calc(var(--u) * 10) 0 4px; font-size: max(13px, calc(var(--u) * 12)); font-weight: 600; }
 .kz-baca h3:focus { outline: none; }
 .kz-teks p { margin: 0; font-size: max(13px, calc(var(--u) * 11)); line-height: 1.4; }
@@ -210,7 +214,8 @@
     border-radius: 6px;
 }
 .kz-kontak li:nth-child(odd) button { background: var(--bg-subtle); }
-.kz-kontak button:hover { background: var(--accent-soft); }
+.kz-kontak button:focus-visible { background: var(--accent-soft); }
+@media (hover: hover) { .kz-kontak button:hover { background: var(--accent-soft); } }
 .kz-kontak i { flex: none; width: max(22px, calc(var(--u) * 24)); height: max(22px, calc(var(--u) * 24)); background: var(--border-strong); border-radius: 50%; opacity: 0.6; }
 .kz-kontak button > span:not(.kz-pil) { flex: 1; min-width: 0; }
 .kz-kontak strong { display: block; font-size: max(13px, calc(var(--u) * 11)); }

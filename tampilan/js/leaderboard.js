@@ -7,7 +7,8 @@
 
 const LEADERBOARD_LIMIT = 15; // sama dengan LIMIT_LEADERBOARD di backend/app/leaderboard/repository.py
 
-const LABEL_RISIKO = { RENDAH: 'Rendah', SEDANG: 'Sedang', TINGGI: 'Tinggi' };
+// Nilai server tetap RENDAH/SEDANG/TINGGI; labelnya kebiasaan aman, sama dengan halaman hasil
+const LABEL_RISIKO = { RENDAH: 'Baik', SEDANG: 'Perlu latihan', TINGGI: 'Rawan' };
 
 function tampilkanPesanLeaderboard(container, pesan) {
     container.innerHTML = `<tr><td colspan="5" class="tabel-pesan">${escapeHTML(pesan)}</td></tr>`;

@@ -21,18 +21,38 @@ const STATUS_TANDA = {
 const LABEL_LEVEL = { rendah: 'Rendah', sedang: 'Sedang', tinggi: 'Tinggi' };
 
 const LANGKAH_PROSES = {
-    file: ['Membaca isi file…', 'Cek ekstensi asli…', 'Cek sumber…'],
-    link: ['Membaca alamat…', 'Cek umur domain…', 'Cek sumber…']
+    file: { langkah: ['Membaca isi file', 'Cek ekstensi asli', 'Cek sumber'], catatan: 'File tetap di perangkatmu. Nggak ada yang diunggah.' },
+    link: { langkah: ['Membaca alamat', 'Cek umur domain', 'Cek sumber'], catatan: '' }
 };
-const JEDA_LANGKAH = 350;
+const JEDA_LANGKAH = 450;
+const STATUS_PROSES = { menunggu: 'Menunggu', sedang: 'Sedang dicek', selesai: 'Selesai' };
+
+function aturStatusProses(kotak, ke) {
+    const baris = kotak.querySelectorAll('.proses-cek li');
+    baris.forEach((li, i) => {
+        const status = i < ke ? 'selesai' : (i === ke ? 'sedang' : 'menunggu');
+        li.dataset.status = status;
+        li.querySelector('.proses-status').textContent = STATUS_PROSES[status];
+    });
+    const persen = Math.round(Math.min(ke, baris.length) / baris.length * 100);
+    const bar = kotak.querySelector('.proses-bar');
+    bar.setAttribute('aria-valuenow', persen);
+    bar.style.setProperty('--isi', persen / 100);
+}
 
 // Langkah pengecekan tampil berurutan sebelum hasil; dilewati kalau gerakan dikurangi
-function jalankanProses(kotak, langkah, lalu) {
+function jalankanProses(kotak, jenis, lalu) {
     if (kotak.dataset.proses) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { lalu(); return; }
+    const { langkah, catatan } = LANGKAH_PROSES[jenis];
     kotak.dataset.proses = '1';
-    kotak.innerHTML = `<ol class="proses-cek">${langkah.map(t => `<li>${escapeHTML(t)}</li>`).join('')}</ol>`;
+    kotak.innerHTML = `
+        <ol class="proses-cek">${langkah.map(t => `<li><span class="proses-ikon" aria-hidden="true"></span><span class="proses-nama">${escapeHTML(t)}</span><span class="proses-status"></span></li>`).join('')}</ol>
+        <div class="proses-bar" role="progressbar" aria-label="Kemajuan pengecekan" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        ${catatan ? `<p class="proses-catatan">${escapeHTML(catatan)}</p>` : ''}`;
     kotak.hidden = false;
+    aturStatusProses(kotak, 0);
+    langkah.forEach((_, i) => setTimeout(() => aturStatusProses(kotak, i + 1), (i + 1) * JEDA_LANGKAH));
     setTimeout(() => {
         kotak.hidden = true;
         kotak.innerHTML = '';
@@ -388,7 +408,7 @@ function lihatHasilFile(e) {
     if (!fileSekarang) return;
     if (fileSekarang.contoh) {
         const hasil = CONTOH_FILE[fileSekarang.contoh].hasil;
-        jalankanProses($('fileCatatanHasil'), LANGKAH_PROSES.file, () => {
+        jalankanProses($('fileCatatanHasil'), 'file', () => {
             $('fileLangkah3').innerHTML = renderHasil(hasil, true);
             setLangkah('langkahFile', 3);
             tampilkanBagian(BAGIAN_FILE, 'fileLangkah3');
@@ -495,7 +515,7 @@ function lihatHasilLink(e) {
     }
     if (contohLinkAktif && contohLinkAktif === host) {
         box.hidden = true;
-        jalankanProses(box, LANGKAH_PROSES.link, () => {
+        jalankanProses(box, 'link', () => {
             $('linkLangkah3').innerHTML = renderHasil(CONTOH_LINK[host].hasil, true);
             setLangkah('langkahLink', 3);
             tampilkanBagian(BAGIAN_LINK, 'linkLangkah3');

@@ -249,9 +249,8 @@ h1, h2, h3 {
     border-radius: 4px;
 }
 
-.nav-link:hover {
-    color: var(--text-primary);
-}
+.nav-link:focus-visible, .link-tim:focus-visible { color: var(--text-primary); text-decoration: underline; text-underline-offset: 4px; }
+@media (hover: hover) { .nav-link:hover, .link-tim:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 4px; } }
 
 .nav-link[aria-current="page"] {
     color: var(--accent);
@@ -284,9 +283,8 @@ h1, h2, h3 {
     cursor: pointer;
 }
 
-.tombol-tema:hover {
-    border-color: var(--border-color);
-}
+.tombol-tema:focus-visible { border-color: var(--border-color); }
+@media (hover: hover) { .tombol-tema:hover { border-color: var(--border-color); } }
 
 .container {
     width: 92%;
@@ -326,6 +324,13 @@ h1, h2, h3 {
     color: var(--accent);
     cursor: pointer;
 }
+
+/* Semua elemen yang bisa diklik berubah dengan durasi yang sama */
+.nav-link, .link-tim, .tombol-tema, .os-tab-btn, .isi-daftar a, .tombol-semua, .chip-contoh, .tab-alat button,
+.pilihan span, .area-file, .ig-pill, .hud-tombol, .kz-baris, .hz-baris, .rz-baris, .rz-saran button, .rz-menu-file button, .kz-kontak button {
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.tabel-peringkat td { transition: background-color 0.15s ease; }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

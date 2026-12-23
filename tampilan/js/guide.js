@@ -270,6 +270,9 @@ function tampilkanBagian(id) {
         else a.removeAttribute('aria-current');
     });
     tata.dataset.bagian = id;
+    // Bagian awal tidak berisi perintah per OS, jadi pemilihnya disembunyikan
+    const barOs = document.getElementById('globalOsBar');
+    if (barOs) barOs.hidden = id === BAGIAN_AWAL && !semua;
     geserChipAktif();
 }
 

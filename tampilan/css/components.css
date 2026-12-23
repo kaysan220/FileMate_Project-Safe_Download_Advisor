@@ -25,17 +25,14 @@
     transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
 }
 
-.btn:active:not(:disabled), .tombol-tutup:active { transform: scale(0.97); }
 
 .btn-primary {
     background: var(--accent);
     color: var(--on-accent);
 }
 
-.btn-primary:hover {
-    background: var(--accent-hover);
-    color: var(--on-accent);
-}
+.btn-primary:focus-visible:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
+@media (hover: hover) { .btn-primary:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); } }
 
 .btn-ghost {
     background: var(--bg-hover);
@@ -43,10 +40,8 @@
     border-color: var(--border-color);
 }
 
-.btn-ghost:hover {
-    background: var(--bg-subtle);
-    border-color: var(--border-strong);
-}
+.btn-ghost:focus-visible:not(:disabled) { background: var(--border-color); border-color: var(--border-strong); }
+@media (hover: hover) { .btn-ghost:hover:not(:disabled) { background: var(--border-color); border-color: var(--border-strong); } }
 
 .btn-safe {
     background: var(--safe-soft);
@@ -54,10 +49,8 @@
     border-color: color-mix(in srgb, var(--safe) 35%, transparent);
 }
 
-.btn-safe:hover {
-    background: var(--safe-text);
-    color: var(--on-status);
-}
+.btn-safe:focus-visible:not(:disabled) { background: var(--safe-text); color: var(--on-status); }
+@media (hover: hover) { .btn-safe:hover:not(:disabled) { background: var(--safe-text); color: var(--on-status); } }
 
 .btn-danger {
     background: var(--danger-soft);
@@ -65,10 +58,8 @@
     border-color: color-mix(in srgb, var(--danger) 35%, transparent);
 }
 
-.btn-danger:hover {
-    background: var(--danger-text);
-    color: var(--on-status);
-}
+.btn-danger:focus-visible:not(:disabled) { background: var(--danger-text); color: var(--on-status); }
+@media (hover: hover) { .btn-danger:hover:not(:disabled) { background: var(--danger-text); color: var(--on-status); } }
 
 .btn-sm {
     min-height: 32px;
@@ -88,18 +79,16 @@
     border-color: var(--accent);
 }
 
-.btn-outline:hover {
-    background: var(--accent-soft);
-}
+.btn-outline:focus-visible:not(:disabled) { background: var(--accent-soft); }
+@media (hover: hover) { .btn-outline:hover:not(:disabled) { background: var(--accent-soft); } }
 
 .btn-sorot {
     background: var(--highlight);
     color: var(--on-highlight);
 }
 
-.btn-sorot:hover {
-    background: color-mix(in srgb, var(--highlight) 85%, #FFFFFF);
-}
+.btn-sorot:focus-visible:not(:disabled) { background: color-mix(in srgb, var(--highlight) 88%, #000000); }
+@media (hover: hover) { .btn-sorot:hover:not(:disabled) { background: color-mix(in srgb, var(--highlight) 88%, #000000); } }
 
 .btn-garis-terang {
     background: transparent;
@@ -107,14 +96,17 @@
     border-color: var(--ink-muted);
 }
 
-.btn-garis-terang:hover {
-    background: color-mix(in srgb, var(--ink-text-strong) 10%, transparent);
-}
+.btn-garis-terang:focus-visible:not(:disabled) { background: color-mix(in srgb, var(--ink-text-strong) 10%, transparent); }
+@media (hover: hover) { .btn-garis-terang:hover:not(:disabled) { background: color-mix(in srgb, var(--ink-text-strong) 10%, transparent); } }
 
 .btn:disabled {
     cursor: not-allowed;
     opacity: 0.55;
 }
+
+.btn:focus-visible:not(:disabled) { transform: translateY(-1px); }
+@media (hover: hover) { .btn:hover:not(:disabled) { transform: translateY(-1px); } }
+.btn:active:not(:disabled), .tombol-tutup:active { transform: scale(0.97); }
 
 .ext-badge {
     display: inline-block;
@@ -212,9 +204,8 @@
     transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
-.tombol-tutup:hover {
-    background: var(--border-color);
-}
+.tombol-tutup:focus-visible { background: var(--border-color); }
+@media (hover: hover) { .tombol-tutup:hover { background: var(--border-color); } }
 
 .modal-teks {
     font-size: var(--fs-sm);
@@ -370,10 +361,8 @@
     transition: color 0.15s ease, background 0.15s ease;
 }
 
-.password-toggle:hover,
-.password-toggle[aria-pressed="true"] {
-    color: var(--accent);
-}
+.password-toggle[aria-pressed="true"], .password-toggle:focus-visible { color: var(--accent); }
+@media (hover: hover) { .password-toggle:hover { color: var(--accent); } }
 
 .password-toggle:focus-visible {
     outline: 2px solid var(--accent);
@@ -432,9 +421,8 @@
     text-decoration: none;
 }
 
-.ig-pill:hover {
-    border-color: var(--accent);
-}
+.ig-pill:focus-visible { border-color: var(--accent); }
+@media (hover: hover) { .ig-pill:hover { border-color: var(--accent); } }
 
 .toast-notify {
     position: fixed;

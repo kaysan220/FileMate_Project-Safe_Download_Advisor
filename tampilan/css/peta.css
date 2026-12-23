@@ -205,7 +205,8 @@
     border-radius: var(--radius-pill);
     cursor: pointer;
 }
-.hud-tombol:hover { background: var(--border-color); }
+.hud-tombol:focus-visible { background: var(--border-color); }
+@media (hover: hover) { .hud-tombol:hover { background: var(--border-color); } }
 .hud-suara { display: grid; place-items: center; width: 36px; padding: 0; }
 .ikon-suara .silang, [aria-pressed="false"] > .ikon-suara .gelombang { display: none; }
 [aria-pressed="false"] > .ikon-suara .silang { display: inline; }

@@ -68,7 +68,9 @@
     border: 0;
     border-radius: 8px;
 }
-.hz-baris.baru, .hz-baris:hover { background: var(--bg-surface); }
+
+.hz-baris.baru, .hz-baris:focus-visible { background: var(--bg-surface); }
+@media (hover: hover) { .hz-baris:hover { background: var(--bg-surface); } }
 .hz-baris i, .hz-kepala i {
     flex: none;
     width: max(24px, calc(var(--u) * 30));
