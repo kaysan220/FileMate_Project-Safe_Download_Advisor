@@ -26,8 +26,8 @@ Proyek ini adalah Mini PBL Semester 1 dari Tim Satgas Salah Download, Kelompok 6
 ## Fitur
 
 - **Lab simulasi.** Tiga kasus acak dengan tombol X-Ray Inspect, Cek SHA-256, dan petunjuk analis. Setiap file harus diputuskan: buka atau hapus.
-- **Pemeriksa file lokal.** Memeriksa *magic bytes* dan ekstensi ganda, lalu memberi status Aman, Perhatian, atau Bahaya. Pemeriksaan berjalan di browser dan isi file tidak diunggah.
-- **Cek SHA-256.** Menghitung sidik jari file, mencocokkannya dengan hash resmi, dan membuka hasil pencariannya di VirusTotal.
+- **Scanner file lokal.** Mengidentifikasi signature, membandingkan tipe dengan ekstensi, membaca metadata/struktur terbatas, dan menampilkan temuan serta keterbatasan analisis. File tidak dijalankan atau diunggah.
+- **SHA-256 dan reputasi opsional.** Hash dihitung lokal (batas 2 GiB), dapat dicocokkan dengan hash resmi, dan dapat dikirim secara eksplisit untuk lookup reputasi VirusTotal. Lookup hanya mengirim hash, bukan isi file.
 - **Evaluasi akhir.** Menampilkan skor, kategori risiko, diagnosis kesalahan, dan rincian keputusan.
 - **Papan peringkat anonim.** Nama disamarkan sebelum disimpan, misalnya `Rohit` menjadi `Peserta-001`.
 - **Panduan praktis.** Langkah verifikasi file untuk Windows, macOS, dan Linux, termasuk prosedur darurat jika terlanjur membuka malware.
@@ -76,7 +76,7 @@ Skor dan masukan disimpan di database SQLite `data/filemate.db`, yang dibuat oto
 
 ### Konfigurasi (opsional)
 
-Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, salin `.env.example` menjadi `.env`:
+Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, salin `.env.example` menjadi `.env` (`Copy-Item .env.example .env` di PowerShell):
 
 | Variabel | Kegunaan |
 |----------|----------|
@@ -89,8 +89,23 @@ Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, sal
 | `ZONA_WAKTU_JAM` | Zona waktu cap waktu simpan & ekspor (bawaan 7, WIB) |
 | `DB_PATH` | Lokasi database (bawaan `data/filemate.db`) |
 | `SERVE_STATIC` | Isi `0` jika halaman disajikan Nginx di server produksi |
+| `VIRUSTOTAL_API_KEY` | Opsional; hanya environment server. Kosong menonaktifkan lookup VirusTotal |
+| `VIRUSTOTAL_REQUEST_TIMEOUT_DETIK` | Timeout upstream (bawaan 5 detik) |
+| `VIRUSTOTAL_CACHE_TTL_DETIK` / `VIRUSTOTAL_CACHE_MAKS_ENTRI` | TTL cache hasil tersedia/tidak ditemukan (900 detik) dan maksimum 1.000 entri |
+| `VIRUSTOTAL_LOOKUP_BATAS_PER_IP` / `VIRUSTOTAL_LOOKUP_JENDELA_DETIK` | Batas lookup per IP (4 request per 60 detik) |
+| `VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_MENIT` / `VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_HARI` | Batas cache miss per proses (4 per menit dan 100 per 24 jam) untuk melindungi kuota key bersama |
 
 Jangan pernah meng-commit file `.env`. Untuk pemasangan di server, lihat [panduan Nginx dan keamanan admin](docs/NGINX_KEAMANAN_ADMIN.md). Untuk password admin, lihat [panduan password admin](docs/PANDUAN_PASSWORD_ADMIN.md).
+Detail environment dan setup aman: [Panduan Konfigurasi](docs/PANDUAN_KONFIGURASI.md).
+
+### Cakupan scanner
+
+Signature yang dikenali mencakup PE/MZ, ELF, JPEG/PNG/GIF, PDF, ZIP/OOXML, OLE, RAR, 7z,
+ISO BMFF, EBML, dan MP3. Analyzer format tertentu hanya memeriksa metadata/header atau daftar
+entri secara terbatas; macro, script, executable, isi arsip, dan media tidak dijalankan atau
+diurai penuh. Status `partial`, `unsupported`, atau `unknown` bukan hasil aman. Scanner bukan
+pengganti antivirus; batas hash browser 2 GiB. Rincian per format dan skema hasil ada di
+[dokumen Scanner](docs/SCANNER.md).
 
 ## Teknologi
 
@@ -119,14 +134,21 @@ Penjelasan setiap file ada di [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Pengujian
 
 ```bash
+# Tes JavaScript analyzer/scanner (Node.js)
+node --test tests
+
+# Tes backend Python
 python -m unittest discover -s tests -v
 ```
 
-Tes memakai `unittest` bawaan Python serta database dan folder sementara, sehingga data asli tidak berubah. Beberapa tes hanya berjalan di Linux dan otomatis dilewati di Windows. Untuk uji API manual dan uji keamanan, lihat [TESTING.md](docs/TESTING.md).
+Tes backend memakai `unittest` bawaan Python serta database/folder sementara. Beberapa tes hanya berjalan di Linux dan otomatis dilewati di Windows. Catatan hasil terakhir, termasuk known limitation fixture pada Windows, ada di [TESTING.md](docs/TESTING.md). Untuk uji API manual dan checklist keamanan, lihat dokumen yang sama.
 
 ## Batasan saat ini
 
-- **Utilitas Linux belum terhubung ke frontend.** Endpoint `/api/inspect` dan `/api/hash` sudah tersedia di server.
+- **Scanner tidak melakukan pemindaian antivirus penuh.** Analyzer hanya membaca struktur/pola yang didukung dengan batas byte/waktu. Hash file lebih dari 2 GiB tidak dihitung di browser.
+- **Tidak semua arsip dapat dibuka di browser.** RAR/7z tidak memiliki parser entri; ZIP/OOXML hanya diperiksa dari struktur/nama entri, tidak diekstrak.
+- **VirusTotal opsional.** Tanpa `VIRUSTOTAL_API_KEY`, reputasi berstatus `unavailable`; kegagalan provider tidak menghapus hasil lokal.
+- **Utilitas Linux simulasi belum terhubung ke frontend.** Endpoint `/api/inspect` dan `/api/hash` hanya memeriksa file latihan di `data/dummy_files/`.
 - **Sesi simulasi disimpan di memori.** Server harus berjalan dengan satu worker, dan sesi yang sedang dimainkan hilang saat server di-restart.
 - **Batas kiriman per IP.** Saat user testing di Wi-Fi yang sama, naikkan `SUBMIT_BATAS_PER_IP` agar skor tidak ditolak.
 - **Belum ada Content-Security-Policy.**
@@ -139,6 +161,8 @@ Daftar celah keamanan yang diketahui ada di [SECURITY.md](docs/SECURITY.md).
 |---------|-----|
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Komponen, kegunaan setiap file, alur data, status pekerjaan, dan riwayat perubahan |
 | [API_CONTRACT.md](docs/API_CONTRACT.md) | Daftar endpoint beserta format request dan respons |
+| [SCANNER.md](docs/SCANNER.md) | Format yang dikenali, cakupan analyzer, skema status, dan batas scanner lokal |
+| [PANDUAN_KONFIGURASI.md](docs/PANDUAN_KONFIGURASI.md) | Setup `.env` dan konfigurasi VirusTotal server-side |
 | [DATA_SCHEMA.md](docs/DATA_SCHEMA.md) | Struktur skenario, tabel SQLite, dan ekspor CSV |
 | [SECURITY.md](docs/SECURITY.md) | Model ancaman, kontrol keamanan, dan celah yang diketahui |
 | [TESTING.md](docs/TESTING.md) | Panduan pengujian |

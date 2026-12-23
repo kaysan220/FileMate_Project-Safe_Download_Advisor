@@ -4,7 +4,7 @@
 >
 > Dokumen ini menggabungkan tiga dokumen lama: `Arsitektur_Filemate_v1.0.md` (kegunaan tiap file),
 > `Arsitektur_File_Folder.md` (rencana & progres), dan `docs/ARCHITECTURE.md` versi lama.
-> Isinya menggambarkan kode yang **benar-benar ada** per **01/12/2026** (branch `development`).
+> Isinya menggambarkan kode yang **benar-benar ada** per **22/12/2026**.
 
 ## Daftar isi
 
@@ -130,6 +130,7 @@ FileMate/
 │       ├── leaderboard/          ← routes.py, repository.py
 │       ├── feedback/             ← repository.py
 │       ├── admin/                ← routes.py, auth.py, export.py
+│       ├── virustotal/            ← routes.py, service.py (lookup hash-only)
 │       ├── scoring/              ← calculator.py
 │       └── common/               ← responses.py, sanitize.py, kiriman.py, waktu.py
 │
@@ -142,8 +143,8 @@ FileMate/
 ├── page/                         ← 5 halaman HTML
 ├── tampilan/                     ← css/ dan js/
 ├── image/                        ← logo
-├── tests/                        ← test_linux_utils.py, test_sinkron_frontend.py
-└── docs/                         ← dokumentasi (daftar lengkap di 5.9)
+├── tests/                        ← Python backend tests + JavaScript scanner/analyzer tests
+└── docs/                         ← dokumentasi arsitektur, API, keamanan, scanner, dan pengujian
 ```
 
 ---
@@ -162,8 +163,8 @@ FileMate/
 
 | File | Kegunaan |
 |------|----------|
-| `__init__.py` | `create_app()`: muat `Config`, `init_db()`, daftarkan 3 blueprint (simulation, leaderboard, admin), pasang ProxyFix bila `PROXY_COUNT` > 0, security headers, error JSON untuk `/api/*`, dan rute statis `/page`, `/tampilan`, `/image` bila `SERVE_STATIC`. |
-| `config.py` | Membaca `.env` (`muat_env()`, tanpa library tambahan), menentukan lokasi file (`ROOT_DIR`, `DATA_DIR`, `DUMMY_DIR`, `DB_PATH`, `SKENARIO_PATH`), dan menyimpan semua pengaturan: `SECRET_KEY`, cookie, batas body 16 KB, TTL sesi, batas kiriman, `PROXY_COUNT`, `SERVE_STATIC`. |
+| `__init__.py` | `create_app()`: muat `Config`, `init_db()`, daftarkan blueprint simulation, leaderboard, admin, dan VirusTotal, pasang ProxyFix bila `PROXY_COUNT` > 0, security headers, error JSON untuk `/api/*`, dan rute statis `/page`, `/tampilan`, `/image` bila `SERVE_STATIC`. |
+| `config.py` | Membaca `.env` (`muat_env()`, tanpa library tambahan), menentukan lokasi file (`ROOT_DIR`, `DATA_DIR`, `DUMMY_DIR`, `DB_PATH`, `SKENARIO_PATH`), dan menyimpan semua pengaturan, termasuk `SECRET_KEY`, cookie, batas body 16 KB, TTL sesi/cache, batas kiriman/lookup, `VIRUSTOTAL_API_KEY`, `PROXY_COUNT`, dan `SERVE_STATIC`. |
 | `db.py` | SQLite: `SKEMA` tabel `scores` & `feedback`, `init_db()` membuat tabel bila belum ada, `get_db()` membuka satu koneksi per request. |
 
 ### 5.3 `backend/app/simulation/` — lab simulasi
@@ -201,7 +202,14 @@ FileMate/
 | `kiriman.py` | Batas simpan skor & feedback per IP (`cek_batas_kiriman` → `429`), `MAKS_PANJANG_PESAN = 300`. |
 | `waktu.py` | Cap waktu WIB: `cap_waktu()`, `pisah_cap_waktu()`, `cap_waktu_nama_file()`. |
 
-### 5.7 `data/`
+### 5.7 `backend/app/virustotal/` — reputasi eksternal berbasis hash
+
+| File | Kegunaan |
+|------|----------|
+| `routes.py` | `POST /api/virustotal/lookup`; validasi satu hash SHA-256 dan menerapkan rate limit per IP. |
+| `service.py` | Mengirim GET ke VirusTotal API v3 dengan key server-side, timeout, cache TTL terbatas, dan pemetaan status reputasi; tidak menerima/mengunggah file. |
+
+### 5.8 `data/`
 
 | File | Kegunaan |
 |------|----------|
@@ -211,7 +219,7 @@ FileMate/
 | `filemate.db` | (otomatis) Skor & feedback. |
 | `admin_lock.json` | (otomatis) Status penundaan & blokir login admin. |
 
-### 5.8 `page/` dan `tampilan/` — frontend
+### 5.9 `page/` dan `tampilan/` — frontend
 
 Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `team_data.js`,
 `api.js`, `common.js`, `admin.js`, ditambah script khusus halaman:
@@ -219,7 +227,7 @@ Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `team_
 | Halaman | Script khusus | Kegunaan |
 |---------|---------------|----------|
 | `dashboard.html` | `dashboard.js` | Ikhtisar & statistik (`/api/dashboard-stats`). Halaman awal. |
-| `index.html` | `inspector.js`, `leaderboard.js` | Beranda: scanner lokal + papan peringkat. |
+| `index.html` | `inspector.js`, `risk_assessment.js`, `leaderboard.js` | Beranda: scanner lokal, penilaian risiko yang explainable, lookup reputasi hash opt-in, dan papan peringkat. |
 | `play.html` | `forensic_desk.js`, `game.js` | Lab simulasi 3 kasus. |
 | `result.html` | `result.js` | Evaluasi akhir, simpan skor, form masukan. |
 | `guide.html` | `guide.js` | Panduan verifikasi + generator perintah per OS. |
@@ -232,14 +240,16 @@ Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `team_
 | `js/dashboard.js` | Khusus dashboard: scroll reveal, hero X-Ray curtain, statistik dari `/api/dashboard-stats` (server mati → "–"). |
 | `js/guide.js` | Khusus panduan: tab OS, salin perintah, command builder, animasi kartu & tabel magic bytes. |
 | `js/forensic_desk.js` | Engine visual 2D lab simulasi (meja X-Ray & pencocok segel SHA-256), dipanggil `game.js`. |
-| `js/inspector.js` | Scanner beranda: magic bytes & SHA-256 dihitung di browser (Web Crypto). |
+| `js/inspector.js` | Orkestrasi scanner beranda: identifikasi signature, hash SHA-256 streaming berbatas, hasil UI, dan lookup reputasi eksplisit. |
+| `js/pe_analyzer.js`, `metadata_analyzer.js`, `static_threat_analyzer.js`, `digital_signature_analyzer.js`, `extended_format_analyzer.js` | Analyzer statis bertahap dengan validasi batas baca; tidak menjalankan konten. Cakupan dan limit per format ada di [SCANNER.md](SCANNER.md). |
+| `js/risk_assessment.js` | Normalisasi temuan dan penggabungan bukti lokal dengan reputasi eksternal tanpa mencampur sumber; hasil `safe` bukan jaminan keamanan. |
 | `js/leaderboard.js` | Merender papan peringkat dari server. |
 | `js/game.js` | Engine lab simulasi; semua penilaian lewat `/api/session/*`. |
 | `js/result.js` | Mengambil hasil, menyimpan skor 1x, mengirim masukan 1x. |
 | `js/admin.js` | Menu Satgas (`Ctrl + Shift + L`) lewat `/api/admin/*`. |
 | `css/base.css`, `components.css`, `pages.css` | Variabel tema & tipografi; komponen; gaya per halaman. |
 
-### 5.9 `tests/` dan `docs/`
+### 5.10 `tests/` dan `docs/`
 
 | File | Kegunaan |
 |------|----------|
@@ -250,6 +260,8 @@ Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `team_
 | `docs/DATA_SCHEMA.md` | Struktur `skenario.json`, tabel SQLite, state sesi, ekspor CSV. |
 | `docs/SECURITY.md` | Model ancaman, kontrol keamanan (bahan sidang DKS), celah yang diketahui. |
 | `docs/TESTING.md` | Cara menjalankan tes, uji API manual, uji keamanan, checklist user testing. |
+| `docs/SCANNER.md` | Format scanner yang dikenali, status, limit, dan keterbatasan analyzer lokal. |
+| `docs/PANDUAN_KONFIGURASI.md` | Pengaturan environment, termasuk konfigurasi VirusTotal tanpa nilai rahasia. |
 | `docs/NGINX_KEAMANAN_ADMIN.md` | Panduan Nginx: IP asli, `PROXY_COUNT`, `limit_req`, firewall. |
 | `docs/PANDUAN_TIM.md` | Pembagian tugas & contekan sidang per anggota. |
 | `docs/PSEUDOCODE.md` | Alur logika program dalam bentuk pseudocode. |
@@ -280,7 +292,7 @@ POST /api/session/<sid>/feedback  {message}  → simpan 1x ke tabel feedback (in
 
 ### 6.2 Alur lain
 
-- **Scanner beranda**: file pengguna → `FileReader` + `crypto.subtle.digest('SHA-256')` → hasil tampil di browser. Tidak ada request ke server.
+- **Scanner beranda**: file pengguna → `File.slice()` per chunk 1 MiB + SHA-256 inkremental di JavaScript → hasil tampil di browser. Tidak ada request ke server.
 - **Leaderboard**: `index.html` → `GET /api/leaderboard` → `top_skor()` (urut skor tertinggi, lalu waktu tercepat).
 - **Dashboard**: `GET /api/dashboard-stats` → jumlah skenario/file/malware dari `skenario.json` + total sesi, rata-rata skor & sebaran risiko dari tabel `scores`.
 - **Inspeksi file dummy**: `GET /api/inspect?file=` dan `GET /api/hash?file=` → perintah Linux asli terhadap `data/dummy_files/` (fallback Python di Windows). Belum dipanggil frontend.
@@ -304,12 +316,15 @@ POST /api/session/<sid>/feedback  {message}  → simpan 1x ke tabel feedback (in
 | GET | `/api/dashboard-stats` | `leaderboard/routes.py` | `dashboard.js` |
 | GET | `/api/inspect?file=` | `simulation/routes.py` | – |
 | GET | `/api/hash?file=` | `simulation/routes.py` | – |
+| POST | `/api/virustotal/lookup` | `virustotal/routes.py` | `inspector.js` (setelah aksi eksplisit pengguna) |
 | GET/POST | `/api/admin/status`, `login`, `logout` | `admin/routes.py` | `admin.js` |
 | GET/POST | `/api/admin/feedback`, `export/<jenis>`, `clear/<jenis>` (wajib login) | `admin/routes.py` | `admin.js` |
 
 Format respons: sukses `{"status":"ok","data":...}`, gagal `{"status":"error","message":"..."}`
 (kecuali `/api/leaderboard` dan `/api/dashboard-stats` yang mengembalikan JSON langsung).
 Detail tiap endpoint: [API_CONTRACT.md](API_CONTRACT.md).
+Endpoint VirusTotal hanya menerima SHA-256; file pengguna tidak diunggah. Key provider dibaca
+server-side dari `VIRUSTOTAL_API_KEY`.
 
 ---
 
@@ -320,9 +335,10 @@ Detail tiap endpoint: [API_CONTRACT.md](API_CONTRACT.md).
 | `data/filemate.db` → tabel `scores` | Papan peringkat (nama tersensor, skor, durasi, kategori, cap waktu) | `leaderboard/repository.py` |
 | `data/filemate.db` → tabel `feedback` | Masukan responden (inisial, skor, pesan, cap waktu) | `feedback/repository.py` |
 | Memori proses (`_sesi`, `_hasil`) | State sesi simulasi (TTL 1 jam, maks 500) | `simulation/service.py` — wajib **1 worker** |
-| Memori proses (`_riwayat`) | Hitungan kiriman per IP | `common/kiriman.py` |
+| Memori proses (`_riwayat`) | Hitungan per-IP per jenis; jendela tiap key dipertahankan saat cleanup | `common/kiriman.py` |
 | `data/admin_lock.json` | Status penundaan & blokir login admin | `admin/auth.py` |
-| `.env` (tidak di-commit) | `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, `COOKIE_SECURE`, `PROXY_COUNT`, `SUBMIT_*`, `ZONA_WAKTU_JAM`, `DB_PATH`, `SERVE_STATIC` | manual / `atur_password_admin.py` |
+| Memori proses | Cache VirusTotal (TTL/ukuran terbatas), batas per-IP, dan batas cache miss global (4/menit, 100/hari per default) | `virustotal/service.py`, `virustotal/routes.py` |
+| `.env` (tidak di-commit) | `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, `VIRUSTOTAL_*`, `COOKIE_SECURE`, `PROXY_COUNT`, `SUBMIT_*`, `ZONA_WAKTU_JAM`, `DB_PATH`, `SERVE_STATIC` | manual / `atur_password_admin.py` |
 | `localStorage` browser | Tema, nama agen, ID sesi | frontend |
 
 CSV **tidak lagi dipakai sebagai penyimpanan**. CSV hanya dibuat saat admin menekan "Unduh CSV"
@@ -348,6 +364,8 @@ CSV **tidak lagi dipakai sebagai penyimpanan**. CSV hanya dibuat saat admin mene
 | IP palsu di balik proxy | ProxyFix sesuai `PROXY_COUNT` | `__init__.py` |
 | Clickjacking / MIME sniffing | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` | `__init__.py` |
 | DoS sederhana | Body maks 16 KB, maks 500 sesi aktif, file dummy maks 50 MB | `config.py`, `linux_utils.py` |
+| File scanner malformed/berukuran besar | Pembacaan analyzer dibatasi; hash browser dibatasi 2 GiB dan dihitung per chunk 1 MiB | `inspector.js`, analyzer di `tampilan/js/` |
+| Kebocoran file/API key pada lookup reputasi | Browser mengirim SHA-256 saja; API key hanya di backend | `inspector.js`, `virustotal/` |
 
 Penjelasan lengkap untuk sidang: [SECURITY.md](SECURITY.md).
 
@@ -365,6 +383,7 @@ Penjelasan lengkap untuk sidang: [SECURITY.md](SECURITY.md).
 | Logika admin terpisah dari rute (`auth.py` vs `routes.py`) | Logika keamanan bisa diuji tanpa HTTP | – |
 | Fallback Python untuk perintah Linux hanya di non-Linux | Tim mengembangkan di Windows; di Linux kegagalan harus jujur | Kolom `engine` menunjukkan mesin yang dipakai |
 | Format respons `{status, data}` / `{status, message}` | Penanganan error di frontend cukup di satu tempat | `/leaderboard` & `/dashboard-stats` tetap JSON langsung |
+| Scanner statis dengan status cakupan | Tidak menjalankan konten aktif dan tidak menganggap hasil terbatas sebagai aman | Beberapa format hanya `partial`/`unsupported`; lihat [SCANNER.md](SCANNER.md) |
 
 ---
 
@@ -390,6 +409,8 @@ Tanda: ✅ selesai, ⬜ belum. Saat menyelesaikan pekerjaan, ubah ⬜ menjadi �
 | `deployment/nginx.conf` & `deployment/filemate.service` (panduannya sudah ada di NGINX_KEAMANAN_ADMIN.md) | ⬜ |
 | Tes login dari `.env`, blokir IP, kunci global sementara, skrip `atur_password_admin.py` | ✅ |
 | `CHANGELOG.md` | ⬜ |
+| **Scanner berlapis, endpoint lookup hash VirusTotal, dan test regresi** | ✅ 22/12/2026 |
+| Dokumentasi scanner, konfigurasi, kontrak API, keamanan, dan hasil tes | ✅ 22/12/2026 |
 
 Rencana lama yang **sengaja tidak dipakai** (supaya tidak dikerjakan ulang):
 
@@ -418,6 +439,7 @@ Ringkasan saja; detail tiap langkah ada di riwayat git.
 | 01/12/2026 | **Penyatuan backend.** `app.py` dihapus; modul `core/` yang masih dibutuhkan dipindah (`admin_auth.py` → `admin/auth.py`, `linux_utils.py` → `simulation/linux_utils.py`, `proxy.py` → `__init__.py`, `env.py` → `config.py`, `atur_password_cadangan.py` → `backend/`); `core/algorithms.py` & `core/admin_data.py` (versi CSV) dihapus karena sudah ada padanannya di `backend/`; CSV lama & impor CSV dihapus; dokumen arsitektur & panduan digabung | Satu sumber kode & data, struktur lebih mudah dibaca |
 | 02/12/2026 | **Perapian frontend.** `common.js` (±1000 baris) dipecah: `common.js` (semua halaman), `dashboard.js`, `guide.js`, `forensic_desk.js`; `scenario_data.js` diganti nama `team_data.js`; `atur_password_cadangan.py` memakai `buat_recovery_hash` dari `admin/auth.py` (bukan salinan) | Tiap halaman hanya memuat kode yang dipakainya; iterasi PBKDF2 tidak bisa lagi berbeda antara skrip & server |
 | 02/12/2026 | **Password admin hanya diatur di server.** Hash password admin pindah ke `ADMIN_PASSWORD_HASH` di `.env` (diatur sekali lewat `python backend/atur_password_admin.py`, berlaku di semua server yang memakai `.env` yang sama). Rute `setup`, `recovery`, `reset` dan password cadangan (`ADMIN_RECOVERY_HASH`) dihapus; web hanya menampilkan form login. Salah ke-35 dari satu IP → IP diblokir sampai skrip dijalankan; kunci global jadi penundaan sementara (tidak pernah permanen) | Password tidak perlu dibuat ulang tiap deploy; orang tanpa akses server tidak bisa mengganti password; penyerang tidak bisa mengunci admin selamanya |
+| 22/12/2026 | Scanner beranda diperkuat dengan analyzer statis terbatas, risk assessment yang menjelaskan sumber bukti, dan lookup reputasi VirusTotal hash-only. Ditambahkan dokumentasi cakupan format, konfigurasi, kontrak API, keamanan, serta hasil uji dan known limitations. | Hasil scan lebih konsisten dan batas kemampuan/privasi dinyatakan jelas |
 
 ---
 
@@ -435,8 +457,11 @@ SERVE_STATIC=0 gunicorn --chdir backend -w 1 --threads 4 -b 127.0.0.1:5000 wsgi:
 # Utilitas
 python backend/atur_password_admin.py      # atur / ganti / lupa password admin & SECRET_KEY di .env
 python data/buat_dummy.py                  # buat ulang file dummy + hash dari skenario.json
+node --test tests                         # tes scanner/analyzer JavaScript
 python -m unittest discover -s tests -v    # semua tes
 ```
+
+Hasil tes dan masalah fixture yang diketahui dicatat di [TESTING.md](TESTING.md).
 
 ---
 

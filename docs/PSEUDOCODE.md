@@ -802,12 +802,13 @@ AKHIR PROSEDUR
 PROSEDUR checkManualHashMatch()
     hash_resmi <- HURUF_KECIL(POTONG(input pengguna))
     JIKA hash_resmi kosong MAKA KOSONGKAN hasil ; KELUAR
+    JIKA hash_resmi bukan 64 digit heksadesimal MAKA TAMPILKAN "Format tidak valid" ; KELUAR
     JIKA belum ada file dipindai MAKA TAMPILKAN "Pilih berkas dulu" ; KELUAR
 
     JIKA hash_resmi = hash_file MAKA
-        TAMPILKAN "COCOK 100% — file asli"
+        TAMPILKAN "COCOK — sidik jari sama dengan kode yang dimasukkan"
     SELAIN ITU
-        TAMPILKAN "TIDAK COCOK — file kemungkinan rusak atau dimodifikasi"
+        TAMPILKAN "TIDAK COCOK — file kemungkinan rusak, dimodifikasi, atau kode keliru"
     AKHIR JIKA
 AKHIR PROSEDUR
 ```

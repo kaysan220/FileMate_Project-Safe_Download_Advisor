@@ -22,17 +22,27 @@ async function apiFetchJSON(url, options = {}) {
 }
 
 /** Kirim JSON dan kembalikan status serta body respons. */
-async function apiKirimJSON(url, data) {
+async function apiKirimJSON(url, data, requestOptions = {}) {
     try {
-        const res = await fetch(url, {
+        const fetchOptions = {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
-        });
+        };
+        if (requestOptions && requestOptions.signal) {
+            fetchOptions.signal = requestOptions.signal;
+        }
+        const res = await fetch(url, fetchOptions);
         let body = {};
         try { body = await res.json(); } catch (e) { body = {}; }
         return { ok: res.ok, status: res.status, body: body || {} };
     } catch (err) {
-        return { ok: false, status: 0, body: { message: 'Server tidak dapat dihubungi. Pastikan server Python berjalan.' } };
+        const wasAborted = requestOptions && requestOptions.signal && requestOptions.signal.aborted;
+        return {
+            ok: false,
+            status: 0,
+            body: { message: 'Server tidak dapat dihubungi. Pastikan server Python berjalan.' },
+            errorCode: wasAborted ? 'request_aborted' : 'network_error'
+        };
     }
 }

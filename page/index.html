@@ -51,26 +51,26 @@
                     </h2>
                     <span class="mono" style="font-size: 0.72rem; color: var(--safe); background: var(--safe-soft); padding: 4px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        100% Diproses di Perangkatmu
+                        Isi file diproses di perangkat
                     </span>
                 </div>
                 <p style="font-size: 0.86rem; color: var(--text-secondary); margin-top: 6px;">
-                    Cukup pilih atau seret file unduhanmu ke kotak di bawah. Sistem akan langsung memeriksa <strong>apakah file tersebut menyamar</strong> dan membuatkan <strong>sidik jari SHA-256</strong> untuk dicek ke VirusTotal tanpa mengunggah isi pribadimu.
+                    Cukup pilih atau seret file unduhanmu ke kotak di bawah. Sistem akan memeriksa signature dan indikator lokal. Lookup VirusTotal bersifat opsional: hanya SHA-256 yang dikirim setelah kamu memilihnya, bukan isi file.
                 </p>
 
-                <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()" style="padding: 36px 20px;">
-                    <input type="file" id="fileInput" style="display: none;" onchange="handleLiveFile(this.files[0])">
+                <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-controls="fileInput" aria-describedby="dropzoneHelp" aria-label="Pilih file untuk dipindai atau seret file ke area ini" style="padding: 36px 20px;">
+                    <input type="file" id="fileInput" style="display: none;">
                     <div style="margin-bottom: 10px; color: var(--accent);">
                         <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="11.5" cy="14.5" r="2.5"/><line x1="13.3" y1="16.3" x2="15" y2="18"/></svg>
                     </div>
                     <strong style="font-size: 1rem; display: block;">Klik untuk Pilih File atau Seret (Drag &amp; Drop) ke Sini</strong>
-                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">
+                    <p id="dropzoneHelp" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">
                         Bisa untuk semua jenis file: Dokumen (.pdf, .docx), Gambar (.jpg, .png), Video (.mp4), Arsip (.zip), hingga Installer (.exe, .msi)
                     </p>
                 </div>
 
                 <!-- Panduan awal -->
-                <div id="inspectorIdleGuide" style="margin-top: 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+                <div id="inspectorIdleGuide" style="margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
                     <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
                         <div class="mono" style="font-size: 0.7rem; font-weight: 700; color: var(--accent); margin-bottom: 4px;">LANGKAH 01</div>
                         <strong style="font-size: 0.82rem; display: block;">Deteksi Penyamaran</strong>
@@ -78,8 +78,8 @@
                     </div>
                     <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
                         <div class="mono" style="font-size: 0.7rem; font-weight: 700; color: var(--safe); margin-bottom: 4px;">LANGKAH 02</div>
-                        <strong style="font-size: 0.82rem; display: block;">3 Status Jelas</strong>
-                        <span style="font-size: 0.76rem; color: var(--text-muted); display: block; margin-top: 2px;">Langsung memberi tahu status Aman, Perhatian, atau Bahaya.</span>
+                        <strong style="font-size: 0.82rem; display: block;">Identifikasi Berbasis Signature</strong>
+                        <span style="font-size: 0.76rem; color: var(--text-muted); display: block; margin-top: 2px;">Menampilkan tipe terdeteksi, ketidaksesuaian, atau hasil yang belum dapat dipastikan.</span>
                     </div>
                     <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
                         <div class="mono" style="font-size: 0.7rem; font-weight: 700; color: var(--warning); margin-bottom: 4px;">LANGKAH 03</div>
@@ -90,7 +90,14 @@
 
                 <!-- Hasil pemindaian -->
                 <div id="liveScanResult" style="display: none; margin-top: 18px;">
+                    <p id="liveScanStatus" role="status" aria-live="polite" aria-atomic="true" style="margin-bottom: 10px; font-size: 0.85rem; color: var(--text-secondary);"></p>
                     <div id="liveVerdict"></div>
+                    <div id="liveRiskAssessment" role="status" aria-live="polite" aria-atomic="true" style="margin-top: 12px;"></div>
+                    <div id="livePEAnalysis" aria-live="polite" style="display: none; margin-top: 12px;"></div>
+                    <div id="liveDigitalSignatureAnalysis" aria-live="polite" style="display: none; margin-top: 12px;"></div>
+                    <div id="liveExtendedFormatAnalysis" aria-live="polite" style="display: none; margin-top: 12px;"></div>
+                    <div id="liveMetadataAnalysis" aria-live="polite" style="display: none; margin-top: 12px;"></div>
+                    <div id="liveStaticThreatAnalysis" aria-live="polite" style="display: none; margin-top: 12px;"></div>
 
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px;">
                         <div style="background: var(--bg-subtle); padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border-color);">
@@ -98,7 +105,7 @@
                             <div id="liveXrayName" class="mono" style="font-size: 0.88rem; font-weight: 700; margin-top: 4px; word-break: break-all;"></div>
                         </div>
                         <div style="background: var(--bg-subtle); padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border-color);">
-                            <span style="font-size: 0.74rem; color: var(--text-muted); display: block;">Isi Asli File (Segel Magic Bytes):</span>
+                            <span style="font-size: 0.74rem; color: var(--text-muted); display: block;">Tipe terdeteksi (magic bytes; bukan pemindaian malware):</span>
                             <strong id="liveRealContent" class="mono" style="font-size: 0.86rem; color: var(--accent); display: block; margin-top: 4px;"></strong>
                             <span id="liveSize" style="font-size: 0.74rem; color: var(--text-muted);"></span>
                         </div>
@@ -112,21 +119,27 @@
                                 </span>
                                 <h3 style="font-size: 1rem; margin-top: 2px;">Cek Apakah File Ini Pernah Dilaporkan sebagai Virus</h3>
                                 <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px; line-height: 1.5;">
-                                    Klik tombol di samping untuk memeriksa sidik jari file ini di <strong>VirusTotal (Database 70+ Antivirus Dunia)</strong>. Privasi tetap aman karena isi dokumenmu tidak ikut diunggah.
+                                    Lookup opsional mengirim SHA-256 ke server FileMate lalu ke VirusTotal; hash dapat diketahui provider. Isi file tidak diunggah. Kamu juga dapat membuka pencarian VirusTotal secara langsung.
                                 </p>
                             </div>
-                            <a id="vtLookupBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding: 11px 16px; font-size: 0.85rem; align-self: center; box-shadow: var(--shadow-sm);">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                                Cek Sidik Jari File di VirusTotal &nearr;
-                            </a>
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                                <button id="vtReputationLookupBtn" type="button" class="btn btn-primary" disabled style="padding: 11px 16px; font-size: 0.85rem; align-self: center; box-shadow: var(--shadow-sm); opacity: 0.55;">
+                                    Cek reputasi untuk penilaian
+                                </button>
+                                <a id="vtLookupBtn" aria-disabled="true" tabindex="-1" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="padding: 11px 16px; font-size: 0.85rem; align-self: center; opacity: 0.55;">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                    Buka pencarian di VirusTotal &nearr;
+                                </a>
+                            </div>
                         </div>
 
                         <div style="margin-top: 12px; padding: 10px 12px; background: var(--bg-surface); border-radius: 8px; border: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
                             <div style="min-width: 0; flex: 1;">
                                 <span style="font-size: 0.7rem; color: var(--text-muted); display: block;">Sidik Jari Unik File (SHA-256 Checksum):</span>
                                 <div id="liveHash" class="mono" style="font-size: 0.78rem; color: var(--text-primary); word-break: break-all; margin-top: 2px;"></div>
+                                <span id="liveHashStatus" aria-live="polite" style="font-size: 0.72rem; color: var(--text-muted); display: block; margin-top: 4px;">Hash dihitung lokal setelah file dipilih; batas ukuran 2 GiB.</span>
                             </div>
-                            <button type="button" class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('liveHash').innerText); showToastNotification('<strong style=\'color:var(--safe);\'>Kode SHA-256 berhasil disalin!</strong>')">
+                            <button id="copyHashBtn" type="button" class="btn btn-ghost btn-sm" disabled>
                                 Salin Hash
                             </button>
                         </div>
@@ -135,7 +148,7 @@
                             <label style="font-size: 0.78rem; color: var(--text-secondary); display: block; margin-bottom: 6px;">
                                 <strong>Opsional:</strong> Punya kode SHA-256 resmi dari website tempatmu mengunduh? Tempel di bawah untuk mencocokkan keasliannya:
                             </label>
-                            <input type="text" id="manualOfficialHash" class="mono" placeholder="Tempel kode SHA-256 resmi di sini untuk dicocokkan..." oninput="checkManualHashMatch()" style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary); font-size: 0.78rem;">
+                            <input type="text" id="manualOfficialHash" class="mono" placeholder="Tempel kode SHA-256 resmi di sini untuk dicocokkan..." style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary); font-size: 0.78rem;">
                             <div id="manualHashVerdict" style="margin-top: 8px;"></div>
                         </div>
                     </div>
@@ -212,7 +225,13 @@
     <script src="../tampilan/js/team_data.js?v=1"></script>
     <script src="../tampilan/js/api.js?v=9"></script>
     <script src="../tampilan/js/common.js?v=12"></script>
-    <script src="../tampilan/js/inspector.js?v=7"></script>
+    <script src="../tampilan/js/pe_analyzer.js?v=1"></script>
+    <script src="../tampilan/js/digital_signature_analyzer.js?v=1"></script>
+    <script src="../tampilan/js/metadata_analyzer.js?v=1"></script>
+    <script src="../tampilan/js/extended_format_analyzer.js?v=1"></script>
+    <script src="../tampilan/js/static_threat_analyzer.js?v=1"></script>
+    <script src="../tampilan/js/risk_assessment.js?v=1"></script>
+    <script src="../tampilan/js/inspector.js?v=12"></script>
     <script src="../tampilan/js/leaderboard.js?v=11"></script>
     <script src="../tampilan/js/admin.js?v=15"></script>
 </body>

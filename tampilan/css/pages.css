@@ -402,6 +402,11 @@
     background: var(--accent-soft);
 }
 
+.dropzone:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+}
+
 .xray-box {
     background: var(--bg-subtle);
     border: 1px solid var(--border-color);
