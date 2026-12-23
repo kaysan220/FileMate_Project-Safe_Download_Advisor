@@ -14,6 +14,7 @@ const Peta = (() => {
 
     let buka = null;   // membuka workspace kasus yang sedang tampil
     let sedangMasuk = false;
+    let temuan = [];   // teks gelembung yang sudah dibaca, masuk ke Catatan temuan
     const el = id => document.getElementById(id);
     const persen = (n, total) => `${(n / total * 100).toFixed(3)}%`;
     const posisi = ([x, y, w, h]) =>
@@ -42,6 +43,7 @@ const Peta = (() => {
         const t = TAMPILAN_SEMENTARA.tempat[kasus.workspace.jenis];
         buka = bukaWorkspace;
         sedangMasuk = false;
+        temuan = [];
         aturHud(t);
         el('wsKasus').textContent = `Kasus ${nomor} dari ${semuaKasus.length}`;
         el('wsSkor').textContent = `Skor ${currentScore}`;
@@ -117,6 +119,7 @@ const Peta = (() => {
         const bawah = y + h < TINGGI * 0.6;
         const tengah = Math.min(Math.max((x + w / 2) / LEBAR, 0.16), 0.84);
         g.textContent = benda.teks;
+        if (!temuan.includes(benda.teks)) temuan.push(benda.teks);
         g.style.left = `${(tengah * 100).toFixed(2)}%`;
         g.style.top = bawah ? persen(y + h + 8, TINGGI) : '';
         g.style.bottom = bawah ? '' : persen(TINGGI - y + 8, TINGGI);
@@ -144,7 +147,7 @@ const Peta = (() => {
             el('workspacePanel').classList.remove('ws-peta');
             el('wsPeta').innerHTML = '';
             buka();
-            const pertama = [...el('workspacePanel').querySelectorAll('.hp [data-aksi], .laptop [data-aksi]')].find(b => b.offsetParent);
+            const pertama = [...el('workspacePanel').querySelectorAll('#wsLayar [data-aksi], .hp [data-aksi], .laptop [data-aksi]')].find(b => b.offsetParent);
             if (pertama) pertama.focus({ preventScroll: true });
         };
         if (!gambar || !gambar.offsetParent || gerakDikurangi()) return selesai();
@@ -156,5 +159,5 @@ const Peta = (() => {
         setTimeout(selesai, 480);
     }
 
-    return { tampilkan };
+    return { tampilkan, temuan: () => [...temuan] };
 })();

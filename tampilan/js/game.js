@@ -401,9 +401,10 @@ function switchScenario(num) {
     // Ketiga kasus memakai workspace_<jenis>.js
     const ws = { chat: WorkspaceChat, email: WorkspaceEmail, browser: WorkspaceBrowser }[c.workspace.jenis];
     const panel = document.getElementById('workspacePanel');
-    panel.classList.remove('ws-selesai');
+    panel.classList.remove('ws-selesai', 'ws-baru');
     panel.dataset.jenis = c.workspace.jenis;
     panel.scrollTop = 0;
+    document.getElementById('wsLayar').innerHTML = '';
     gantiLayar('kerja');
     const semua = Object.values(sessionScenarios);
     Peta.tampilkan(c, num, semua, () => ws.mulai(c, num, semua.length));
@@ -483,6 +484,38 @@ function dampakSkor(kasus) {
     if (!sebab.length) return 'Skormu tidak berkurang di kasus ini.';
     const daftar = sebab.length > 1 ? `${sebab.slice(0, -1).join(', ')} dan ${sebab.at(-1)}` : sebab[0];
     return `Skormu berkurang karena ${daftar}.`;
+}
+
+/** Penutup kasus gaya Figma (Kpen/Hpen/Rpen), tampil di atas adegan dalam wadah. */
+function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, lanjut }) {
+    const t = TAMPILAN_SEMENTARA.penutupHari;
+    const baris = Object.keys(NAMA_TANDA).map(nama => {
+        const s = (signs && signs[nama]) || { found: 0, total: 0 };
+        const [kelas, ikon, status] = !s.total ? ['na', 'n/a', 'Tidak berlaku']
+            : s.found === s.total ? ['penuh', '✓', 'Sudah'] : s.found ? ['sebagian', '½', 'Sebagian'] : ['kosong', '–', 'Terlewat'];
+        const ket = s.total ? `dicek di ${Number(s.found)} dari ${Number(s.total)} file` : t.tanpaKode;
+        return `<li class="${kelas}"><span aria-hidden="true">${ikon}</span><strong>${NAMA_TANDA[nama]}<span class="ws-suara">: ${status}</span></strong><span>${escapeHTML(ket)}</span></li>`;
+    }).join('');
+    const kartuBerita = berita && /^https:\/\//.test(berita.url) ? `
+        <div class="ph-berita">
+            <h3>${escapeHTML(t.berita)}</h3>
+            <p>${escapeHTML(berita.teks)}</p>
+            <p class="ph-sumber">${escapeHTML(t.sumber)}: <a href="${escapeHTML(berita.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(berita.sumber)}</a></p>
+        </div>` : '';
+    wadah.insertAdjacentHTML('beforeend', `
+        <div class="ph-latar">
+            <section class="penutup-hari" role="dialog" aria-modal="true" aria-labelledby="phJudul">
+                <h2 id="phJudul" tabindex="-1" class="${bahaya ? 'bahaya' : ''}">${escapeHTML(judul || 'Kasus selesai')}</h2>
+                ${teks ? `<p class="ph-teks">${escapeHTML(teks)}</p>` : ''}
+                <h3>${escapeHTML(t.tanda)}</h3>
+                <ul class="ph-tanda">${baris}</ul>
+                ${kartuBerita}
+                <button type="button" class="btn btn-primary" data-aksi="lanjut-hari">${escapeHTML(lanjut)}</button>
+            </section>
+        </div>`);
+    const kartu = wadah.querySelector('.penutup-hari');
+    kartu.querySelector('[data-aksi="lanjut-hari"]').onclick = e => { e.stopPropagation(); nextScenario(); };
+    document.getElementById('phJudul').focus({ preventScroll: true });
 }
 
 // Dipakai semua workspace; semua teks di-escape di sini. sudah === null berarti tanda tanpa label cek

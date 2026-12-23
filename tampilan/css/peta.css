@@ -24,7 +24,7 @@
 /* Bingkai di luar 16:9 ikut gelap saat adegannya gelap */
 .sim:has(.adegan-hp), .sim:has(.peta-gambar.malam) { background: #1B2A33; }
 /* Workspace lama (sampai langkah 2–4) memakai seluruh layar, bukan bingkai 16:9 */
-.sim[data-layar="kerja"]:not(:has(.ws-peta)) .panggung { width: 100vw; height: 100dvh; aspect-ratio: auto; }
+.sim[data-layar="kerja"]:not(:has(.ws-peta, .ws-baru)) .panggung { width: 100vw; height: 100dvh; aspect-ratio: auto; }
 
 .layar-nama, .layar-prolog, #workspacePanel { display: none; position: absolute; inset: 0; }
 .sim[data-layar="nama"] .layar-nama { display: flex; }
@@ -255,6 +255,10 @@
 .ws-peta .peta { display: block; }
 /* !important: aturan .laptop di pages.css memakai selektor id yang lebih kuat */
 .ws-peta .ws-kerja { display: none !important; }
+/* Layar gaya Figma (langkah 2–4) di #wsLayar; workspace lama disembunyikan */
+.ws-layar { display: none; position: absolute; inset: 0; }
+.ws-baru .ws-layar { display: block; }
+.ws-baru .ws-kerja, .ws-peta .ws-layar { display: none !important; }
 
 .peta-gambar { position: absolute; inset: 0; overflow: hidden; background: #2B3866; }
 .peta-gambar.mendekat { transition: transform 0.48s cubic-bezier(0.4, 0, 0.6, 1); pointer-events: none; }
@@ -374,7 +378,7 @@
 @keyframes peta-muncul { from { opacity: 0; } to { opacity: 1; } }
 
 /* Workspace lama sampai langkah 2–4: digulir di bawah HUD */
-#workspacePanel:not(.ws-peta) { overflow-y: auto; padding: calc(var(--hud) + 16px) 16px 24px; background: var(--bg-main); }
+#workspacePanel:not(.ws-peta, .ws-baru) { overflow-y: auto; padding: calc(var(--hud) + 16px) 16px 24px; background: var(--bg-main); }
 .ws-kerja { max-width: 980px; margin: 0 auto; }
 
 /* Dialog di atas panggung */

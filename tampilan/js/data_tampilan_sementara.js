@@ -87,6 +87,65 @@ const TAMPILAN_SEMENTARA = {
 
     petunjukAwal: { judul: 'Klik benda yang ada titiknya', teks: 'Petunjuk ini cuma muncul sekali.' },
 
+    // Komputer kerja di kantor (workspace_email.js)
+    kantor: {
+        app: { email: 'Email · Kotak masuk', kontak: 'Kontak', pesan: 'Pesan kantor', telepon: 'Telepon' },
+        ikon: { email: 'Email', kontak: 'Kontak', pesan: 'Pesan kantor', telepon: 'Telepon' },
+        pengingat: 'Rapat 10.00',
+        kosongBaca: 'Pilih email untuk dibaca.',
+        kontak: [
+            { nama: 'Bu Dewi', isi: 'dewi@sinarjaya.example' },
+            { nama: 'HRD', isi: 'hrd@sinarjaya.example' },
+            { nama: 'Andi', isi: 'andi@sinarjaya.example' },
+            { nama: 'PT Mitra Niaga', isi: 'tagihan@mitraniaga.example' },
+            { nama: 'Bagian Keuangan', isi: 'Telepon ekst. 204' },
+            { nama: 'Bagian IT', isi: 'Telepon ekst. 112' }
+        ],
+        pesan: ['Bu Dewi', 'Andi', 'HRD', 'Bagian IT'],
+        telepon: [{ nama: 'Bagian Keuangan', ekst: '204', ke: 'bagian Keuangan' }],
+        teleponStatus: 'Tersambung',
+        teleponTutup: 'Tutup telepon',
+        teleponPanggil: 'Telepon',
+        // Isi dokumen saat dibuka; ada untuk semua lampiran supaya tidak menandai mana yang asli
+        dokumen: {
+            'Daftar_Berkas_Rapat.pdf': ['Daftar berkas rapat', '1. Laporan penjualan minggu lalu', '2. Formulir karyawan baru', '3. Notulen rapat sebelumnya'],
+            'Formulir_Data_Karyawan.docx': ['Formulir data karyawan', 'Nama · Bagian · Tanggal mulai kerja', '(isi dummy, tanpa data pribadi)'],
+            'Laporan_Penjualan.xlsx': ['Laporan penjualan minggu lalu', 'Senin–Jumat · total 128 transaksi'],
+            'Tagihan_Jatuh_Tempo.pdf': ['Tagihan PT Mitra Niaga', 'Jatuh tempo hari ini'],
+            'Revisi_Rapat.pdf': ['Revisi berkas rapat', 'Perubahan urutan pembahasan']
+        },
+        properti: 'Properti lampiran',
+        tutupKlik: 'Klik di mana saja untuk menutup',
+        // Balasan IT sama untuk semua lampiran, tanpa petunjuk aman atau bahaya
+        lapor: { judul: 'Dilaporkan ke Bagian IT', teks: '"Makasih, kami cek dulu ya."' },
+        dihapus: 'Lampiran dihapus dari email ini.',
+        akibat: {
+            banner: 'sudah dijalankan',
+            pesan: [
+                { dari: 'Andi', teks: 'File laporan di folder bersama kok nggak bisa dibuka?' },
+                { dari: 'HRD', teks: 'Semua file kami tiba-tiba berubah nama jadi .locked' },
+                { dari: 'Bagian IT', teks: 'Jangan buka lampiran apa pun dulu. Kami cek semua komputer.' }
+            ]
+        },
+        catatanJudul: 'Catatan temuan',
+        catatanKosong: 'Belum ada temuan.',
+        keluar: 'Ke ruang rapat',
+        rapat: { waktu: 'Senin, 10.00', chip: '10.00 · Rapat dimulai' },
+        penutup: {
+            lanjut: 'Lanjut ke sore',
+            bahaya: 'Lampiran itu sempat dibuka.',
+            awal: 'Kamu ke ruang rapat lebih dulu.',
+            belum: 'lampiran belum kamu putuskan, dan dicatat "belum diperiksa".'
+        }
+    },
+
+    penutupHari: {
+        tanda: 'Tanda yang kamu cek',
+        tanpaKode: 'belum bisa dibuktikan, nggak ada kode resmi',
+        berita: 'Ini pernah terjadi',
+        sumber: 'Sumber'
+    },
+
     // Dipakai di langkah 2–4 saat pemain keluar dari perangkat sebelum semua file diputuskan
     keluarKasus: {
         email: { judul: 'Masih ada email yang belum kamu putuskan', teks: 'Lampiran yang belum diputuskan dianggap nggak dibuka, tapi dicatat "belum diperiksa".', lanjut: 'Tetap ke ruang rapat' },
