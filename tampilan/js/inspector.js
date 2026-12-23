@@ -81,7 +81,7 @@ const CONTOH_FILE = {
                 catatan: 'Status lain yang mungkin muncul: "X dari 70 antivirus menandai" · "Lagi nggak bisa dicek, coba sebentar lagi".'
             },
             detail: 'Magic bytes 50 4B 03 04 (ZIP/APK) · berisi AndroidManifest.xml · izin READ_SMS, RECEIVE_SMS, BIND_ACCESSIBILITY_SERVICE · SHA-256 b78c71db…6451c8be',
-            penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko RENDAH bukan jaminan file pasti aman.'
+            penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko rendah bukan jaminan file pasti aman.'
         }
     },
     editvideo: {
@@ -122,7 +122,7 @@ const CONTOH_FILE = {
                 catatan: 'Status lain yang mungkin muncul: "X dari 70 antivirus menandai" · "Lagi nggak bisa dicek, coba sebentar lagi".'
             },
             detail: 'Magic bytes 4D 5A (program Windows) · SHA-256 8ac3dd64…6b4c2416 · ukuran 79 MB',
-            penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko RENDAH bukan jaminan file pasti aman.'
+            penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko rendah bukan jaminan file pasti aman.'
         }
     }
 };
@@ -163,7 +163,7 @@ const CONTOH_LINK = {
                 teks: ['Domain resmi yang mirip: mitraniaga.example (didaftarkan 2015).', 'Beda: "mitranlaga" vs "mitraniaga".']
             },
             detail: 'Domain mitranlaga.example · terdaftar 2026-12-19 · HTTPS aktif · bagian ?id=8812 dibuang sebelum dicek',
-            penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko RENDAH bukan jaminan link pasti aman.'
+            penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko rendah bukan jaminan link pasti aman.'
         }
     },
     'editvideo.example': {
@@ -200,7 +200,7 @@ const CONTOH_LINK = {
                 teks: ['Nggak ada domain terkenal lain yang mirip.', 'Catatan: kalau link ada di layanan hosting umum (misalnya sites.google.com), umur domain nggak menunjukkan kapan halamannya dibuat.']
             },
             detail: 'Domain editvideo.example · terdaftar 2014 · HTTPS aktif · nggak ada pengalihan',
-            penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko RENDAH bukan jaminan link pasti aman.'
+            penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko rendah bukan jaminan link pasti aman.'
         }
     }
 };
@@ -560,7 +560,7 @@ function renderHasil(h, contoh) {
     return `
         <div class="hasil-cek">
             <section class="ringkasan-cek" aria-labelledby="judulHasilCek">
-                <h3 id="judulHasilCek" class="label-level ${h.level}" tabindex="-1" data-fokus>Risiko ${LABEL_LEVEL[h.level].toUpperCase()}</h3>
+                <h3 id="judulHasilCek" class="label-level ${h.level}" tabindex="-1" data-fokus>Risiko ${LABEL_LEVEL[h.level].toLowerCase()}</h3>
                 <div class="meter-risiko" role="img" aria-label="Meter risiko: ${LABEL_LEVEL[h.level]}">${meter}</div>
                 <p class="ringkasan-judul">${e(h.judul)}${contoh ? ' <span class="tag-contoh">Contoh</span>' : ''}</p>
                 <p class="ringkasan-sub">${e(h.ringkas)}</p>

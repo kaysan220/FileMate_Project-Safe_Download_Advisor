@@ -15,20 +15,25 @@ const TAMPILAN_SEMENTARA = {
         kosong: 'Isi nama panggilan dulu, minimal satu huruf.'
     },
 
+    // lanjut: 'otomatis' = jalan sendiri, 'klik' = tunggu klik/Enter/Spasi, 'tombol' = tunggu tombol di adegan
     prolog: [
-        { jenis: 'kamar', narasi: 'Senin, 06.45', getar: true },
-        { jenis: 'alarm', jam: '06.45', hari: 'Senin', tombol: 'Alarm · Matikan' },
-        { jenis: 'kamar', narasi: 'Kamu staf admin di sebuah kantor.', terang: true },
+        { jenis: 'kamar', narasi: 'Senin, 06.45', getar: true, lanjut: 'otomatis' },
+        { jenis: 'alarm', label: 'Alarm', jam: '06.45', hari: 'Senin', tunda: 'Tunda', matikan: 'Matikan', lanjut: 'tombol' },
+        { jenis: 'kamar', narasi: 'Kamu staf admin di sebuah kantor. Hari ini ada rapat jam 10.', terang: true, lanjut: 'klik' },
         {
-            jenis: 'jadwal', judul: 'Jadwal hari ini',
+            jenis: 'jadwal', judul: 'Jadwal hari ini', lanjut: 'klik',
             kartu: [
-                { gambar: 'kantor_wide.png', jam: '08.30', teks: 'Rapikan berkas di kantor' },
+                { gambar: 'kantor_wide.png', jam: '08.10', teks: 'Rapikan berkas sebelum rapat 10.00' },
                 { gambar: 'halte_wide.png', jam: '16.10', teks: 'Pulang naik bus' },
                 { gambar: 'kamar_wide.png', jam: '22.40', teks: 'Edit video liburan', malam: true }
             ]
         },
-        { jenis: 'notifikasi', jam: '08.10', app: 'Email · baru saja', isi: '1 email baru', narasi: 'Hari ini kelihatan biasa aja.' }
+        { jenis: 'jembatan', dari: '06.50', ke: '08.10', narasi: 'Satu jam kemudian, di kantor.', ketik: false, lanjut: 'otomatis' },
+        { jenis: 'notifikasi', jam: '08.10', app: 'Email · baru saja', isi: '1 email baru', ajakan: 'Ketuk notifikasinya', narasi: 'Hari ini kelihatan biasa aja.', lanjut: 'tombol' }
     ],
+    // P2b: hanya muncul kalau pemain memilih Tunda (sekali, tanpa skor)
+    prologTunda: { jam: '06.50', narasi: 'Lima menit lagi… alarmnya bunyi lagi.' },
+    prologKlik: 'Klik untuk lanjut ›',
     lewatiProlog: 'Lewati prolog',
 
     hari: ['Pagi', 'Sore', 'Malam'],
@@ -318,6 +323,13 @@ const TAMPILAN_SEMENTARA = {
         teks: 'Progres hari ini nggak disimpan, dan nomor pesertamu dipakai peserta berikutnya.',
         batal: 'Lanjut main',
         keluar: 'Keluar'
+    },
+
+    mulaiUlang: {
+        judul: 'Mulai ulang simulasi?',
+        teks: 'Progres hari ini nggak disimpan, dan skormu kembali ke 100.',
+        batal: 'Lanjut main',
+        keluar: 'Mulai ulang'
     },
 
     putar: {

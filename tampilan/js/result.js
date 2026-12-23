@@ -57,7 +57,7 @@ async function saveScoreToLeaderboard() {
     scoreSaveStatus = 'failed';
     const pesan = hasil.body.message || `Skor gagal disimpan ke server (HTTP ${hasil.status}).`;
     setSaveStatusText(`Skor belum tersimpan: ${pesan}`);
-    showToastNotification(`<strong style="color: var(--danger);">${escapeHTML(pesan)}</strong>`);
+    showToastNotification(`<strong class="toast-judul bahaya">${escapeHTML(pesan)}</strong>`);
 }
 
 // kategori_risiko dari server tetap RENDAH/SEDANG/TINGGI; hanya labelnya yang mengikuti Figma
@@ -197,7 +197,7 @@ function tandaiMasukanTerkirim() {
 
 function openFeedbackModalManual() {
     if (feedbackAlreadySent) {
-        showToastNotification(`<strong style="color: var(--safe);">Terima kasih! Masukanmu untuk sesi ini sudah kami terima.</strong>`);
+        showToastNotification(`<strong class="toast-judul aman">Terima kasih! Masukanmu untuk sesi ini sudah kami terima.</strong>`);
         return;
     }
     document.getElementById('modalTitle').textContent = 'Beri masukan';
@@ -256,7 +256,7 @@ async function submitUserFeedback() {
     if (hasil.ok || hasil.status === 409) {
         tandaiMasukanTerkirim();
         tutupMasukan();
-        showToastNotification(`<strong style="color: var(--safe);">Terima kasih, masukanmu sudah terkirim.</strong>`);
+        showToastNotification(`<strong class="toast-judul aman">Terima kasih, masukanmu sudah terkirim.</strong>`);
         return;
     }
     // Gagal: modal tetap terbuka agar masukan tidak hilang & bisa dicoba lagi

@@ -46,7 +46,7 @@ async function sessionRequest(aksi, data = {}) {
     if (hasil.status === 404 && /sesi/i.test(pesan)) {
         showSessionExpired(pesan);
     } else {
-        showToastNotification(`<strong style="color: var(--danger);">${escapeHTML(pesan)}</strong>`);
+        showToastNotification(`<strong class="toast-judul bahaya">${escapeHTML(pesan)}</strong>`);
     }
     return null;
 }
@@ -57,11 +57,9 @@ function showSessionExpired(pesan) {
     if (closeBtn) closeBtn.style.display = 'none';
     document.getElementById('modalTitle').textContent = 'Sesi simulasi berakhir';
     document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.6;">
-            ${escapeHTML(pesan)}<br><br>
-            Sesi simulasi berlaku 1 jam dan akan hilang jika server dinyalakan ulang. Silakan mulai sesi baru.
-        </p>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+        <p class="modal-teks">${escapeHTML(pesan)}</p>
+        <p class="modal-teks">Sesi simulasi berlaku 1 jam dan hilang kalau server dinyalakan ulang. Silakan mulai sesi baru.</p>
+        <div class="modal-aksi">
             <button type="button" class="btn btn-ghost btn-sm" onclick="proceedNavigation('index.html')">Ke beranda</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="proceedNavigation('play.html')">Mulai sesi baru</button>
         </div>
@@ -263,11 +261,9 @@ async function confirmStartAgentSession() {
 function showParticipantLimitPopup(pesan) {
     document.getElementById('modalTitle').textContent = 'Kuota peserta penuh';
     document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.6;">
-            <strong style="color: var(--danger-text);">${escapeHTML(pesan || 'Peserta sudah maksimal 999, harap reset jumlah peserta.')}</strong><br><br>
-            Hubungi admin untuk menekan <strong>Reset Leaderboard</strong> di Menu Satgas. Reset ini menghapus semua skor di database dan mengembalikan nomor peserta dari nol (peserta-001). Setelah itu, coba mulai simulasi lagi.
-        </p>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+        <p class="modal-teks teks-bahaya">${escapeHTML(pesan || 'Peserta sudah maksimal 999, harap reset jumlah peserta.')}</p>
+        <p class="modal-teks">Hubungi admin untuk menekan <strong>Reset Leaderboard</strong> di Menu Satgas. Reset ini menghapus semua skor di database dan mengembalikan nomor peserta dari nol (peserta-001). Setelah itu, coba mulai simulasi lagi.</p>
+        <div class="modal-aksi">
             <button type="button" class="btn btn-ghost btn-sm" onclick="proceedNavigation('index.html')">Ke beranda</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="closeModal(); tampilkanLayarNama();">Coba lagi</button>
         </div>
@@ -276,17 +272,26 @@ function showParticipantLimitPopup(pesan) {
 }
 
 // =========================================================
-// PROLOG P1–P5
+// PROLOG P1–P6
 // =========================================================
-const PROLOG_JEDA = 3200;
+const PROLOG_JEDA = 1400;
 const PROLOG_KETIK = 35;
+const PROLOG_JEMBATAN = 1700;
 let prologTimer = null;
+
+// Titik panggil suara; tidak melakukan apa-apa sampai suara.js dipasang (bagian D)
+function bunyi(nama, opsi) { if (window.Suara) window.Suara.putar(nama, opsi); }
+function bunyiBerhenti(nama) { if (window.Suara) window.Suara.berhenti(nama); }
 
 function adeganProlog(a) {
     const aset = '../tampilan/aset/peta/';
+    const klik = a.lanjut === 'klik' ? `<span class="prolog-klik" aria-hidden="true">${escapeHTML(TAMPILAN_SEMENTARA.prologKlik)}</span>` : '';
     // Teks utuh untuk pembaca layar; huruf yang belum diketik tetap memakan tempat supaya kotak tidak melebar-lebar
-    const narasi = a.narasi ? `<p class="prolog-narasi${a.jenis === 'notifikasi' ? ' gelap' : ''}">
-        <span class="ws-suara">${escapeHTML(a.narasi)}</span><span aria-hidden="true"><span class="ketik-isi"></span><span class="ketik-sisa">${escapeHTML(a.narasi)}</span></span></p>` : '';
+    const isiNarasi = a.ketik === false
+        ? `<span>${escapeHTML(a.narasi || '')}</span>`
+        : `<span class="ws-suara">${escapeHTML(a.narasi || '')}</span><span aria-hidden="true"><span class="ketik-isi"></span><span class="ketik-sisa">${escapeHTML(a.narasi || '')}</span></span>`;
+    const narasi = a.narasi ? `<p class="prolog-narasi${a.jenis === 'notifikasi' ? ' gelap' : ''}${a.atas ? ' atas' : ''}">
+        <span class="narasi-teks">${isiNarasi}</span>${klik}</p>` : '';
     if (a.jenis === 'kamar') {
         return `<div class="adegan adegan-kamar${a.terang ? ' terang' : ''}">
             <img class="adegan-latar" src="${aset}kamar_pagi.svg" alt="Kamar tidur di pagi hari">
@@ -299,42 +304,74 @@ function adeganProlog(a) {
             <h2>${escapeHTML(a.judul)}</h2>
             <ol>${a.kartu.map(k => `<li>
                 <span class="jadwal-gambar${k.malam ? ' malam' : ''}"><img src="${aset}${k.gambar}" alt=""></span>
-                <strong>${escapeHTML(k.jam)}</strong><span>${escapeHTML(k.teks)}</span></li>`).join('')}</ol></div>`;
+                <strong>${escapeHTML(k.jam)}</strong><span>${escapeHTML(k.teks)}</span></li>`).join('')}</ol>
+            ${klik}</div>`;
+    }
+    if (a.jenis === 'jembatan') {
+        return `<div class="adegan adegan-jembatan">
+            <svg class="jembatan-jam" viewBox="0 0 180 180" aria-hidden="true">
+                <circle cx="90" cy="90" r="86" fill="none" stroke="#5E8E99" stroke-width="2" stroke-dasharray="3 7"/>
+                <circle cx="90" cy="90" r="70" fill="#FFFFFF" stroke="#0A6985" stroke-width="5"/>
+                <line class="jarum-jam" x1="90" y1="90" x2="90" y2="54" stroke="#1B2733" stroke-width="6" stroke-linecap="round"/>
+                <line class="jarum-menit" x1="90" y1="90" x2="90" y2="34" stroke="#0A6985" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="90" cy="90" r="6" fill="#1B2733"/>
+            </svg>
+            <p class="jembatan-waktu">${escapeHTML(a.dari)} <span aria-label="sampai">→</span> ${escapeHTML(a.ke)}</p>
+            ${narasi}</div>`;
     }
     const layar = a.jenis === 'alarm'
-        ? `<p class="hp-jam">${escapeHTML(a.jam)}</p><p class="hp-hari">${escapeHTML(a.hari)}</p>
-           <span class="hp-alarm">${escapeHTML(a.tombol)}</span>`
+        ? `<p class="hp-label">${escapeHTML(a.label)}</p>
+           <p class="hp-jam">${escapeHTML(a.jam)}</p><p class="hp-hari">${escapeHTML(a.hari)}</p>
+           <div class="hp-aksi">
+               ${a.tanpaTunda ? '' : `<button type="button" class="hp-tombol" data-aksi="tunda">${escapeHTML(a.tunda)}</button>`}
+               <button type="button" class="hp-tombol utama" data-aksi="matikan">${escapeHTML(a.matikan)}</button>
+           </div>`
         : `<p class="hp-jam kecil">${escapeHTML(a.jam)}</p>
-           <button type="button" class="hp-notif" data-lewati>
+           <button type="button" class="hp-notif" data-aksi="notif">
                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect width="18" height="18" rx="4" fill="#1F3B73"/><path d="M4 6h10v6H4z M4 6l5 3.5L14 6" fill="none" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>
-               <span><small>${escapeHTML(a.app)}</small>${escapeHTML(a.isi)}</span></button>`;
+               <span><small>${escapeHTML(a.app)}</small>${escapeHTML(a.isi)}</span></button>
+           <span class="hp-ajakan" aria-hidden="true">${escapeHTML(a.ajakan)}</span>`;
     return `<div class="adegan adegan-hp ${a.jenis}">
         <div class="hp-besar"><img src="${aset}hp.png" alt=""><div class="hp-besar-layar">${layar}</div></div>
+        ${a.jenis === 'alarm' ? '<i class="getar-hp kiri" aria-hidden="true"></i><i class="getar-hp kanan" aria-hidden="true"></i>' : ''}
         ${narasi}</div>`;
 }
 
 function mulaiProlog(selesai) {
-    const adegan = TAMPILAN_SEMENTARA.prolog;
+    const t = TAMPILAN_SEMENTARA;
+    const adegan = t.prolog;
+    const layarProlog = document.getElementById('layarProlog');
     const wadah = document.getElementById('prologAdegan');
     const lewati = document.getElementById('tombolLewati');
+    const titik = document.getElementById('prologTitik');
     let i = 0;
+    let a = null;
     let ketik = null;
+    let sudahTunda = false;
+    titik.innerHTML = adegan.map(() => '<li></li>').join('');
     const hentikanKetik = () => { if (ketik) { clearTimeout(ketik.timer); ketik = null; } };
     const akhiri = () => {
         clearTimeout(prologTimer);
         hentikanKetik();
+        bunyiBerhenti('alarm');
+        document.removeEventListener('keydown', tombolKunci);
         wadah.innerHTML = '';
         wadah.onclick = lewati.onclick = null;
         selesai();
     };
-    const maju = () => { i++; i < adegan.length ? tampil() : akhiri(); };
-    const tungguLalu = () => { clearTimeout(prologTimer); prologTimer = setTimeout(maju, PROLOG_JEDA); };
+    const maju = () => { i++; i < adegan.length ? tampil(adegan[i]) : akhiri(); };
+    // Teks selesai: adegan otomatis jalan sendiri, adegan klik menampilkan "Klik untuk lanjut"
+    const teksSelesai = () => {
+        clearTimeout(prologTimer);
+        if (a.lanjut === 'otomatis') prologTimer = setTimeout(maju, a.jenis === 'jembatan' ? PROLOG_JEMBATAN : PROLOG_JEDA);
+        if (a.lanjut === 'klik') wadah.lastElementChild.classList.add('siap-lanjut');
+    };
     const ketikSemua = () => {
         if (!ketik) return;
         ketik.isi.textContent = ketik.teks.join('');
         ketik.sisa.textContent = '';
         hentikanKetik();
-        tungguLalu();
+        teksSelesai();
     };
     const mulaiKetik = adeganBaru => {
         const isi = adeganBaru.querySelector('.ketik-isi');
@@ -347,12 +384,14 @@ function mulaiProlog(selesai) {
             k.isi.textContent = k.teks.slice(0, k.n).join('');
             k.sisa.textContent = k.teks.slice(k.n).join('');
             if (k.n < k.teks.length) k.timer = setTimeout(langkah, PROLOG_KETIK);
-            else { ketik = null; tungguLalu(); }
+            else { ketik = null; teksSelesai(); }
         };
         ketik.timer = setTimeout(langkah, 450);
     };
-    const tampil = () => {
-        const a = adegan[i];
+    const latarAdegan = x => x.jenis === 'kamar' ? (x.terang ? 'prolog-kamar-terang' : 'prolog-kamar')
+        : x.jenis === 'jadwal' ? 'polos' : x.jenis === 'jembatan' ? 'prolog-jembatan' : 'prolog-hp';
+    const tampil = adeganBaru => {
+        a = adeganBaru;
         hentikanKetik();
         clearTimeout(prologTimer);
         // Adegan lama tetap di bawah sampai adegan baru selesai masuk
@@ -365,19 +404,48 @@ function mulaiProlog(selesai) {
         } else if (lama) lama.remove();
         wadah.insertAdjacentHTML('beforeend', adeganProlog(a));
         const baru = wadah.lastElementChild;
-        aturLatar(a.jenis === 'kamar' ? (a.terang ? 'prolog-kamar-terang' : 'prolog-kamar') : a.jenis === 'jadwal' ? 'polos' : 'prolog-hp');
-        baru.querySelector('.ketik-isi') ? mulaiKetik(baru) : tungguLalu();
+        aturLatar(latarAdegan(a));
+        [...titik.children].forEach((li, n) => li.classList.toggle('aktif', n === i));
+        if (a.getar) bunyi('getar');
+        if (a.jenis === 'alarm') bunyi('alarm', { ulang: true });
+        if (a.jenis === 'notifikasi') bunyi('notif-email');
+        // Adegan bertombol: fokus ke tombol utamanya; adegan lain: fokus ke panggung supaya Enter/Spasi jalan
+        const utama = baru.querySelector('[data-aksi="matikan"], [data-aksi="notif"]');
+        (utama || layarProlog).focus({ preventScroll: true });
+        if (baru.querySelector('.ketik-isi')) mulaiKetik(baru);
+        // Jadwal menunggu kartu terakhir selesai masuk sebelum menawarkan lanjut
+        else prologTimer = setTimeout(teksSelesai, a.jenis === 'jadwal' && !gerakDikurangi() ? 900 : 0);
     };
-    lewati.textContent = TAMPILAN_SEMENTARA.lewatiProlog;
+    const lanjutKlik = () => {
+        if (ketik) return ketikSemua();
+        if (a.lanjut !== 'tombol') maju();
+    };
+    const aksi = nama => {
+        if (nama === 'notif') return akhiri();
+        bunyiBerhenti('alarm');
+        if (nama === 'tunda' && !sudahTunda) {
+            sudahTunda = true;
+            tampil({ ...adegan[i], ...t.prologTunda, tanpaTunda: true, atas: true });
+        } else if (nama === 'matikan') maju();
+    };
+    function tombolKunci(e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target.closest('button, a, input, textarea, select')) return;
+        if (document.getElementById('sim').dataset.layar !== 'prolog') return;
+        e.preventDefault();
+        lanjutKlik();
+    }
+    lewati.textContent = t.lewatiProlog;
     lewati.onclick = akhiri;
-    // Klik pertama melengkapi narasi yang sedang diketik, klik berikutnya lanjut; notifikasi email di P5 langsung ke peta
+    // Klik saat teks diketik = teks langsung penuh; adegan bertombol hanya lanjut lewat tombolnya
     wadah.onclick = e => {
-        if (e.target.closest('[data-lewati]')) return akhiri();
-        ketik ? ketikSemua() : maju();
+        const b = e.target.closest('[data-aksi]');
+        if (b) return aksi(b.dataset.aksi);
+        lanjutKlik();
     };
+    document.addEventListener('keydown', tombolKunci);
     gantiLayar('prolog');
-    tampil();
-    lewati.focus({ preventScroll: true });
+    tampil(adegan[0]);
 }
 
 // =========================================================
@@ -393,32 +461,16 @@ function initLayarPutar() {
     tombol.onclick = () => document.getElementById('sim').classList.add('putar-dilewati');
 }
 
-function confirmRestartSimulation(targetUrl = 'play.html') {
-    const backdrop = document.getElementById('modalBackdrop');
-    if (!backdrop) {
-        isNavigatingIntentionally = true;
-        window.location.href = targetUrl;
+async function confirmRestartSimulation(targetUrl = 'play.html') {
+    if (!document.getElementById('dialogKeluar')) {
+        proceedNavigation(targetUrl);
         return;
     }
-    const closeBtn = document.getElementById('modalCloseBtn');
-    if (closeBtn) closeBtn.style.display = '';
-
-    const isLeaving = targetUrl !== 'play.html';
-    document.getElementById('modalTitle').innerHTML = isLeaving ? `Tinggalkan Sesi Simulasi?` : `Mulai Ulang Sesi Simulasi?`;
-    document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">
-            ${isLeaving
-                ? `Sesi simulasi kamu sedang berjalan. Jika kamu keluar sekarang, progres dan skor pada sesi ini akan di-reset dari awal.`
-                : `Skor sesi saat ini akan dikembalikan ke <strong>100 Pts</strong> dan urutan skenario beserta file akan diacak ulang.`}
-        </p>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-color);">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal()">Batal</button>
-            <button type="button" class="btn ${isLeaving ? 'btn-danger' : 'btn-primary'} btn-sm" onclick="proceedNavigation('${escapeHTML(targetUrl)}')">
-                ${isLeaving ? 'Ya, Keluar Sesi' : 'Ya, Mulai Ulang'}
-            </button>
-        </div>
-    `;
-    backdrop.classList.add('open');
+    const t = TAMPILAN_SEMENTARA;
+    const k = targetUrl === 'play.html' ? t.mulaiUlang : t.keluarSimulasi;
+    if (await tanyaDialog({ judul: k.judul, teks: k.teks, batal: k.batal, ya: k.keluar })) {
+        proceedNavigation(targetUrl);
+    }
 }
 
 function proceedNavigation(url) {
@@ -481,7 +533,7 @@ function transisiHari(dari, ke, ganti) {
     el.dataset.ke = tujuan.bagian;
     el.setAttribute('role', 'status');
     el.innerHTML = `<div class="th-langit"></div>
-        <p class="th-judul">${escapeHTML(t.hari[tujuan.bagian])}</p><p class="th-waktu">${escapeHTML(tujuan.waktu)}</p>`;
+        <p class="th-judul">${escapeHTML(t.hari[tujuan.bagian])}</p><p class="th-waktu">${escapeHTML(tujuan.waktu.split(', ').pop())} · ${escapeHTML(tujuan.nama)}</p>`;
     document.getElementById('sim').append(el);
     const tengah = gerakDikurangi() ? 0 : 700;
     setTimeout(ganti, tengah);
@@ -507,15 +559,11 @@ function showHint() {
             c.hint = { author: data.hint_author, text: data.hint_text };
             setScore(data.current_score);
         }
-        document.getElementById('modalTitle').textContent = sudahPernah
-            ? 'Bantuan Analis Satgas'
-            : 'Bantuan Analis Satgas (-5 Pts)';
+        document.getElementById('modalTitle').textContent = sudahPernah ? 'Petunjuk' : 'Petunjuk (−5 skor)';
         document.getElementById('modalContent').innerHTML = `
-            <div style="padding: 12px; background: var(--bg-subtle); border-radius: 8px; border-left: 3px solid var(--accent);">
-                <div style="font-size: 0.78rem; color: var(--accent); font-weight: 700; margin-bottom: 4px;">
-                    Pesan dari ${escapeHTML(c.hint.author)}:
-                </div>
-                <p style="font-size: 0.9rem;">"${escapeHTML(c.hint.text)}"</p>
+            <div class="petunjuk-kotak">
+                <p class="petunjuk-dari">Pesan dari ${escapeHTML(c.hint.author)}</p>
+                <p>${escapeHTML(c.hint.text)}</p>
             </div>
         `;
         document.getElementById('modalBackdrop').classList.add('open');
@@ -576,8 +624,8 @@ function nextScenario() {
     const allAnswered = currentFiles.every(f => f.status !== undefined && f.status !== null);
 
     if (!allAnswered) {
-        document.getElementById('modalTitle').textContent = 'Tindakan Belum Lengkap';
-        document.getElementById('modalContent').innerHTML = `<p style="font-size: 0.9rem;">Selesaikan keputusan (<strong>Buka File</strong> atau <strong>Hapus File</strong>) pada seluruh file di folder ini sebelum lanjut!</p>`;
+        document.getElementById('modalTitle').textContent = 'Masih ada file yang belum diputuskan';
+        document.getElementById('modalContent').innerHTML = `<p class="modal-teks">Putuskan dulu semua file di tempat ini, dibuka atau dihapus, sebelum lanjut.</p>`;
         document.getElementById('modalBackdrop').classList.add('open');
         return;
     }
@@ -590,13 +638,8 @@ function nextScenario() {
         if (sessionFinished) return;
         // Server menghitung skor akhir; result.js mengambilnya lewat /api/session/<sid>/result
         withGameLock(async () => {
-            const btn = document.getElementById('btnNextStage');
-            if (btn) btn.disabled = true;
             const data = await sessionRequest('finish');
-            if (!data) {
-                if (btn) btn.disabled = false;
-                return;
-            }
+            if (!data) return;
             clearInterval(sessionTimerInterval);
             sessionFinished = true;
             isNavigatingIntentionally = true;

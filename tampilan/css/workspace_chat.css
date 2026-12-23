@@ -77,7 +77,7 @@
     border-radius: 50%;
 }
 .hz-baris > span:not(.hz-titik) { flex: 1; min-width: 0; }
-.hz-baris strong { display: block; font-size: 13px; font-weight: 400; }
+.hz-baris strong { display: block; font-size: 13px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hz-baris.baru strong { font-weight: 600; }
 .hz-baris strong + span { display: block; font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hz-titik { flex: none; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; }
@@ -94,7 +94,7 @@
 .hz-kepala i { width: max(22px, calc(var(--u) * 28)); height: max(22px, calc(var(--u) * 28)); }
 .hz-kepala p { flex: 1; min-width: 0; margin: 0; }
 .hz-kepala strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hz-kepala span { display: block; font-size: 12px; color: var(--text-secondary); }
+.hz-kepala span { display: block; font-size: 13px; color: var(--text-secondary); }
 .hz-kembali { min-width: 28px; min-height: 32px; padding: 0 4px; font-size: 20px !important; color: var(--accent) !important; background: none; border: 0; }
 .hz-info {
     flex: none;
@@ -114,7 +114,7 @@
     gap: 6px;
     margin: calc(var(--u) * 4) calc(var(--u) * 8) 0;
     padding: 4px 4px 4px 10px;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--warning-text);
     background: var(--warning-soft);
@@ -123,7 +123,7 @@
 .hz-blokir {
     min-height: 26px;
     padding: 0 10px;
-    font-size: 12px !important;
+    font-size: 13px !important;
     font-weight: 600;
     color: var(--danger-text) !important;
     background: var(--bg-surface);
@@ -151,8 +151,8 @@
     border-radius: 10px;
 }
 .hz-gel.saya { align-self: flex-end; background: var(--hz-saya); }
-.hz-gel small { display: block; font-size: 12px; font-weight: 600; color: var(--accent); }
-.hz-mengetik { margin: 0; font-size: 12px; color: var(--text-muted); }
+.hz-gel small { display: block; font-size: 13px; font-weight: 600; color: var(--accent); }
+.hz-mengetik { margin: 0; font-size: 13px; color: var(--text-muted); }
 .hz-file {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -174,7 +174,7 @@
     border-radius: 4px;
 }
 .hz-file strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
-.hz-file div > span { font-size: 12px; color: var(--text-secondary); }
+.hz-file div > span { font-size: 13px; color: var(--text-secondary); }
 .hz-tombol-file { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; }
 .hz-bawah { display: flex; flex-direction: column; gap: 6px; padding: 0 calc(var(--u) * 10) calc(var(--u) * 8); }
 .hz-bawah:empty { display: none; }
@@ -189,7 +189,7 @@
     border: 1px solid var(--accent);
     border-radius: var(--radius-pill);
 }
-.hz-catatan-bawah { margin: 0; font-size: 12px; text-align: center; color: var(--text-muted); }
+.hz-catatan-bawah { margin: 0; font-size: 13px; text-align: center; color: var(--text-muted); }
 .hz-kartu { margin: calc(var(--u) * 10); padding: 12px; background: var(--bg-surface); border-radius: 10px; }
 .hz-kartu h3 { margin: 0 0 6px; font-size: 13px; }
 .hz-kartu ul { margin: 0; padding-left: 18px; }
@@ -235,7 +235,7 @@
     border: 0;
 }
 .hz-taskbar svg { width: 20px; height: 20px; }
-.hz-taskbar span { font-size: 12px; }
+.hz-taskbar span { font-size: 13px; }
 .hz-taskbar [aria-current] span { font-weight: 600; }
 .hz-taskbar [aria-current]::after {
     content: "";
@@ -272,9 +272,9 @@
 .hz-ov summary { min-height: 32px; padding: 6px 0; font-weight: 600; cursor: pointer; }
 .hz-ov-aksi { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .undangan .hz-ov { text-align: center; }
-.hz-undangan-kecil { font-size: 12px !important; text-transform: none; }
+.hz-undangan-kecil { font-size: 13px !important; text-transform: none; }
 .hz-undangan-nama { font-size: 22px !important; }
-.hz-undangan-file { font-size: 12px !important; color: var(--text-muted) !important; overflow-wrap: anywhere; }
+.hz-undangan-file { font-size: 13px !important; color: var(--text-muted) !important; overflow-wrap: anywhere; }
 .undangan .hz-ov-aksi { justify-content: center; }
 .hz-notif {
     position: absolute;

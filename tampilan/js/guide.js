@@ -56,8 +56,8 @@ function iosTambahPintasan() {
         rakit.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     showToastNotification(`
-        <strong style="color: var(--accent); display: block; margin-bottom: 2px;">Link pintasan belum tersedia</strong>
-        <span style="color: var(--text-secondary);">Rakit sendiri lewat aplikasi Pintasan: Pilih File &rsaquo; Buat Hash (SHA256) &rsaquo; Tampilkan Hasil.</span>
+        <strong class="toast-judul">Link pintasan belum tersedia</strong>
+        <span class="toast-teks">Rakit sendiri lewat aplikasi Pintasan: Pilih File &rsaquo; Buat Hash (SHA256) &rsaquo; Tampilkan Hasil.</span>
     `);
 }
 
@@ -152,18 +152,18 @@ function copyGuideCommand(cmdText, targetFileExample) {
 
     if (currentCustomGuideFile && targetFileExample) {
         showToastNotification(`
-            <strong style="color: var(--safe); display: block; margin-bottom: 2px;">Perintah kustom disalin ke clipboard</strong>
-            <span style="color: var(--text-secondary);">Menggunakan target file: <code class="mono" style="color: var(--text-primary);">${escapeHTML(currentCustomGuideFile)}</code></span>
+            <strong class="toast-judul aman">Perintah kustom disalin ke clipboard</strong>
+            <span class="toast-teks">Menggunakan target file: <code class="mono">${escapeHTML(currentCustomGuideFile)}</code></span>
         `);
     } else if (targetFileExample) {
         showToastNotification(`
-            <strong style="color: var(--accent); display: block; margin-bottom: 2px;">Perintah disalin ke clipboard</strong>
-            <span style="color: var(--text-secondary);">Ganti argumen <code class="mono" style="color: var(--text-primary);">${escapeHTML(targetFileExample)}</code> atau isi nama berkasmu di awal bagian teknis.</span>
+            <strong class="toast-judul">Perintah disalin ke clipboard</strong>
+            <span class="toast-teks">Ganti argumen <code class="mono">${escapeHTML(targetFileExample)}</code> atau isi nama berkasmu di awal bagian teknis.</span>
         `);
     } else {
         showToastNotification(`
-            <strong style="color: var(--accent); display: block; margin-bottom: 2px;">Perintah disalin ke clipboard</strong>
-            <span style="color: var(--text-secondary);">Siap dijalankan pada terminal di direktori target.</span>
+            <strong class="toast-judul">Perintah disalin ke clipboard</strong>
+            <span class="toast-teks">Siap dijalankan pada terminal di direktori target.</span>
         `);
     }
 }

@@ -246,7 +246,8 @@
 .nama-aksi .btn { min-height: 44px; }
 .nama-aksi .btn-primary { flex: 1; justify-content: center; }
 
-/* Prolog P1–P5 */
+/* Prolog P1–P6 */
+.layar-prolog:focus { outline: none; }
 .prolog-adegan, .adegan { position: absolute; inset: 0; }
 .adegan { overflow: hidden; animation: adegan-masuk 1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .adegan::before {
@@ -336,15 +337,6 @@
 .hp-jam { margin: 0; font-size: calc(var(--u) * 48); font-weight: 700; line-height: 1.2; }
 .hp-jam.kecil { font-size: calc(var(--u) * 40); }
 .hp-hari { margin: 0; font-size: max(13px, calc(var(--u) * 14)); color: #D5DEE4; }
-.hp-alarm {
-    margin-top: calc(var(--u) * 60);
-    padding: calc(var(--u) * 8) calc(var(--u) * 16);
-    font-size: max(13px, calc(var(--u) * 14));
-    font-weight: 600;
-    background: var(--accent);
-    color: #FFFFFF;
-    border-radius: var(--radius-pill);
-}
 .hp-notif {
     display: flex;
     gap: calc(var(--u) * 8);
@@ -361,7 +353,7 @@
 }
 .hp-notif svg { flex: none; width: calc(var(--u) * 18); height: auto; }
 .hp-notif span { font-size: max(13px, calc(var(--u) * 14)); font-weight: 600; }
-.hp-notif small { display: block; font-size: max(12px, calc(var(--u) * 11)); font-weight: 400; color: #56657A; }
+.hp-notif small { display: block; font-size: max(13px, calc(var(--u) * 11)); font-weight: 400; white-space: nowrap; color: #56657A; }
 .hp-notif:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 
 .adegan-jadwal { background: var(--bg-hover); }
@@ -391,6 +383,113 @@
 .jadwal-gambar.malam::after { content: ""; position: absolute; inset: 0; background: #16234A73; }
 .adegan-jadwal strong { margin-top: calc(var(--u) * 14); font-size: max(16px, calc(var(--u) * 22)); color: var(--accent); }
 .adegan-jadwal li > span:last-child { margin-top: calc(var(--u) * 4); font-size: max(13px, calc(var(--u) * 15)); color: var(--text-primary); }
+
+.prolog-narasi { text-align: left; }
+.prolog-narasi.atas { top: calc(var(--u) * 40); }
+.narasi-teks { display: block; }
+.prolog-klik { display: block; margin-top: calc(var(--u) * 4); font-size: max(13px, calc(var(--u) * 12)); font-weight: 600; color: #0A6985; opacity: 0; }
+.adegan-jadwal > .prolog-klik { position: absolute; right: calc(var(--u) * 70); bottom: calc(var(--u) * 52); margin: 0; color: var(--accent); }
+.siap-lanjut .prolog-klik { animation: klik-kedip 1.6s ease-in-out infinite; }
+@keyframes klik-kedip { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+.adegan-jadwal li { animation: jadwal-masuk 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both; }
+.adegan-jadwal li:nth-child(2) { animation-delay: 0.35s; }
+.adegan-jadwal li:nth-child(3) { animation-delay: 0.5s; }
+@keyframes jadwal-masuk { from { opacity: 0; transform: translateY(16px); } }
+
+/* P2 alarm: HP terus bergetar sampai Matikan atau Tunda diklik */
+.adegan-hp.alarm .hp-besar { animation: alarm-getar 1.4s ease-in-out 0.8s infinite; }
+.adegan-hp.alarm .hp-besar-layar { padding-top: 22%; }
+@keyframes alarm-getar {
+    0%, 40%, 100% { transform: none; }
+    5%, 15%, 25%, 35% { transform: translateX(-3px) rotate(-1deg); }
+    10%, 20%, 30% { transform: translateX(3px) rotate(1deg); }
+}
+.getar-hp {
+    position: absolute;
+    top: calc(var(--u) * 200);
+    width: calc(var(--u) * 3);
+    height: calc(var(--u) * 16);
+    background: #7DD3F0;
+    border-radius: 2px;
+    box-shadow: 0 calc(var(--u) * 40) 0 #7DD3F0;
+    animation: getar-kedip 1.4s ease-in-out 0.8s infinite;
+}
+.getar-hp.kiri { left: calc(var(--u) * 362); }
+.getar-hp.kanan { left: calc(var(--u) * 591); }
+@keyframes getar-kedip { 0%, 40%, 100% { opacity: 1; } 50%, 90% { opacity: 0.2; } }
+.hp-label { margin: 0 0 calc(var(--u) * 4); font-size: max(13px, calc(var(--u) * 14)); font-weight: 600; color: #D5DEE4; }
+.hp-aksi { display: flex; flex-wrap: wrap; justify-content: center; gap: max(6px, calc(var(--u) * 8)); margin-top: calc(var(--u) * 50); padding: 0 4px; }
+.hp-tombol {
+    min-height: max(30px, calc(var(--u) * 36));
+    padding: 0 max(10px, calc(var(--u) * 14));
+    font: inherit;
+    font-size: max(13px, calc(var(--u) * 14));
+    font-weight: 600;
+    color: #1B2733;
+    background: #EEF2F5;
+    border: 0;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.hp-tombol.utama { color: #FFFFFF; background: #0A6985; box-shadow: 0 0 0 3px #4A5C68, 0 0 0 5px rgba(125, 211, 240, 0.6); }
+.hp-tombol:active { transform: scale(0.97); }
+.hp-tombol:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 4px; }
+@media (hover: hover) {
+    .hp-tombol:hover { background: #DCE4EA; }
+    .hp-tombol.utama:hover { background: #08566D; }
+}
+
+/* P5 jembatan waktu: jarum berputar 06.50 → 08.10, latar pagi berganti siang */
+.adegan-jembatan, .sim[data-latar="prolog-jembatan"] .sim-latar { background: #FFE6C7; }
+.adegan-jembatan { animation: adegan-masuk 1s cubic-bezier(0.2, 0.7, 0.2, 1) both, latar-siang 1.5s ease-in-out 0.1s forwards; }
+.sim[data-latar="prolog-jembatan"] .sim-latar { animation: latar-siang 1.5s ease-in-out 0.1s forwards; }
+.adegan-jembatan.keluar { background: #D3E8F3; }
+@keyframes latar-siang { to { background-color: #D3E8F3; } }
+.jembatan-jam { position: absolute; left: 50%; top: calc(var(--u) * 92); width: calc(var(--u) * 176); height: auto; transform: translateX(-50%); }
+.jarum-jam, .jarum-menit { transform-box: view-box; transform-origin: 90px 90px; }
+.jarum-jam { transform: rotate(205deg); animation: jarum-jam 1.5s ease-in-out 0.2s forwards; }
+.jarum-menit { transform: rotate(300deg); animation: jarum-menit 1.5s ease-in-out 0.2s forwards; }
+@keyframes jarum-jam { to { transform: rotate(245deg); } }
+@keyframes jarum-menit { to { transform: rotate(780deg); } }
+.jembatan-waktu { position: absolute; left: 0; right: 0; top: calc(var(--u) * 286); margin: 0; text-align: center; font-size: max(20px, calc(var(--u) * 28)); font-weight: 700; color: #1B2733; }
+
+/* P6: notifikasi diberi cincin dan ajakan supaya jelas harus diketuk */
+.hp-notif { box-shadow: 0 0 0 3px #0A6985, 0 0 0 6px rgba(125, 211, 240, 0.35); }
+.hp-ajakan {
+    margin-top: calc(var(--u) * 22);
+    padding: calc(var(--u) * 8) calc(var(--u) * 14);
+    font-size: max(13px, calc(var(--u) * 13));
+    font-weight: 600;
+    white-space: nowrap;
+    color: #FFFFFF;
+    background: #1B2733;
+    border-radius: var(--radius-pill);
+    animation: notif-turun 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) 1.3s both;
+}
+
+.prolog-titik {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--u) * 14);
+    z-index: 4;
+    display: flex;
+    gap: max(4px, calc(var(--u) * 5));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    transform: translateX(-50%);
+}
+.prolog-titik li {
+    width: max(6px, calc(var(--u) * 6));
+    height: max(6px, calc(var(--u) * 6));
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(27, 39, 51, 0.25);
+    border-radius: var(--radius-pill);
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+.prolog-titik li.aktif { width: max(16px, calc(var(--u) * 18)); background: #0A6985; border-color: #0A6985; }
 
 .tombol-lewati {
     position: absolute;
@@ -608,6 +707,22 @@
     .peta-kecil { display: block; padding: 16px; }
     #workspacePanel:not(.ws-peta) { padding: 16px 12px 24px; }
     .tombol-lewati { min-height: 32px; }
+    /* Adegan HP dibuat tegak supaya HP dan tombolnya tetap cukup besar */
+    .layar-prolog:has(> .prolog-adegan > .adegan-hp:last-child) { aspect-ratio: 9 / 14; }
+    .adegan-hp { --u: calc(min(100vw, 640px) / 400); }
+    .adegan-hp .hp-besar { left: 50%; top: calc(var(--u) * 36); width: calc(var(--u) * 195); translate: -50% 0; }
+    .prolog-narasi { bottom: 18px; }
+    .prolog-narasi.atas { top: 8px; bottom: auto; }
+    .prolog-titik { bottom: 6px; }
+    .getar-hp { display: none; }
+}
+/* Layar pendek (HP miring): HP prolog sedikit lebih besar supaya Tunda dan Matikan muat berdampingan */
+@media (max-height: 500px) and (min-width: 640px) {
+    .adegan-hp .hp-besar, .adegan-hp.notifikasi .hp-besar { left: calc(var(--u) * 365); top: calc(var(--u) * 24); width: calc(var(--u) * 230); }
+    .hp-aksi { padding: 0; }
+    .hp-notif { width: 96%; padding: calc(var(--u) * 8); }
+    .getar-hp.kiri { left: calc(var(--u) * 346); }
+    .getar-hp.kanan { left: calc(var(--u) * 610); }
 }
 .peta-tugas-kecil { margin: 0 0 12px; color: var(--text-primary); line-height: 1.5; }
 .peta-daftar { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -646,6 +761,11 @@
 
 @media (prefers-reduced-motion: reduce) {
     .peta-titik, .peta-gelembung, .adegan, .adegan::before, .jam-ganti, .transisi-hari, .th-langit, .th-judul, .th-waktu, .hari-selesai, .hs-judul, .hs-teks, .prolog-hp.bergetar, .ikon-putar,
-    .adegan-hp.notifikasi .hp-besar, .adegan-hp.notifikasi .hp-notif { animation: none; }
+    .adegan-hp.notifikasi .hp-besar, .adegan-hp.notifikasi .hp-notif, .adegan-hp.alarm .hp-besar, .getar-hp, .adegan-jadwal li, .hp-ajakan,
+    .adegan-jembatan, .sim[data-latar="prolog-jembatan"] .sim-latar { animation: none; }
+    .siap-lanjut .prolog-klik { animation: none; opacity: 1; }
+    .adegan-jembatan, .sim[data-latar="prolog-jembatan"] .sim-latar { background: #D3E8F3; }
+    .jarum-jam { animation: none; transform: rotate(245deg); }
+    .jarum-menit { animation: none; transform: rotate(60deg); }
     .peta-gambar.mendekat, .peta-gambar.mendekat::after, .sim-latar::after { transition: none; }
 }
