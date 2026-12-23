@@ -92,12 +92,28 @@ function gantiLayar(nama) {
     document.getElementById('sim').dataset.layar = nama;
 }
 
+/** Warna perpanjangan di luar safe area 16:9 (aturan [data-latar] di peta.css). */
+function aturLatar(nama) {
+    document.getElementById('sim').dataset.latar = nama;
+}
+
+const gerakDikurangi = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** Dipanggil peta.js; workspace tetap boleh menimpa #wsWaktu dengan jam dari skenario. */
 function aturHud(tempat) {
-    document.getElementById('wsWaktu').textContent = tempat.waktu;
+    aturJamHud(tempat.waktu);
     document.getElementById('hudTempat').textContent = tempat.nama;
     document.getElementById('hudHari').innerHTML = TAMPILAN_SEMENTARA.hari.map((h, i) =>
         `<li${i === tempat.bagian ? ' aria-current="step"' : ''}>${escapeHTML(h)}</li>`).join('');
+}
+
+/** Angka jam yang berubah bergulir masuk; panjang teks berbeda atau gerak dikurangi langsung diganti. */
+function aturJamHud(teks) {
+    const el = document.getElementById('wsWaktu');
+    const lama = el.textContent;
+    if (lama === teks) return;
+    if (!lama || lama.length !== teks.length || gerakDikurangi()) { el.textContent = teks; return; }
+    el.innerHTML = [...teks].map((c, i) => c === lama[i] ? escapeHTML(c) : `<span class="jam-ganti">${escapeHTML(c)}</span>`).join('');
 }
 
 /** Dialog di atas panggung. Hasilnya true kalau pemain memilih tombol "ya". */
@@ -162,6 +178,7 @@ function tampilkanLayarNama() {
     inp.value = '';
     document.getElementById('btnStartAgent').disabled = false;
     gantiLayar('nama');
+    aturLatar('polos');
     loadNextParticipantCode();
     setTimeout(() => inp.focus(), 60);
 }
@@ -262,11 +279,14 @@ function showParticipantLimitPopup(pesan) {
 // PROLOG P1–P5
 // =========================================================
 const PROLOG_JEDA = 3200;
+const PROLOG_KETIK = 35;
 let prologTimer = null;
 
 function adeganProlog(a) {
     const aset = '../tampilan/aset/peta/';
-    const narasi = a.narasi ? `<p class="prolog-narasi${a.jenis === 'notifikasi' ? ' gelap' : ''}">${escapeHTML(a.narasi)}</p>` : '';
+    // Teks utuh untuk pembaca layar; huruf yang belum diketik tetap memakan tempat supaya kotak tidak melebar-lebar
+    const narasi = a.narasi ? `<p class="prolog-narasi${a.jenis === 'notifikasi' ? ' gelap' : ''}">
+        <span class="ws-suara">${escapeHTML(a.narasi)}</span><span aria-hidden="true"><span class="ketik-isi"></span><span class="ketik-sisa">${escapeHTML(a.narasi)}</span></span></p>` : '';
     if (a.jenis === 'kamar') {
         return `<div class="adegan adegan-kamar${a.terang ? ' terang' : ''}">
             <img class="adegan-latar" src="${aset}kamar_pagi.svg" alt="Kamar tidur di pagi hari">
@@ -298,22 +318,63 @@ function mulaiProlog(selesai) {
     const wadah = document.getElementById('prologAdegan');
     const lewati = document.getElementById('tombolLewati');
     let i = 0;
+    let ketik = null;
+    const hentikanKetik = () => { if (ketik) { clearTimeout(ketik.timer); ketik = null; } };
     const akhiri = () => {
         clearTimeout(prologTimer);
+        hentikanKetik();
         wadah.innerHTML = '';
         wadah.onclick = lewati.onclick = null;
         selesai();
     };
     const maju = () => { i++; i < adegan.length ? tampil() : akhiri(); };
+    const tungguLalu = () => { clearTimeout(prologTimer); prologTimer = setTimeout(maju, PROLOG_JEDA); };
+    const ketikSemua = () => {
+        if (!ketik) return;
+        ketik.isi.textContent = ketik.teks.join('');
+        ketik.sisa.textContent = '';
+        hentikanKetik();
+        tungguLalu();
+    };
+    const mulaiKetik = adeganBaru => {
+        const isi = adeganBaru.querySelector('.ketik-isi');
+        const sisa = adeganBaru.querySelector('.ketik-sisa');
+        ketik = { isi, sisa, teks: Array.from(sisa.textContent), n: 0 };
+        if (gerakDikurangi()) return ketikSemua();
+        const langkah = () => {
+            const k = ketik;
+            k.n++;
+            k.isi.textContent = k.teks.slice(0, k.n).join('');
+            k.sisa.textContent = k.teks.slice(k.n).join('');
+            if (k.n < k.teks.length) k.timer = setTimeout(langkah, PROLOG_KETIK);
+            else { ketik = null; tungguLalu(); }
+        };
+        ketik.timer = setTimeout(langkah, 450);
+    };
     const tampil = () => {
-        wadah.innerHTML = adeganProlog(adegan[i]);
+        const a = adegan[i];
+        hentikanKetik();
         clearTimeout(prologTimer);
-        prologTimer = setTimeout(maju, PROLOG_JEDA);
+        // Adegan lama tetap di bawah sampai adegan baru selesai masuk
+        [...wadah.children].slice(0, -1).forEach(el => el.remove());
+        const lama = wadah.firstElementChild;
+        if (lama && !gerakDikurangi()) {
+            lama.classList.add('keluar');
+            lama.setAttribute('aria-hidden', 'true');
+            setTimeout(() => lama.remove(), 1000);
+        } else if (lama) lama.remove();
+        wadah.insertAdjacentHTML('beforeend', adeganProlog(a));
+        const baru = wadah.lastElementChild;
+        aturLatar(a.jenis === 'kamar' ? (a.terang ? 'prolog-kamar-terang' : 'prolog-kamar') : a.jenis === 'jadwal' ? 'polos' : 'prolog-hp');
+        baru.querySelector('.ketik-isi') ? mulaiKetik(baru) : tungguLalu();
     };
     lewati.textContent = TAMPILAN_SEMENTARA.lewatiProlog;
     lewati.onclick = akhiri;
-    // Klik adegan = lanjut ke adegan berikutnya; notifikasi email di P5 langsung ke peta
-    wadah.onclick = e => { e.target.closest('[data-lewati]') ? akhiri() : maju(); };
+    // Klik pertama melengkapi narasi yang sedang diketik, klik berikutnya lanjut; notifikasi email di P5 langsung ke peta
+    wadah.onclick = e => {
+        if (e.target.closest('[data-lewati]')) return akhiri();
+        ketik ? ketikSemua() : maju();
+    };
     gantiLayar('prolog');
     tampil();
     lewati.focus({ preventScroll: true });
@@ -408,6 +469,23 @@ function switchScenario(num) {
     gantiLayar('kerja');
     const semua = Object.values(sessionScenarios);
     Peta.tampilkan(c, num, semua, () => ws.mulai(c, num, semua.length));
+}
+
+/** Layar antara saat bagian hari berganti; tempat baru disiapkan di belakangnya saat layar tertutup penuh. */
+function transisiHari(dari, ke, ganti) {
+    const t = TAMPILAN_SEMENTARA;
+    const tujuan = t.tempat[ke.workspace.jenis];
+    const el = document.createElement('div');
+    el.className = 'transisi-hari';
+    el.dataset.dari = t.tempat[dari.workspace.jenis].bagian;
+    el.dataset.ke = tujuan.bagian;
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="th-langit"></div>
+        <p class="th-judul">${escapeHTML(t.hari[tujuan.bagian])}</p><p class="th-waktu">${escapeHTML(tujuan.waktu)}</p>`;
+    document.getElementById('sim').append(el);
+    const tengah = gerakDikurangi() ? 0 : 700;
+    setTimeout(ganti, tengah);
+    setTimeout(() => el.remove(), gerakDikurangi() ? 900 : 1500);
 }
 
 /** Pemain wajib mengisi nama (= sesi dibuat di server) sebelum bisa berinteraksi. */
@@ -564,7 +642,9 @@ function nextScenario() {
     }
 
     if (activeStage < 3) {
-        switchScenario(activeStage + 1);
+        if (document.querySelector('.transisi-hari')) return;
+        const berikut = activeStage + 1;
+        transisiHari(sessionScenarios[activeStage], sessionScenarios[berikut], () => switchScenario(berikut));
     } else {
         // Server menghitung skor akhir; result.js mengambilnya lewat /api/session/<sid>/result
         withGameLock(async () => {

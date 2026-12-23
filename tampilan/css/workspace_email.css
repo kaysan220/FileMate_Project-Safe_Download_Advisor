@@ -79,7 +79,7 @@
     background: var(--accent);
     border-radius: 50%;
 }
-.kz-baris.muncul { animation: kz-muncul 0.4s ease-out; }
+.kz-baris.muncul { animation: kz-masuk-atas 0.25s ease-out; }
 .kz-baris-atas { display: flex; justify-content: space-between; gap: 8px; font-size: max(13px, calc(var(--u) * 11)); }
 .kz-baris-atas strong { font-weight: 400; }
 .kz-baris.belum strong { font-weight: 600; }
@@ -245,7 +245,7 @@
 }
 .kz-gel.saya { align-self: flex-end; background: var(--accent-soft); }
 .kz-gel small { display: block; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
-.kz-gel.muncul { animation: kz-muncul 0.3s ease-out; }
+.kz-gel.muncul { animation: kz-masuk-bawah 0.22s ease-out; }
 .kz-mengetik { margin: 0; font-size: 13px; color: var(--text-muted); }
 .kz-saran-daftar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .kz-saran-daftar:empty { display: none; }
@@ -295,7 +295,10 @@
 .kz-dok p { margin: 0; font-size: 13px; line-height: 1.45; }
 .kz-ov.dokumen .kz-ov-catatan { padding: 0 16px 12px; }
 
-.kz-toast, .kz-notif { position: absolute; z-index: 6; animation: kz-muncul 0.25s ease-out; }
+.kz-toast, .kz-notif { position: absolute; z-index: 6; }
+.kz-toast { animation: kz-masuk-bawah 0.2s ease-out; }
+.kz-notif, .hz-notif { animation: kz-masuk-atas 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.hz-gel.muncul, .hz-file.muncul { animation: kz-masuk-bawah 0.22s ease-out; }
 .kz-toast {
     left: 50%;
     bottom: calc(var(--u) * 56);
@@ -427,7 +430,26 @@
 .penutup-hari .btn { min-height: 44px; padding: 0 40px; }
 .penutup-hari .btn:focus-visible, .ph-berita a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Satu kedipan merah halus saat jebakan terbuka (Kantor dan Halte) */
+.kz-layar.kedip::after, .hz-layar.kedip::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 7;
+    background: var(--danger);
+    opacity: 0;
+    pointer-events: none;
+    animation: kz-kedip 0.6s ease-out;
+}
+@keyframes kz-kedip { 30% { opacity: 0.22; } }
 @keyframes kz-muncul { from { opacity: 0; } to { opacity: 1; } }
+.ph-tanda li { animation: kz-masuk-bawah 0.25s ease-out both; animation-delay: 0.3s; }
+.ph-tanda li:nth-child(2) { animation-delay: 0.42s; }
+.ph-tanda li:nth-child(3) { animation-delay: 0.54s; }
+.ph-tanda li:nth-child(n+4) { animation-delay: 0.66s; }
+/* translate terpisah dari transform, jadi toast yang memakai translateX(-50%) tetap di tengah */
+@keyframes kz-masuk-atas { from { opacity: 0; translate: 0 -14px; } }
+@keyframes kz-masuk-bawah { from { opacity: 0; translate: 0 8px; } }
 
 /* Layar komputer sempit: daftar dan panel baca bergantian */
 @container (max-width: 520px) {
@@ -461,5 +483,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .kz-baris.muncul, .kz-gel.muncul, .kz-toast, .kz-notif, .kz-jam, .penutup-hari { animation: none; }
+    .kz-baris.muncul, .kz-gel.muncul, .kz-toast, .kz-notif, .kz-jam, .penutup-hari,
+    .ph-tanda li, .hz-notif, .hz-gel.muncul, .hz-file.muncul, .kz-layar.kedip::after, .hz-layar.kedip::after { animation: none; }
 }

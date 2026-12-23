@@ -480,10 +480,6 @@ details.ios-why summary { min-height: 44px; padding: 10px 0; font-weight: 600; c
     min-height: 1.5em;
 }
 
-/* data-jenis diisi switchScenario() di game.js */
-#workspacePanel[data-jenis="email"] .hp,
-#workspacePanel[data-jenis="browser"] .hp { display: none; }
-
 /* Bingkai laptop, dipakai workspace email dan browser */
 .laptop {
     position: relative;
@@ -533,7 +529,6 @@ details.ios-why summary { min-height: 44px; padding: 10px 0; font-weight: 600; c
 /* Penutup kasus: menggantikan layar HP atau laptop setelah semua file diputuskan */
 .penutup { display: none; max-width: 640px; margin: 0 auto; }
 .ws-selesai .penutup { display: block; }
-.ws-selesai .hp,
 .ws-selesai .laptop,
 .ws-selesai .ws-label { display: none; }
 .penutup h2 { font-size: 1.7rem; line-height: 1.2; margin-bottom: 8px; text-wrap: balance; }

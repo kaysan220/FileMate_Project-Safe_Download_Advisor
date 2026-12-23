@@ -29,6 +29,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -886,6 +887,20 @@ class TesDataSinkron(unittest.TestCase):
                 # >= 20 karakter: kata umum seperti "Bersih" boleh muncul di halaman panduan
                 bocor = [t[:40] for t in rahasia if len(t) >= 20 and t in isi]
                 self.assertEqual(bocor, [], "Teks kunci jawaban ditemukan di frontend")
+
+    def test_halaman_hasil_hanya_memakai_tanda_dari_server(self):
+        # Tanda yang dihitung di browser hanya untuk kartu penutup sementara, bukan halaman hasil
+        with open(os.path.join(ROOT, "tampilan", "js", "result.js"), encoding="utf-8") as f:
+            isi = f.read()
+        with open(os.path.join(ROOT, "page", "result.html"), encoding="utf-8") as f:
+            halaman = f.read()
+        self.assertIn("/result`", isi)
+        self.assertEqual(sorted(set(re.findall(r"localStorage\.getItem\('([^']+)'\)", isi))),
+                         ["filemate_agent_masked", "filemate_agent_raw", "filemate_session_id"])
+        for kata in ("k.cek", "TAMPILAN_SEMENTARA", "sessionStorage"):
+            self.assertNotIn(kata, isi)
+        for skrip in ("workspace_", "game.js", "data_tampilan_sementara"):
+            self.assertNotIn(skrip, halaman)
 
     @unittest.skipUnless(shutil.which("node"), "Butuh Node.js untuk membaca team_data.js")
     def test_team_data_js_hanya_profil_tim(self):

@@ -1,82 +1,190 @@
 # TODO backend untuk Kaysan
 
-Daftar hal yang skor atau datanya belum cocok dengan "Catatan untuk kode" di Figma (frame 55:608).
-UI sudah mengikuti Figma. Backend sengaja belum diubah, jadi untuk sementara hasilnya bisa beda dengan teks di layar.
-Daftar ini ditambah setiap langkah Simulasi.
+UI Simulasi sekarang mengikuti Figma (fileKey `CnaIBPrpURLRXQOYuRdkZV`, catatan kode di frame 55:608). Backend belum diubah sama sekali. Di bawah ini daftar data yang masih kurang, dengan contoh request dan response.
 
-## 1. Aksi baru: Laporkan ke IT, Blokir & laporkan, Langganan resmi
+- Semua respons tetap memakai pembungkus yang sudah ada: `{"status": "ok", "data": {...}}`. Di contoh di bawah, cuma isi `data` yang ditulis.
+- `sid` = id sesi dari `POST /api/session/start`.
+- Item yang ditandai **mengubah skor** baru boleh dikerjakan setelah disetujui tim.
+- Yang sudah ada dan tidak perlu diubah: `inspect` (xray, hash, properti, sumber), `ask`, `preview`, `decide` (open, delete), `hint`, `finish`, `result`, `save`.
 
-Menurut Figma:
-- Ketiga aksi bernilai 0 dan dihitung "nggak dibuka".
-- Laporkan ke IT dan Blokir & laporkan juga dicatat sebagai "cek sumber" untuk file itu.
+## 1. Aksi "report": Laporkan ke IT dan Blokir & laporkan
 
-Keputusan Fardan (langkah Kantor):
-- Aksi `report` (Laporkan ke IT, juga Blokir & laporkan di Halte) dicatat sebagai bukti cek sumber, tanpa penalti dan tanpa menggantikan keputusan hapus/buka.
-- Balasan IT netral dan sama untuk semua lampiran.
+**Kebutuhan:** Aksi ini cuma dicatat sebagai bukti cek sumber untuk file itu. Tidak ada penalti, dan tidak menggantikan keputusan hapus atau buka. Server juga perlu menghitung berapa file yang dilaporkan, untuk halaman hasil (item 5).
 
-Yang terjadi sekarang:
-- `AKSI_VALID` di `backend/app/simulation/service.py` hanya `open` dan `delete`.
-- Laporkan ke IT hanya memanggil `inspect` dengan alat `sumber`, tanpa `decide`. File itu tetap harus dihapus atau dibuka.
-- Langganan resmi mengirim `delete` untuk file bajakan, karena tombol itu cuma ada di jalur file bajakan.
+**Sekarang:** UI memanggil `inspect` dengan `tool: "sumber"`, jadi cek sumbernya sudah tercatat. Hitungan "dilaporkan" belum ada.
 
-Masalahnya:
-- Browser belum tahu file mana yang jebakan sebelum memutuskan, karena `is_malware` baru dikirim setelah `decide`.
-- Kalau tombol ternyata menempel ke file aman, UI tidak mengirim apa-apa. Akibatnya file itu dianggap dibuka saat `finish`.
+**Usulan:** tambah `report` ke `ALAT_PERIKSA` di `service.py`. Aturannya sama dengan `sumber`, plus satu catatan `dilaporkan`.
 
-Usulan:
-- Endpoint atau alat `report` yang mencatat "cek sumber" dan menambah hitungan "dilaporkan" (lihat bagian 4), tanpa mengubah skor.
-- `subscribe` boleh tetap memakai `delete` untuk file bajakan.
+```http
+POST /api/session/<sid>/inspect
+{"file_id": "ek1_f4", "tool": "report"}
+```
 
-## 2. Keluar dari perangkat sebelum memutuskan semua file
+```json
+{"file_id": "ek1_f4", "tool": "report", "inspected": true, "reported": true}
+```
 
-Menurut Figma: file yang belum diputuskan dianggap nggak dibuka (0), dicatat "belum diperiksa", dan masuk IMPULSIVE.
+Respons tidak boleh memuat `is_malware` atau petunjuk aman/bahaya, karena balasan IT di layar sama untuk semua file.
 
-Yang terjadi sekarang: `selesaikan()` menganggap file yang belum diputuskan sebagai `open`, jadi file jebakan kena −15.
+**Layar:** Kantor (lampiran email, frame Kz), Halte (chat di HP), 8 Hasil.
 
-Usulan:
-- Endpoint atau field untuk menandai kasus "ditinggalkan", misalnya `POST /api/session/<sid>/leave {scenario_id}`.
-- Setelah itu, file yang belum diputuskan dihitung 0, dicatat `belum diperiksa`, dan menambah `impulsif`.
-- Endpoint itu juga sebaiknya mengirim pembahasan kasus (`ending`, `lesson_title`, `lesson_body`, `signs`, `real_case`). Sekarang pembahasan baru datang dari `decide` terakhir, jadi kalau pemain ke ruang rapat lebih awal, penutup kasus memakai teks umum dan tanda yang dihitung di browser.
+Catatan: "Langganan resmi" di kasus Kamar tetap memakai `decide` dengan `delete` untuk file bajakan. Tidak perlu aksi baru.
 
-## 3. Label hasil
+## 2. Keluar dari tempat sebelum semua file diputuskan (mengubah skor)
 
-| Kategori di DB | Label di layar Figma |
+**Kebutuhan:** Pemain boleh menekan "Ke ruang rapat" (atau tombol keluar di tempat lain) sebelum semua file diputuskan. Menurut Figma, file yang belum diputuskan:
+- dihitung 0, bukan dibuka;
+- dicatat "belum diperiksa";
+- menambah `impulsif`.
+
+Penutup kasus juga butuh pembahasan dari server.
+
+**Sekarang:**
+- `selesaikan()` menganggap file yang belum diputuskan sebagai `open`, jadi file jebakan kena −15.
+- Pembahasan kasus cuma datang dari `decide` terakhir. Kalau pemain keluar lebih awal, kartu penutup memakai teks umum, dan tanda yang dicek dihitung di browser.
+- Hitungan dari browser itu hanya untuk kartu penutup sementara. Halaman hasil tetap memakai `/result` dari server, dan sudah dijaga oleh tes `test_halaman_hasil_hanya_memakai_tanda_dari_server`.
+
+**Usulan:** endpoint baru.
+
+```http
+POST /api/session/<sid>/leave
+{"scenario_id": "email_kantor_01"}
+```
+
+```json
+{
+  "scenario_id": "email_kantor_01",
+  "undecided": ["ek1_f2", "ek1_f4"],
+  "current_score": 100,
+  "ending_type": "good",
+  "ending": "...",
+  "lesson_title": "...",
+  "lesson_body": "...",
+  "real_life_tip": "...",
+  "signs": {"sumber": {"found": 1, "total": 5}, "jenis": {"found": 0, "total": 5}, "checksum": {"found": 0, "total": 0}},
+  "real_case": {"teks": "...", "sumber": "...", "url": "https://..."}
+}
+```
+
+Isinya sama dengan pembahasan di respons `decide` saat `scenario_done: true`. Setelah `leave`, `decide` untuk file di kasus itu dibalas 409.
+
+**Layar:** Kantor (Kout, Kpen), penutup Halte dan Kamar, 8 Hasil.
+
+## 3. Risiko per file setelah kasus selesai
+
+**Kebutuhan:** Kartu penutup Kantor (Kpen) di Figma punya kotak "Hasil cek FileMate · Risiko TINGGI" untuk tiap file. Kotak ini belum dibuat di UI karena datanya belum ada.
+
+**Usulan:** tambah `files` ke pembahasan kasus, di `decide` saat `scenario_done: true` dan di `leave` (item 2). Nilainya dari `nilai_risiko_file()` yang sudah ada. Dikirim hanya setelah kasus selesai, supaya tidak jadi kunci jawaban.
+
+```json
+{
+  "scenario_done": true,
+  "files": [
+    {"file_id": "ek1_f4", "shown_name": "Tagihan_Jatuh_Tempo.pdf", "real_name": "Tagihan_Jatuh_Tempo.pdf.exe", "risk_category": "TINGGI"},
+    {"file_id": "ek1_f1", "shown_name": "Daftar_Berkas_Rapat.pdf", "real_name": "Daftar_Berkas_Rapat.pdf", "risk_category": "RENDAH"}
+  ]
+}
+```
+
+**Layar:** Kantor (Kpen), lalu penutup Halte dan Kamar.
+
+## 4. Nama asli file saat jebakan dibuka
+
+**Kebutuhan:** Banner "… sudah dijalankan" (frame Ka) menyebut nama asli file, misalnya `Tagihan_Jatuh_Tempo.pdf.exe`.
+
+**Sekarang:** Browser baru tahu nama asli kalau pemain sudah membuka Properti. Kalau belum, banner memakai nama yang tampil.
+
+**Usulan:** `decide` dengan `action: "open"` ikut mengirim `real_name`. Aman, karena file sudah diputuskan.
+
+```http
+POST /api/session/<sid>/decide
+{"file_id": "ek1_f4", "action": "open"}
+```
+
+```json
+{"file_id": "ek1_f4", "action": "open", "outcome": "malware_opened", "real_name": "Tagihan_Jatuh_Tempo.pdf.exe", "current_score": 85, "scenario_done": false}
+```
+
+**Layar:** Kantor (Ka), lalu adegan akibat di Halte dan Kamar.
+
+## 5. Rincian per kasus di halaman hasil
+
+**Kebutuhan:** Halaman 8 Hasil di Figma menampilkan per kasus:
+- jumlah file yang dihapus, dibuka, dilaporkan, dan belum diputuskan;
+- aturan yang dicek (sudah ada di `signs`).
+
+**Usulan:** tambah `counts` di tiap item `scenarios` pada `/finish` dan `/result`.
+
+```http
+GET /api/session/<sid>/result
+```
+
+```json
+{
+  "scenarios": [
+    {
+      "scenario_id": "email_kantor_01",
+      "signs": {"sumber": {"found": 2, "total": 5}, "jenis": {"found": 1, "total": 5}, "checksum": {"found": 0, "total": 0}},
+      "counts": {"deleted": 2, "opened": 1, "reported": 1, "undecided": 2}
+    }
+  ]
+}
+```
+
+"Catatan temuan" di layar Kantor ditulis browser selama main, dan tidak perlu disimpan di server.
+
+**Layar:** 8 Hasil.
+
+## 6. Label hasil (tanpa perubahan backend)
+
+`risk_category` di `/result` tetap seperti sekarang. UI yang menerjemahkan labelnya:
+
+| `risk_category` | Label di layar |
 | --- | --- |
-| RENDAH | Kebiasaan amanmu: Baik |
+| RENDAH | Baik |
 | SEDANG | Perlu latihan |
 | TINGGI | Rawan |
 
-Kategori di database tidak perlu diubah. Cukup pastikan `result` tetap mengirim kategori yang sama, nanti UI yang menerjemahkannya.
+**Layar:** 7 Hari selesai, 8 Hasil.
 
-## 4. Status per kasus yang dibutuhkan halaman hasil
+## 7. Teks sementara yang nanti pindah ke `data/skenario.json`
 
-Figma menampilkan per kasus:
-- catatan temuan yang dikumpulkan pemain;
-- jumlah file yang dihapus, dibuka, dan dilaporkan;
-- aturan yang sudah dicek per file (sumber, jenis file, checksum).
-
-Sumber, jenis, dan checksum sudah ada di `signs`. Jumlah file yang "dilaporkan" dan catatan temuan belum ada.
-
-Penutup kasus Kantor (frame Kpen) juga punya kotak "Hasil cek FileMate · Risiko TINGGI" per file. Butuh nilai risiko per file dari server setelah kasus selesai. Kotak ini belum dibuat di UI.
-
-## 5. Teks tampilan sementara
-
-Semua teks Figma yang belum ada di `data/skenario.json` dikumpulkan di `tampilan/js/data_tampilan_sementara.js`:
+Semua teks Figma yang belum ada di `skenario.json` sementara dikumpulkan di `tampilan/js/data_tampilan_sementara.js`. File itu diberi tanda "SEMENTARA — pindah ke skenario.json". Isinya:
 - layar nama;
 - prolog P1–P5;
-- nama tempat, jam, dan tugas di peta;
-- gelembung benda;
+- peta: nama tempat, jam, tugas, gelembung benda;
 - dialog keluar;
-- aplikasi kantor: kontak, pesan, telepon, isi dokumen, balasan IT, pesan akibat, dan penutup kasus.
+- aplikasi kantor: kontak, pesan, telepon, isi dokumen, balasan IT, pesan akibat;
+- teks penutup kasus.
 
-Nanti dipindah ke `skenario.json` setelah UI disetujui.
+Usulan bentuk di `skenario.json`, per kasus di dalam `workspace`:
 
-Jam di peta mengikuti Figma: Senin 08.10, 16.10, 22.40. Di layar komputer kantor Figma memakai 08.42. `skenario.json` masih memakai `Sabtu, 21.30` untuk kasus kamar, jadi jam di HUD berubah saat workspace dibuka.
+```json
+"workspace": {
+  "waktu": "Senin, 08.10",
+  "tempat": {"nama": "Kantor", "tugas": "Rapikan email sebelum rapat jam 10"},
+  "kontak": [{"nama": "Bagian IT", "isi": "Telepon ekst. 112"}],
+  "dokumen": {"Daftar_Berkas_Rapat.pdf": ["Daftar berkas rapat", "1. Laporan penjualan minggu lalu"]},
+  "akibat": {"pesan": [{"dari": "Andi", "teks": "File laporan di folder bersama kok nggak bisa dibuka?"}]}
+}
+```
 
-## 6. Endpoint yang tidak dipakai lagi
+Isi dokumen harus ada untuk semua file, termasuk jebakan. Kalau cuma file aman yang punya isi, browser bisa menebak jawabannya.
 
-- `/api/dashboard-stats`: `dashboard.js` sudah dihapus dan `dashboard.html` cuma redirect ke beranda.
+**Dikerjakan setelah UI disetujui.** Ini ikut menyangkut Rohit, karena dia yang pegang skenario.
 
-## 7. Nama asli file di banner akibat
+## 8. Jam yang belum cocok dengan Figma
 
-Banner "… sudah dijalankan" di Figma menyebut nama asli file (misalnya `.pdf.exe`). Browser baru tahu nama asli kalau pemain sudah membuka Properti. Kalau belum, banner memakai nama yang tampil. Usulan: `decide` dengan `open` ikut mengirim `real_name`.
+| Kasus | `workspace.waktu` sekarang | Figma |
+| --- | --- | --- |
+| Kantor | Senin, 08.10 | Peta 08.10, layar komputer 08.42 |
+| Halte | Senin, 16.10 | Senin, 16.10 |
+| Kamar | Sabtu, 21.30 | Senin, 22.40 |
+
+Karena ini, jam di HUD berubah begitu kasus Kamar dibuka.
+
+**Layar:** HUD di semua tempat.
+
+## 9. Endpoint yang tidak dipakai lagi
+
+- `GET /api/dashboard-stats`: `dashboard.js` sudah dihapus, dan `dashboard.html` cuma redirect ke beranda. Kalau endpoint ini dihapus, tes `test_dashboard_stats_sesuai_dashboard_js` juga perlu dihapus.

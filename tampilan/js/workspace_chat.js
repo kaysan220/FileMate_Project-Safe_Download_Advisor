@@ -1,42 +1,53 @@
 /* =========================================================
-   WORKSPACE_CHAT.JS — Kasus chat di HP
-   Dipanggil switchScenario() di game.js kalau skenario punya
-   workspace.jenis === 'chat'.
+   WORKSPACE_CHAT.JS — HP di halte (frame Figma Hz–Hz10, Ha, Hout, Hpen)
+   Dipanggil switchScenario() di game.js lewat Peta, kalau workspace.jenis === 'chat'.
    Kunci jawaban tetap di server:
-     /inspect "sumber"   -> pemain mengecek info pengirim
-     /ask                -> balasan orang yang ditanya
+     /inspect "sumber"   -> pemain membuka info nomor, atau memblokir nomor
+     /ask                -> balasan orang yang ditanya lewat chat atau telepon
      /preview            -> apakah file minta dipasang saat dibuka
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
-   Memakai dari common.js: escapeHTML.
-   Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tampilkanPenutupKasus.
+     /decide             -> dari Buka, Pasang, Hapus, dan Blokir & laporkan
+   Blokir & laporkan hanya ada di chat nomor yang tidak tersimpan, jadi boleh mengirim "delete".
+   Memakai dari common.js: escapeHTML. Dari data_tampilan_sementara.js: TAMPILAN_SEMENTARA.
+   Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog,
+   tampilkanPenutupHari, nextScenario. Dari peta.js: Peta.temuan.
+   Gaya catatan, toast, dan adegan keluar memakai kelas .kz-* dari workspace_email.css.
    ========================================================= */
 const WorkspaceChat = (() => {
     let k = null;        // keadaan kasus yang sedang dimainkan
     let nomorMain = 0;   // pewaktu dari kasus lama diabaikan
 
-    const IKON_FILE = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>`;
-    const IKON_KEMBALI = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`;
+    const T = () => TAMPILAN_SEMENTARA.halte;
+    const ASET = '../tampilan/aset/peta/';
+    const APP = ['pesan', 'kontak', 'telepon'];
+    const IKON = {
+        pesan: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="5" fill="#6E4BC4"/><circle cx="8" cy="9" r="4.4" fill="#fff"/><circle cx="12.6" cy="11.2" r="3.6" fill="#D9CCF5"/></svg>',
+        kontak: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="5" fill="#56657A"/><circle cx="10" cy="7.6" r="3" fill="#fff"/><path d="M4.5 16c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6z" fill="#fff"/></svg>',
+        telepon: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="5" fill="#56657A"/><rect x="7.5" y="3.5" width="5" height="13" rx="2.4" fill="#fff" transform="rotate(30 10 10)"/></svg>'
+    };
 
     const el = id => document.getElementById(id);
+    const layar = () => el('wsLayar');
     const kontak = id => k.kontak.find(x => x.id === id);
     const file = id => k.kasus.files.find(f => f.id === id);
-    const inisial = nama => (/^[A-Za-z]/.test(nama) ? nama[0].toUpperCase() : '?');
-    const tombol = (aksi, teks, jenis = 'ghost') => `<button type="button" class="btn btn-${jenis}" data-aksi="${aksi}">${teks}</button>`;
+    const tersimpan = x => T().tersimpan.includes(x.id);
+    const tombol = (aksi, teks, kelas = '', id = '') =>
+        `<button type="button" class="${kelas}" data-aksi="${aksi}"${id !== '' ? ` data-id="${escapeHTML(String(id))}"` : ''}>${teks}</button>`;
     const tunggu = ms => {
         const n = nomorMain;
         return new Promise(ok => setTimeout(() => { if (n === nomorMain) ok(); }, ms));
     };
-
-    // ---------- Fokus keyboard ----------
-    const fokus = pilih => { const b = el('wsHp').querySelector(pilih); if (b) b.focus({ preventScroll: true }); };
-    const cariTombol = (aksi, id = '') => [...el('wsHp').querySelectorAll('[data-aksi]')]
-        .find(b => b.dataset.aksi === aksi && (b.dataset.id || '') === id);
-    const pulihkanFokus = kunci => { const b = kunci && cariTombol(kunci.aksi, kunci.id); if (b) b.focus({ preventScroll: true }); };
-    function kunciFokus() {
+    const suara = teks => { el('wsSuara').textContent = teks; };
+    const fokus = pilih => { const b = layar().querySelector(pilih); if (b) b.focus({ preventScroll: true }); };
+    const kunciFokus = () => {
         const f = document.activeElement;
-        if (!f || !el('wsHp').contains(f) || f.closest('#wsLembar') || !f.dataset.aksi) return null;
-        return { aksi: f.dataset.aksi, id: f.dataset.id || '' };
-    }
+        return f && layar().contains(f) && f.dataset.aksi ? { aksi: f.dataset.aksi, id: f.dataset.id || '' } : null;
+    };
+    const pulihkanFokus = kunci => {
+        if (!kunci) return;
+        const b = [...layar().querySelectorAll('[data-aksi]')].find(x => x.dataset.aksi === kunci.aksi && (x.dataset.id || '') === kunci.id);
+        if (b) b.focus({ preventScroll: true });
+    };
 
     // ---------------------------------------------------------
     // Mulai kasus
@@ -51,79 +62,136 @@ const WorkspaceChat = (() => {
             fileSusulan: kasus.files.find(f => f.id !== fileAwal).id,
             kontak: w.kontak.map(x => ({
                 ...x, pesan: [...x.pesan], pilihan: x.pilihan.map((p, no) => ({ ...p, no })),
-                baru: x.id === pengirim.id ? x.pesan.length : 0
+                baru: x.id === pengirim.id ? 1 : 0
             })),
-            layar: 'daftar', aktif: null, mengetik: new Set(),
-            cek: { sumber: false, jenis: false, tanya: false },
-            asliTerkirim: false, fileAktif: null, fokusLama: null,
-            diputuskanTanpaCek: 0, sudahDitagih: false, kena: false, akhir: null, uangTerkirim: false
+            app: 'pesan', aktif: null, info: false, mengetik: null, panggilan: null,
+            cek: Object.fromEntries(kasus.files.map(f => [f.id, { sumber: false, jenis: false, tanya: false }])),
+            catatan: Peta.temuan(),
+            asliTerkirim: false, sudahDitagih: false, akibat: null, akhir: null, selesai: false,
+            bus: T().busMenit
         };
-        el('wsWaktu').textContent = w.waktu || '';
         el('wsKasus').textContent = `Kasus ${nomor} dari ${total}`;
         el('wsSkor').textContent = `Skor ${currentScore}`;
-        el('wsLabel').textContent = 'HP kamu';
-        el('workspacePanel').classList.remove('ws-selesai');
-        el('wsHp').onclick = e => {
-            if (e.target.id === 'wsLembar') return jalankan('tutup');   // klik di luar lembar
+        el('workspacePanel').classList.add('ws-baru');
+        aturLatar('kerja-chat');
+        layar().innerHTML = `
+            <div class="kz hz">
+                <img class="hz-latar" src="${ASET}halte_wide.png" alt="">
+                <div class="kz-fokus"></div>
+                <img class="hz-tangan" src="${ASET}tangan_hp.png" alt="">
+                <section class="hz-layar" id="hzLayar" aria-label="Layar HP">
+                    <div class="hz-status"><span>${escapeHTML(T().jam)}</span><span id="hzBus"></span></div>
+                    <div class="hz-isi" id="hzIsi"></div>
+                    <nav class="hz-taskbar" id="hzTaskbar" aria-label="Aplikasi"></nav>
+                </section>
+                <aside class="kz-catatan" aria-labelledby="hzCatatanJudul">
+                    <h2 id="hzCatatanJudul">${escapeHTML(T().catatanJudul)}</h2>
+                    <ul id="hzCatatan" aria-live="polite"></ul>
+                    ${tombol('keluar', escapeHTML(T().keluar), 'btn btn-primary kz-keluar')}
+                </aside>
+            </div>`;
+        layar().onclick = e => {
+            if (e.target.closest('[data-tutup-ov]') && !e.target.closest('.hz-ov')) return tutupOv();
             const t = e.target.closest('[data-aksi]');
             if (t && !t.disabled) jalankan(t.dataset.aksi, t.dataset.id);
         };
-        el('wsHp').onkeydown = e => {
-            if (e.key === 'Escape' && el('wsLembar')) { e.preventDefault(); tutupLembar(); }
-        };
+        layar().onkeydown = e => { if (e.key === 'Escape' && el('hzOv')) { e.preventDefault(); tutupOv(); } };
         gambar();
+        hitungBus();   // tidak ditunggu
+    }
+
+    // Jam bus cuma suasana: tidak memaksa pemain keluar
+    async function hitungBus() {
+        el('hzBus').textContent = T().bus(k.bus);
+        while (k.bus > 1) {
+            await tunggu(50000);
+            if (k.selesai) return;
+            k.bus--;
+            el('hzBus').textContent = T().bus(k.bus);
+        }
     }
 
     // ---------------------------------------------------------
     // Menggambar layar HP
     // ---------------------------------------------------------
-    function isiHp(atas, isi, bawah = '', kelasIsi = '') {
-        el('wsAtas').innerHTML = atas;
-        el('wsIsi').className = `hp-isi ${kelasIsi}`;
-        el('wsIsi').innerHTML = isi;
-        el('wsBawah').innerHTML = bawah;
-        const notif = el('wsNotif');   // notifikasi SMS hilang saat layar berganti
-        if (notif) notif.remove();
-    }
-
     function gambar() {
-        const ingat = kunciFokus();   // pesan masuk tidak boleh membuat fokus hilang
-        if (k.layar === 'daftar') gambarDaftar();
-        else if (k.layar === 'obrolan') gambarObrolan();
-        else if (k.layar === 'info') gambarInfo();
+        const ingat = kunciFokus();
+        const redup = !!k.akibat;
+        el('hzTaskbar').innerHTML = APP.map(a => `<button type="button" data-aksi="app" data-id="${a}"
+            ${a === k.app ? 'aria-current="page"' : ''} ${redup ? 'disabled' : ''}>${IKON[a]}<span>${escapeHTML(T().app[a])}</span></button>`).join('');
+        el('hzIsi').innerHTML = k.akibat ? gambarAkibat()
+            : k.app === 'kontak' ? gambarKontak()
+            : k.app === 'telepon' ? gambarTelepon()
+            : k.aktif ? gambarObrolan() : gambarDaftar();
+        gambarCatatan();
         pulihkanFokus(ingat);
+        const daftar = el('hzObrolan');
+        if (daftar) daftar.scrollTop = daftar.scrollHeight;
     }
 
-    // Teks pratinjau di daftar obrolan (belum di-escape)
-    function ringkas(p) {
-        if (p.file) return file(p.file).shownName;
+    function gambarCatatan() {
+        el('hzCatatan').innerHTML = k.catatan.length
+            ? k.catatan.map(c => `<li>${escapeHTML(c)}</li>`).join('')
+            : `<li class="kz-kosong">${escapeHTML(T().catatanKosong)}</li>`;
+    }
+
+    function catat(teks) {
+        if (k.catatan.includes(teks)) return;
+        k.catatan.push(teks);
+        gambarCatatan();
+    }
+
+    // Teks pratinjau di daftar (belum di-escape)
+    function ringkas(x) {
+        if (k.mengetik === x.id) return 'sedang mengetik...';
+        const p = x.pesan[x.pesan.length - 1];
+        if (!p) return '';
+        if (p.file) return T().mengirimFile;
         if (p.dari === 'saya') return `Kamu: ${p.teks}`;
         if (p.dari === 'dia') return p.teks;
         return `${p.dari}: ${p.teks}`;
     }
 
     function gambarDaftar() {
-        isiHp('<div class="hp-judul">Obrolan</div>', k.kontak.map(x => `
-            <button type="button" class="obrolan-baris ${x.baru ? 'baru' : ''}" data-aksi="obrolan" data-id="${escapeHTML(x.id)}">
-                <span class="avatar" aria-hidden="true">${escapeHTML(inisial(x.nama))}</span>
-                <span class="obrolan-teks">
-                    <strong>${escapeHTML(x.nama)}</strong>
-                    <span>${k.mengetik.has(x.id) ? 'sedang mengetik...' : escapeHTML(ringkas(x.pesan[x.pesan.length - 1]))}</span>
-                </span>
-                ${x.baru ? `<span class="lencana" aria-label="${x.baru} pesan baru">${x.baru}</span>` : ''}
-            </button>`).join(''));
+        return `<h2 class="hz-judul">${escapeHTML(T().app.pesan)}</h2>
+            <ul class="hz-daftar">${k.kontak.map(x => `
+                <li><button type="button" class="hz-baris ${x.baru ? 'baru' : ''}" data-aksi="obrolan" data-id="${escapeHTML(x.id)}">
+                    <i aria-hidden="true"></i>
+                    <span><strong>${escapeHTML(x.nama)}</strong><span>${escapeHTML(ringkas(x))}</span></span>
+                    ${x.baru ? `<b class="hz-titik"><span class="ws-suara">${x.baru} pesan baru</span></b>` : ''}
+                </button></li>`).join('')}
+            </ul>`;
+    }
+
+    function kepala(x) {
+        const sub = tersimpan(x) ? (x.info.find(t => /anggota/.test(t)) || T().diKontak) : T().bukanKontak;
+        return `<header class="hz-kepala">
+            ${tombol('daftar', '‹', 'hz-kembali')}
+            <i aria-hidden="true"></i>
+            <p><strong>${escapeHTML(x.nama)}</strong><span>${escapeHTML(sub)}</span></p>
+            <button type="button" class="hz-info" data-aksi="info" aria-label="Info kontak ${escapeHTML(x.nama)}">i</button>
+        </header>`;
+    }
+
+    function kartuFile(f, segar) {
+        const ket = !f.status ? f.size
+            : f.aksi === 'delete' ? 'Dihapus'
+            : f.jebakan ? 'Sudah dipasang' : 'Sudah dibuka';
+        const bisa = !f.status && !k.selesai;
+        return `<div class="hz-file ${segar ? 'muncul' : ''}">
+            <span class="hz-ext" aria-hidden="true">FILE</span>
+            <div><strong>${escapeHTML(f.shownName)}</strong><span>${escapeHTML(ket)}</span></div>
+            ${bisa ? `<div class="hz-tombol-file">
+                ${tombol('buka', 'Buka', 'kz-pil utama', f.id)}
+                ${tombol('properti', 'Info', 'kz-pil', f.id)}
+                ${tombol('hapus', 'Hapus', 'kz-pil bahaya', f.id)}
+            </div>` : ''}
+        </div>`;
     }
 
     function gelembung(p) {
-        const muncul = p.segar ? ' muncul' : '';
-        if (p.file) {
-            const f = file(p.file);
-            const ket = !f.status ? f.size
-                : f.aksi === 'delete' ? 'File dihapus'
-                : f.jebakan ? 'Sudah dipasang' : 'Sudah dibuka';
-            return `<button type="button" class="gelembung gelembung-file${muncul}" data-aksi="file" data-id="${escapeHTML(f.id)}" ${f.status ? 'disabled' : ''}>${IKON_FILE}<span>${escapeHTML(f.shownName)}<span>${escapeHTML(ket)}</span></span></button>`;
-        }
-        const kelas = (p.dari === 'saya' ? 'gelembung saya' : 'gelembung') + muncul;
+        if (p.file) return kartuFile(file(p.file), p.segar);
+        const kelas = `hz-gel ${p.dari === 'saya' ? 'saya' : ''} ${p.segar ? 'muncul' : ''}`;
         const nama = ['saya', 'dia'].includes(p.dari) ? '' : `<small>${escapeHTML(p.dari)}</small>`;
         return `<div class="${kelas}">${nama}${escapeHTML(p.teks)}</div>`;
     }
@@ -131,54 +199,91 @@ const WorkspaceChat = (() => {
     function gambarObrolan() {
         const x = kontak(k.aktif);
         x.baru = 0;
-        const mengetik = k.mengetik.has(x.id);
-               const bawah = x.diblokir ? '<p>Kamu memblokir nomor ini</p>'
-            : mengetik ? '' : x.pilihan.map((p, i) =>
-                `<button type="button" class="balasan" data-aksi="balas" data-id="${i}">${escapeHTML(p.teks)}</button>`).join('');
-        isiHp(`
-            <button type="button" class="hp-kembali" data-aksi="daftar" aria-label="Kembali ke daftar obrolan">${IKON_KEMBALI}</button>
-            <button type="button" class="hp-nama" data-aksi="info"><strong>${escapeHTML(x.nama)}</strong><span>Lihat info kontak</span></button>`,
-            x.pesan.map(gelembung).join('') + (mengetik ? '<p class="mengetik">sedang mengetik...</p>' : ''),
-            bawah, 'percakapan');
-        x.pesan.forEach(p => { p.segar = false; });
-        el('wsIsi').scrollTop = el('wsIsi').scrollHeight;
-    }
-
-      function gambarInfo() {
-        const x = kontak(k.aktif);
-        let tindakan = '';
-        if (x.id === k.pengirim) {
-            tindakan = x.diblokir
-                ? '<p class="info-catatan">Kamu sudah memblokir nomor ini</p>'
-                : tombol('blokir', 'Blokir nomor ini');
+        if (k.info) {
+            return `${kepala(x)}<div class="hz-kartu"><h3>${escapeHTML(T().infoKontak)}</h3>
+                <ul>${x.info.map(t => `<li>${escapeHTML(t)}</li>`).join('')}</ul></div>`;
         }
-        isiHp(`
-            <button type="button" class="hp-kembali" data-aksi="obrolan" data-id="${escapeHTML(x.id)}" aria-label="Kembali ke obrolan">${IKON_KEMBALI}</button>
-            <div class="hp-judul">Info kontak</div>`,
-            `<div class="layar-info">
-                <span class="avatar avatar-besar" aria-hidden="true">${escapeHTML(inisial(x.nama))}</span>
-                <h3>${escapeHTML(x.nama)}</h3>
-                <ul>${x.info.map(t => `<li>${escapeHTML(t)}</li>`).join('')}</ul>
-                ${tindakan}
-            </div>`);
+        const banner = !tersimpan(x) && !x.diblokir
+            ? `<div class="hz-banner"><span>${escapeHTML(T().bukanKontak)}</span>${tombol('blokir', escapeHTML(T().blokir), 'hz-blokir')}</div>` : '';
+        const bawah = x.diblokir ? `<p class="hz-catatan-bawah">${escapeHTML(T().sudahDiblokir)}</p>`
+            : k.mengetik === x.id || k.selesai ? ''
+            : x.pilihan.map((p, i) => tombol('balas', escapeHTML(p.teks), 'hz-balas', i)).join('');
+        const isi = `${kepala(x)}${banner}
+            <div class="hz-gel-daftar" id="hzObrolan">${x.pesan.map(gelembung).join('')}${k.mengetik === x.id ? '<p class="hz-mengetik">sedang mengetik...</p>' : ''}</div>
+            <div class="hz-bawah">${bawah}</div>`;
+        x.pesan.forEach(p => { p.segar = false; });
+        return isi;
     }
 
-    // ---------- Lembar bawah (pilihan file, properti) ----------
-    function bukaLembar(isi, asal, tengah = false) {
-        tutupLembar(false);
-        if (asal) k.fokusLama = asal;
-        el('wsHp').insertAdjacentHTML('beforeend', `
-            <div class="lembar-latar ${tengah ? 'tengah' : ''}" id="wsLembar">
-                <div class="lembar" role="dialog" aria-modal="true" aria-labelledby="wsLembarJudul">${isi}</div>
-            </div>`);
-        fokus('#wsLembar button');
+    function gambarKontak() {
+        return `<h2 class="hz-judul">${escapeHTML(T().app.kontak)}</h2>
+            <ul class="hz-daftar">${T().kontak.map((x, i) => `
+                <li><button type="button" class="hz-baris" data-aksi="kontak" data-id="${i}"><i aria-hidden="true"></i>
+                    <span><strong>${escapeHTML(x.nama)}</strong><span>${escapeHTML(x.isi)}</span></span></button></li>`).join('')}
+            </ul>`;
     }
 
-    function tutupLembar(pulihkan = true) {
-        const l = el('wsLembar');
-        if (!l) return;
-        l.remove();
-        if (pulihkan) pulihkanFokus(k.fokusLama);
+    function gambarTelepon() {
+        const p = k.panggilan;
+        if (!p) {
+            return `<h2 class="hz-judul">${escapeHTML(T().app.telepon)}</h2>
+                <ul class="hz-daftar">${T().telepon.map((x, i) => `
+                    <li><button type="button" class="hz-baris" data-aksi="telepon" data-id="${i}"><i aria-hidden="true"></i>
+                        <span><strong>${escapeHTML(x.nama)}</strong><span>${escapeHTML(T().app.telepon)}</span></span></button></li>`).join('')}
+                </ul>`;
+        }
+        const x = T().telepon[p.i];
+        return `<div class="hz-panggil">
+            <p class="hz-panggil-nama"><span>${escapeHTML(T().memanggil)}</span><strong>${escapeHTML(x.nama)}</strong></p>
+            <div class="hz-gel-daftar">${p.isi.map(gelembung).join('')}</div>
+            ${tombol('tutup-telepon', escapeHTML(T().tutupTelepon), 'hz-tutup')}
+        </div>`;
+    }
+
+    function gambarAkibat() {
+        const x = kontak(T().akibat.kontak);
+        return `${kepala(x)}
+            <p class="kz-banner hz-akibat-banner" role="alert">${escapeHTML(T().akibat.banner)}</p>
+            <div class="hz-gel-daftar" id="hzObrolan">${k.akibat.pesan.map(p => gelembung({ ...p, dari: p.saya ? 'saya' : 'dia' })).join('')}</div>`;
+    }
+
+    // ---------- Overlay di dalam layar HP ----------
+    function bukaOv(isi, kelas = '') {
+        tutupOv(false);
+        k.fokusLama = document.activeElement;
+        el('hzLayar').insertAdjacentHTML('beforeend', `
+            <div class="hz-ov-latar ${kelas}" id="hzOv" data-tutup-ov>
+                <div class="hz-ov" role="dialog" aria-modal="true" aria-labelledby="hzOvJudul" tabindex="-1">${isi}</div>
+            </div>`);
+        const tombolPertama = el('hzOv').querySelector('.hz-ov button');
+        (tombolPertama || el('hzOv').querySelector('.hz-ov')).focus({ preventScroll: true });
+    }
+
+    function tutupOv(pulihkan = true) {
+        const o = el('hzOv');
+        if (!o) return;
+        o.remove();
+        if (pulihkan && k.fokusLama && document.contains(k.fokusLama)) k.fokusLama.focus({ preventScroll: true });
+    }
+
+    async function toast(judul) {
+        const lama = el('hzToast');
+        if (lama) lama.remove();
+        el('hzLayar').insertAdjacentHTML('beforeend', `<div class="kz-toast hz-toast" id="hzToast" role="status"><strong>${escapeHTML(judul)}</strong></div>`);
+        const ini = el('hzToast');
+        await tunggu(3200);
+        ini.remove();
+    }
+
+    async function notif(x, teks) {
+        const lama = el('hzNotif');
+        if (lama) lama.remove();
+        el('hzLayar').insertAdjacentHTML('beforeend', `
+            <button type="button" class="hz-notif" id="hzNotif" data-aksi="obrolan" data-id="${escapeHTML(x.id)}">
+                ${IKON.pesan}<span><small>${escapeHTML(x.nama)}</small>${escapeHTML(teks)}</span></button>`);
+        const ini = el('hzNotif');
+        await tunggu(5000);
+        ini.remove();
     }
 
     // ---------------------------------------------------------
@@ -186,49 +291,42 @@ const WorkspaceChat = (() => {
     // ---------------------------------------------------------
     function masuk(idKontak, pesan) {
         const x = kontak(idKontak);
-        const dilihat = k.layar === 'obrolan' && k.aktif === idKontak;
-        x.pesan.push({ ...pesan, segar: dilihat });   // animasi hanya kalau obrolannya sedang dibuka
-        if (!dilihat) x.baru++;
-        el('wsSuara').textContent = `${x.nama}: ${pesan.file ? 'mengirim file ' : ''}${ringkas(pesan)}`;
-        gambar();
+        const dilihat = k.app === 'pesan' && k.aktif === idKontak && !k.info && !k.akibat;
+        x.pesan.push({ ...pesan, segar: dilihat });
+        const teks = pesan.file ? `${T().mengirimFile}: ${file(pesan.file).shownName}` : pesan.teks;
+        suara(`${x.nama}: ${teks}`);
+        if (!dilihat) {
+            x.baru++;
+            if (!k.akibat) notif(x, teks);
+        }
+        if (!k.akibat) gambar();
     }
 
     async function ketikLalu(idKontak, daftarPesan) {
         for (const p of daftarPesan) {
-            k.mengetik.add(idKontak);
-            gambar();
+            k.mengetik = idKontak;
+            if (!k.akibat) gambar();
             await tunggu(1100);
-            k.mengetik.delete(idKontak);
+            k.mengetik = null;
             masuk(idKontak, p);
             await tunggu(350);
         }
-        gambar();
     }
 
+    // ---------------------------------------------------------
+    // Server: pemeriksaan dan keputusan
+    // ---------------------------------------------------------
     async function periksa(idFile, alat) {
         const data = await sessionRequest('inspect', { file_id: idFile, tool: alat });
         if (data) file(idFile).inspected = true;
         return data;
     }
 
-    async function kirimAsli(pembuka) {
-        if (k.asliTerkirim) return;
-        k.asliTerkirim = true;
-        // Datang dari kontak yang sudah tersimpan -> sumbernya dianggap sudah dicek
-        await periksa(k.fileSusulan, 'sumber');
-        await ketikLalu('rina', [...pembuka.map(teks => ({ dari: 'dia', teks })), { dari: 'dia', file: k.fileSusulan }]);
-    }
-
-    
-    // ---------------------------------------------------------
-    // Keputusan: server yang menilai
-    // ---------------------------------------------------------
     async function putuskan(idFile, aksiFile) {
         const f = file(idFile);
         if (f.status) return null;
         const data = await sessionRequest('decide', { file_id: idFile, action: aksiFile });
         if (!data) return null;
-        if (!f.inspected) k.diputuskanTanpaCek++;
         f.aksi = aksiFile;
         f.jebakan = data.is_malware;   // baru diketahui setelah diputuskan
         // nextScenario() di game.js mengecek f.status
@@ -236,158 +334,140 @@ const WorkspaceChat = (() => {
             || (aksiFile === 'open' ? 'OPENED_SAFE' : 'QUARANTINED_CORRECT');
         setScore(data.current_score);
         if (data.scenario_done) k.akhir = data;
-        tutupLembar(false);
+        tutupOv(false);
+        gambar();
         return data;
     }
 
-    const selesai = () => !!k.akhir;
+    async function kirimAsli(pembuka) {
+        if (k.asliTerkirim) return;
+        k.asliTerkirim = true;
+        // Datang dari kontak yang sudah tersimpan -> sumbernya dianggap sudah dicek
+        if (await periksa(k.fileSusulan, 'sumber')) k.cek[k.fileSusulan].sumber = true;
+        await ketikLalu('rina', [...pembuka.map(teks => ({ dari: 'dia', teks })), { dari: 'dia', file: k.fileSusulan }]);
+    }
 
-    /** Undangan asli sudah beres tapi file penipu belum diputuskan -> penipu menagih. */
+    // Undangan asli sudah beres tapi file dari nomor baru belum diputuskan -> nomor itu menagih
     async function tagih() {
-        const belum = () => !file(k.fileAwal).status && !kontak(k.pengirim).diblokir;
+        const belum = () => !file(k.fileAwal).status && !kontak(k.pengirim).diblokir && !k.selesai;
         if (!belum() || k.sudahDitagih) return;
         k.sudahDitagih = true;
         await tunggu(1500);
-        if (belum()) ketikLalu(k.pengirim, [{ dari: 'dia', teks: 'Undangannya udah dibuka belum? Dibuka sekarang ya' }]);
+        if (belum()) ketikLalu(k.pengirim, [{ dari: 'dia', teks: T().tagih }]);
     }
 
-    async function setelahJebakanHilang() {
-        k.layar = 'daftar';
-        k.aktif = null;
-        gambar();
-        fokus('[data-aksi="obrolan"]');
+    async function setelahFileNomorBaru() {
         await tunggu(900);
-        if (!k.asliTerkirim) {
-            await kirimAsli(['Eh, ada yang pakai namaku buat nyebar undangan palsu. Jangan dibuka ya!', 'Yang asli ini']);
-        } else {
-            await ketikLalu('rina', [{ dari: 'dia', teks: 'Makasih udah nanya dulu ya. Aku ingetin yang lain juga' }]);
+        if (!file(k.fileAwal).jebakan) return;
+        if (!k.asliTerkirim) await kirimAsli(T().rinaPeringatan);
+        else await ketikLalu('rina', [{ dari: 'dia', teks: T().rinaMakasih }]);
+    }
+
+    // Pilihan bertanya ke Rina dipakai sekali, lewat chat atau telepon
+    function pakaiPilihan(idKontak, no) {
+        const x = kontak(idKontak);
+        x.pilihan = x.pilihan.filter(p => p.no !== no);
+    }
+
+    function catatTanya(data, siapa) {
+        if (!data.checked_file) return;
+        if (!file(data.checked_file).status) {
+            file(data.checked_file).inspected = true;
+            k.cek[data.checked_file].tanya = true;
         }
-        if (selesai()) { await tunggu(1500); penutup(); }
+        catat(`${siapa}: "${data.replies[0]}"`);
     }
 
-    // ---------- Layar penuh di dalam HP (undangan, memasang) ----------
-    function layarTengah(isi, kelas = '') {
-        k.layar = 'adegan';   // pesan masuk tidak menggambar ulang layar ini
-        isiHp('', `<div class="layar-tengah ${kelas}">${isi}</div>`);
-        const b = el('wsIsi').querySelector('button');
-        (b || el('wsIsi')).focus({ preventScroll: true });
-    }
-
-        // ---------------------------------------------------------
-    // Akibat kalau APK dipasang (tidak mengubah skor)
-    // ---------------------------------------------------------
-    async function adeganTerpasang() {
-        k.kena = true;
-        layarTengah('<div class="putaran" aria-hidden="true"></div><p>Memasang...</p>');
-        el('wsSuara').textContent = 'Memasang aplikasi';
-        await tunggu(1500);
-        layarTengah('<h3>Undangan</h3><p>Undangan tidak bisa dibuka.</p>');
-        await tunggu(1300);
-        el('wsHp').insertAdjacentHTML('beforeend', `
-            <div class="notif-sms" id="wsNotif" role="status">
-                <strong>SMS</strong><br>Kode masuk akun chat kamu: 48xxxx. Jangan berikan ke siapa pun.
-            </div>`);
-        await tunggu(3000);
-        layarTengah(`<h3>Kamu keluar dari aplikasi chat</h3>
-            <p>Akunmu baru saja dipakai di HP lain.</p>
-            ${tombol('hp-ibu', 'Lanjut', 'primary')}`);
-        el('wsSuara').textContent = 'Kamu keluar dari aplikasi chat. Akunmu dipakai di HP lain.';
-    }
-
-    async function adeganHpIbu() {
-        k.layar = 'adegan';
-        el('wsLabel').textContent = 'HP Ibu';
-        const nama = currentAgentRawName || 'Kamu';
-        isiHp(`
-            <span class="avatar" aria-hidden="true">${escapeHTML(inisial(nama))}</span>
-            <div class="hp-nama"><strong>${escapeHTML(nama)}</strong><span>online</span></div>`,
-            '', '', 'percakapan');
-        el('wsIsi').focus({ preventScroll: true });
-        const pesan = [
-            ['dia', 'Ma, lagi sibuk nggak?'],
-            ['ibu', 'Nggak, kenapa Nak?'],
-            ['dia', 'Pinjam 2 juta dulu ya. Transfer ke rekening temenku, nanti malam aku ganti'],
-            ['ibu', 'Iya, sebentar ya']
-        ];
-        for (const [siapa, teks] of pesan) {
-            await tunggu(1300);
-            el('wsIsi').insertAdjacentHTML('beforeend',
-                `<div class="gelembung muncul ${siapa === 'ibu' ? 'saya' : ''}">${escapeHTML(teks)}</div>`);
-            el('wsSuara').textContent = `${siapa === 'ibu' ? 'Ibu' : nama}: ${teks}`;
-            el('wsIsi').scrollTop = el('wsIsi').scrollHeight;
+    async function ngobrolDiTelepon(x, panggilan) {
+        const masih = () => k.panggilan === panggilan;
+        await tunggu(1100);
+        const orang = kontak(x.id);
+        const p = orang && orang.pilihan.find(q => q.no === x.pilihan);
+        if (!masih() || !p) return;   // sudah ditutup, atau sudah ditanya lewat chat
+        const data = await sessionRequest('ask', { scenario_id: k.kasus.id, person_id: x.id, choice: p.no });
+        if (!data) return;
+        // Pertanyaan sudah tercatat di server, jadi jawabannya tetap dicatat walau telepon ditutup
+        pakaiPilihan(x.id, p.no);
+        if (masih()) {
+            panggilan.isi.push({ dari: 'saya', teks: data.question, segar: true });
+            gambar();
+            await tunggu(1200);
         }
-        await tunggu(900);
-        el('wsBawah').innerHTML = `<p>Itu akunmu, tapi bukan kamu yang mengetik.</p>${tombol('balik-hp', 'Kembali ke HP kamu', 'primary')}`;
-        fokus('#wsBawah button');
+        if (masih()) {
+            panggilan.isi.push(...data.replies.map(teks => ({ dari: 'dia', teks, segar: true })));
+            gambar();
+            suara(`${x.nama}: ${data.replies.join(' ')}`);
+        }
+        catatTanya(data, `${x.nama} lewat telepon`);
+        if (data.sent_file && !k.asliTerkirim) kirimAsli([]);
     }
 
-    function adeganPilih() {
-        el('wsLabel').textContent = 'HP kamu';
-        layarTengah(`<h3>Ibu hampir transfer</h3>
-            <p>Kamu nggak bisa chat Ibu karena akunmu sedang dipakai orang lain.</p>
-            ${tombol('telepon', 'Telepon Ibu')}${tombol('login', 'Coba masuk lagi ke akun')}`);
-    }
-
-    async function adeganTelepon() {
-        layarTengah('<span class="avatar avatar-besar" aria-hidden="true">I</span><h3>Ibu</h3><p>Memanggil...</p>');
-        el('wsSuara').textContent = 'Memanggil Ibu';
-        await tunggu(1600);
-        layarTengah(`<span class="avatar avatar-besar" aria-hidden="true">I</span><h3>Ibu</h3>
-            <p>"Loh, jadi itu bukan kamu? Untung kamu nelepon, Mama baru mau transfer."</p>
-            ${tombol('besok', 'Lanjut', 'primary')}`);
-    }
-
-    async function adeganLogin() {
-        layarTengah('<div class="putaran" aria-hidden="true"></div><p>Menunggu kode masuk...</p>');
-        el('wsSuara').textContent = 'Menunggu kode masuk';
-        await tunggu(2400);
-        layarTengah('<h3>Terlalu banyak percobaan</h3><p>Coba lagi dalam 60 menit.</p>');
-        await tunggu(2000);
-        k.uangTerkirim = true;
-        layarTengah(`<span class="avatar avatar-besar" aria-hidden="true">I</span><h3>Ibu menelepon</h3>
-            <p>"Nak, uangnya udah Mama transfer ya."</p>
-            <p>Minta Ibu segera menghubungi bank lewat nomor resmi. Kabari keluarga lain lewat telepon, bukan chat.</p>
-            ${tombol('besok', 'Lanjut', 'primary')}`);
-    }
-
-    async function besoknya() {
-        kontak(k.pengirim).diblokir = true;
-        if (selesai()) return penutup();
-        el('wsWaktu').textContent = 'Selasa, 09.00';
-        k.layar = 'daftar';
-        k.aktif = null;
+    // APK dipasang: akun chat dipakai orang lain (skor sudah dihitung server)
+    async function adeganAkibat() {
+        el('hzIsi').innerHTML = `<div class="hz-memasang" role="status"><span class="hz-putar" aria-hidden="true"></span><p>${escapeHTML(T().memasang)}</p></div>`;
+        suara(T().memasang);
+        await tunggu(1400);
+        if (k.selesai) return;
+        k.akibat = { pesan: [] };
+        k.app = 'pesan';
+        k.aktif = T().akibat.kontak;
+        k.info = false;
+        el('hzLayar').classList.add('kedip');
         gambar();
-        fokus('[data-aksi="obrolan"]');
-        await tunggu(800);
-        await kirimAsli(['Akunmu udah balik? Kemarin ada yang pakai namaku buat nyebar undangan palsu', 'Yang asli ini ya']);
+        suara(T().akibat.banner);
+        for (const p of T().akibat.pesan) {
+            await tunggu(1600);
+            if (k.selesai) return;
+            k.akibat.pesan.push({ ...p, segar: true });
+            gambar();
+            k.akibat.pesan.forEach(x => { x.segar = false; });
+            suara(`${p.saya ? 'Akunmu' : 'Ibu'}: ${p.teks}`);
+        }
     }
 
     // ---------------------------------------------------------
-    // Penutup kasus
+    // Masukin HP, bus datang, penutup
     // ---------------------------------------------------------
-    async function penutup() {
-        k.layar = 'penutup';   // pesan yang masih masuk tidak menggambar ulang HP
-        tutupLembar(false);
+    async function masukinHp() {
+        const terlihat = id => k.kontak.some(x => x.pesan.some(p => p.file === id));
+        const belum = k.kasus.files.filter(f => !f.status);
+        if (belum.some(f => terlihat(f.id))) {
+            const t = TAMPILAN_SEMENTARA.keluarKasus;
+            if (!await tanyaDialog({ judul: t.chat.judul, teks: t.chat.teks, batal: t.kembali, ya: t.chat.lanjut })) return;
+        }
+        k.selesai = true;
+        nomorMain++;   // pesan yang masih tertunda dibatalkan
+        belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
+        aturLatar('keluar-chat');
+        layar().innerHTML = `<div class="kz kz-rapat">
+            <img class="kz-latar-penuh" src="${ASET}halte_wide.png" alt="Halte, bus datang">
+            <p class="kz-jam hz-bus-datang" role="status">${escapeHTML(T().busDatang)}</p></div>`;
+        await tunggu(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 2200);
+        penutup(belum.filter(f => terlihat(f.id)).length);
+    }
+
+    function penutup(jumlahBelum) {
         const a = k.akhir;
-        const tanda = [
-            ['Ini beneran dari dia?', 'Nomornya nggak tersimpan, dan akunnya baru dibuat 3 hari lalu.', k.cek.sumber || k.cek.tanya],
-            ['Ini beneran undangan?', 'Nama lengkapnya berakhiran .apk. Itu aplikasi, bukan dokumen.', k.cek.jenis],
-            ['Bisa dibuktikan asli?', 'Rina yang asli masih pakai nomor lama, jadi bisa ditanya langsung.', k.cek.tanya]
-        ];
-        const cerita = [a.ending];
-        if (k.kena) cerita.push(k.uangTerkirim ? 'Ibu sempat mentransfer uangnya.' : 'Teleponmu datang sebelum Ibu mentransfer uangnya.');
-        if (file(k.fileSusulan).aksi === 'delete') cerita.push('Kamu juga menghapus undangan yang asli.');
-        if (k.diputuskanTanpaCek) cerita.push(`${k.diputuskanTanpaCek} file kamu putuskan tanpa diperiksa.`);
-        const [asli, palsu] = [file(k.fileSusulan), file(k.fileAwal)];
-        for (const f of [asli, palsu]) f.bukti = f.bukti || await periksa(f.id, 'properti');
-        tampilkanPenutupKasus({
-            judul: a.lesson_title, signs: a.signs,
-            bukti: asli.bukti && palsu.bukti && {
-                asli: ['Undangan asli', asli.bukti.real_name], palsu: ['Undangan palsu', palsu.bukti.real_name],
-                ket: 'Akhiran .apk berarti aplikasi, bukan undangan.'
-            },
-            cerita, kelompok: [{ tanda }],
-            tips: a.real_life_tip, berita: a.real_case
+        const files = k.kasus.files;
+        const bahaya = files.some(f => f.status === 'INFECTED');
+        const hitung = kunci => files.filter(f => kunci(k.cek[f.id])).length;
+        // Tanpa jawaban server (keluar lebih dulu), tanda dihitung dari pemeriksaan di layar ini
+        const signs = a ? a.signs : {
+            sumber: { found: hitung(c => c.sumber || c.tanya), total: files.length },
+            jenis: { found: hitung(c => c.jenis), total: files.length },
+            checksum: { found: 0, total: 0 }
+        };
+        let judul = a ? a.lesson_title : T().penutup.awal;
+        let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${T().penutup.belum}` : '');
+        if (bahaya) {
+            judul = T().penutup.bahaya;
+            teks = a ? a.ending : `${T().akibat.banner}.`;
+        }
+        tampilkanPenutupHari({
+            wadah: layar().querySelector('.kz'),
+            judul, teks, bahaya, signs,
+            berita: a && a.real_case,
+            lanjut: T().penutup.lanjut
         });
     }
 
@@ -395,146 +475,156 @@ const WorkspaceChat = (() => {
     // Semua tombol lewat sini
     // ---------------------------------------------------------
     const aksi = {
-        daftar() {
-            const tadi = k.aktif;
-            k.layar = 'daftar';
+        app(id) {
+            if (!APP.includes(id) || k.akibat) return;
+            k.app = id;
             k.aktif = null;
+            k.info = false;
             gambar();
-            pulihkanFokus({ aksi: 'obrolan', id: tadi });
+            fokus(`[data-aksi="app"][data-id="${id}"]`);
         },
         obrolan(id) {
-            const dariInfo = k.layar === 'info';
-            k.layar = 'obrolan';
+            if (!kontak(id) || k.akibat) return;
+            const n = el('hzNotif');
+            if (n) n.remove();
+            k.app = 'pesan';
             k.aktif = id;
+            k.info = false;
             gambar();
-            fokus(dariInfo ? '[data-aksi="info"]' : '[data-aksi="daftar"]');
+            fokus('.hz-kembali');
+        },
+        daftar() {
+            if (k.akibat) return;
+            if (k.info) { k.info = false; gambar(); fokus('[data-aksi="info"]'); return; }
+            const tadi = k.aktif;
+            k.aktif = null;
+            gambar();
+            fokus(`[data-aksi="obrolan"][data-id="${tadi}"]`);
         },
         async info() {
-            k.layar = 'info';
+            if (k.akibat || !k.aktif) return;
+            const x = kontak(k.aktif);
+            k.info = true;
             gambar();
-            fokus('[data-aksi="obrolan"]');
-            if (k.aktif === k.pengirim && !file(k.fileAwal).status && !k.cek.sumber && await periksa(k.fileAwal, 'sumber')) {
-                k.cek.sumber = true;
+            fokus('.hz-kembali');
+            catat(`${x.nama}: ${x.info.join(', ')}`);
+            if (x.id === k.pengirim && !file(k.fileAwal).status && !k.cek[k.fileAwal].sumber && await periksa(k.fileAwal, 'sumber')) {
+                k.cek[k.fileAwal].sumber = true;
             }
         },
+        kontak(i) {
+            const x = T().kontak[Number(i)];
+            if (x) catat(`${x.nama} di kontak: ${x.isi}`);
+        },
         async balas(i) {
-            const x = kontak(k.aktif), p = x.pilihan[Number(i)];
-            if (!p || k.mengetik.has(x.id)) return;
+            const x = kontak(k.aktif), p = x && x.pilihan[Number(i)];
+            if (!p || k.mengetik) return;
             const data = await sessionRequest('ask', { scenario_id: k.kasus.id, person_id: x.id, choice: p.no });
             if (!data) return;
-            x.pilihan = x.pilihan.filter(q => q !== p);
+            pakaiPilihan(x.id, p.no);
             x.pesan.push({ dari: 'saya', teks: p.teks, segar: true });
-            el('wsSuara').textContent = `Kamu: ${p.teks}`;
+            suara(`Kamu: ${p.teks}`);
             gambar();
-            el('wsIsi').focus({ preventScroll: true });   // tombol balasan tadi sudah hilang
-            const dicek = data.checked_file && file(data.checked_file);
-            if (dicek && !dicek.status) {
-                dicek.inspected = true;
-                k.cek.tanya = true;
-            }
+            fokus('.hz-kembali');
+            catatTanya(data, x.nama);
             // Tidak ditunggu: selama dia mengetik, pemain tetap bisa pindah obrolan
             if (data.sent_file && !k.asliTerkirim) kirimAsli(data.replies);
             else ketikLalu(x.id, data.replies.map(teks => ({ dari: 'dia', teks })));
         },
-
-         file(id) {
-            k.fileAktif = id;
-            bukaLembar(`
-                <h3 id="wsLembarJudul">${escapeHTML(file(id).shownName)}</h3>
-                <button type="button" class="pilihan" data-aksi="buka">Buka</button>
-                <button type="button" class="pilihan" data-aksi="properti">Lihat properti</button>
-                <button type="button" class="pilihan" data-aksi="hapus">Hapus file</button>
-                <button type="button" class="pilihan" data-aksi="tutup">Batal</button>`, { aksi: 'file', id });
-        },
-        tutup() { tutupLembar(); },
-        async buka() {
-            const cek = await sessionRequest('preview', { file_id: k.fileAktif });
-            if (!cek) return;
-            if (cek.needs_install) {
-                // Seperti di HP asli: membuka APK belum memasang apa pun
-                bukaLembar(`
-                    <h3 id="wsLembarJudul">Pasang aplikasi ini?</h3>
-                    <p>Aplikasi ini berasal dari luar toko aplikasi resmi dan meminta izin membaca SMS dan kontak.</p>
-                    <div class="tombol-baris">${tombol('tutup', 'Batal')}${tombol('pasang', 'Pasang', 'primary')}</div>`, null, true);
-                return;
-            }
-            if (!await putuskan(k.fileAktif, 'open')) return;
-            layarTengah(`
-                <p>Kami mengundang kamu ke pernikahan</p>
-                <h3>Rina dan Dimas</h3>
-                <p>Sabtu, pukul 10.00<br>Gedung Serbaguna</p>
-                ${tombol('kembali-obrolan', 'Tutup undangan', 'primary')}`, 'undangan-asli');
-        },
-        async pasang() {
-            // Keputusan "open" untuk APK baru dikirim di sini
-            if (await putuskan(k.fileAktif, 'open')) adeganTerpasang();   // tidak ditunggu
-        },
-        hapus() {
-            bukaLembar(`
-                <h3 id="wsLembarJudul">Hapus file ini?</h3>
-                <p>File yang dihapus tidak bisa dikembalikan.</p>
-                <div class="tombol-baris">${tombol('tutup', 'Batal')}${tombol('hapus-ya', 'Hapus', 'primary')}</div>`, null, true);
-        },
-        async 'hapus-ya'() {
-            const id = k.fileAktif;
-            if (!await putuskan(id, 'delete')) return;
-            if (file(id).jebakan) { setelahJebakanHilang(); return; }   // tidak ditunggu
+        telepon(i) {
+            const x = T().telepon[Number(i)];
+            if (!x) return;
+            k.panggilan = { i: Number(i), isi: [] };
             gambar();
-            el('wsIsi').focus({ preventScroll: true });
-            (async () => {
-                await ketikLalu('rina', [
-                    { dari: 'dia', teks: 'Undangannya udah kamu lihat?' },
-                    { dari: 'dia', teks: 'Kalau belum sempat, acaranya Sabtu jam 10 di Gedung Serbaguna ya' }
-                ]);
-                if (selesai()) { await tunggu(1800); penutup(); } else tagih();
-            })();
+            fokus('[data-aksi="tutup-telepon"]');
+            suara(`${T().memanggil} ${x.nama}`);
+            ngobrolDiTelepon(x, k.panggilan);   // tidak ditunggu, supaya Tutup tetap bisa ditekan
         },
-        async blokir() {
-            const fp = file(k.fileAwal);
-            if (fp.status) {   // file-nya sudah diputuskan, tinggal memblokir nomornya
-                kontak(k.pengirim).diblokir = true;
-                gambar();
-                fokus('[data-aksi="obrolan"]');
-                return;
-            }
-            if (!await putuskan(fp.id, 'delete')) return;
-            kontak(k.pengirim).diblokir = true;
-            setelahJebakanHilang();   // tidak ditunggu
-        },
-        'kembali-obrolan'() {
-            if (selesai()) return penutup();
-            k.layar = 'obrolan';
+        'tutup-telepon'() {
+            k.panggilan = null;
             gambar();
-            fokus('[data-aksi="daftar"]');
-            tagih();   // tidak ditunggu
+            fokus('[data-aksi="app"][data-id="telepon"]');
         },
-        // Adegan berjalan sendiri, jadi tidak ditunggu (kunci tombol langsung lepas)
-        'hp-ibu'() { adeganHpIbu(); },
-        'balik-hp'() { adeganPilih(); },
-        telepon() { adeganTelepon(); },
-        login() { adeganLogin(); },
-        besok() { besoknya(); },
-
-        async properti() {
-            const f = file(k.fileAktif);
+        async properti(id) {
+            const f = file(id);
             const b = f.bukti || await periksa(f.id, 'properti');
             if (!b) return;
             f.bukti = b;
-            if (f.id === k.fileAwal) k.cek.jenis = true;
+            k.cek[f.id].jenis = true;
+            const dari = k.kontak.find(x => x.pesan.some(p => p.file === f.id));
+            catat(`Nama file asli: ${b.real_name} (${b.file_type})`);
             const baris = d => d.map(([judul, isi]) => `<div><dt>${judul}</dt><dd>${escapeHTML(isi)}</dd></div>`).join('');
-            bukaLembar(`
-                <h3 id="wsLembarJudul">Properti</h3>
-                <dl class="fakta">${baris([['Nama lengkap', b.real_name], ['Jenis', b.file_type], ['Ukuran', b.size]])}</dl>
-                <details>
-                    <summary>Detail teknis</summary>
-                    <dl class="fakta">${baris([['Isi awal file', b.magic_bytes], ['Izin', b.permission], ['Kode SHA-256', b.sha256]])}</dl>
-                </details>
-                <div class="tombol-baris">${tombol('tutup', 'Tutup')}</div>`);
-        }
+            bukaOv(`
+                <h3 id="hzOvJudul">${escapeHTML(T().infoFile)}</h3>
+                <dl class="kz-fakta">${baris([['Nama', b.real_name], ['Jenis', b.file_type], ['Ukuran', b.size],
+                    ['Dari', dari ? `${dari.nama}${tersimpan(dari) ? ' (kontak tersimpan)' : ''}` : '-']])}</dl>
+                <details><summary>Detail teknis</summary>
+                    <dl class="kz-fakta">${baris([['Isi awal file', b.magic_bytes], ['Izin file', b.permission], ['Kode SHA-256', b.sha256]])}</dl></details>`, 'bawah');
+        },
+        async buka(id) {
+            const f = file(id);
+            const cek = await sessionRequest('preview', { file_id: f.id });
+            if (!cek) return;
+            k.fileAktif = f.id;
+            if (cek.needs_install) {
+                // Seperti di HP asli: membuka APK belum memasang apa pun
+                const t = T().pasang;
+                bukaOv(`<h3 id="hzOvJudul">${escapeHTML(t.judul)}</h3><p>${escapeHTML(t.teks)}</p>
+                    <div class="hz-ov-aksi">${tombol('tutup-ov', escapeHTML(t.batal), 'kz-pil')}${tombol('pasang', escapeHTML(t.ya), 'kz-pil utama', f.id)}</div>`, 'tengah');
+                return;
+            }
+            if (!await putuskan(f.id, 'open')) return;
+            const u = T().undangan;
+            bukaOv(`<p class="hz-undangan-kecil">${escapeHTML(u.judul)}</p>
+                <h3 id="hzOvJudul" class="hz-undangan-nama">${escapeHTML(u.nama)}</h3>
+                <p>${escapeHTML(u.isi)}</p>
+                <p class="hz-undangan-file">${escapeHTML((f.bukti && f.bukti.real_name) || f.shownName)}</p>
+                <div class="hz-ov-aksi">${tombol('tutup-ov', 'Tutup', 'kz-pil')}</div>`, 'tengah undangan');
+            tagih();   // tidak ditunggu
+        },
+        async pasang(id) {
+            // Keputusan "open" untuk APK baru dikirim di sini
+            const data = await putuskan(id, 'open');
+            if (data && data.outcome === 'malware_opened') adeganAkibat();   // tidak ditunggu
+        },
+        'tutup-ov'() { tutupOv(); },
+        async hapus(id) {
+            const f = file(id);
+            if (!await putuskan(f.id, 'delete')) return;
+            toast(T().dihapus);
+            suara(T().dihapus);
+            fokus('.hz-kembali');
+            if (f.id === k.fileAwal) { setelahFileNomorBaru(); return; }   // tidak ditunggu
+            (async () => {
+                await ketikLalu('rina', T().rinaTanya.map(teks => ({ dari: 'dia', teks })));
+                tagih();
+            })();
+        },
+        async blokir() {
+            const x = kontak(k.aktif);
+            if (!x || tersimpan(x) || x.diblokir) return;
+            const f = file(k.fileAwal);
+            if (x.id === k.pengirim && !f.status) {
+                // Dicatat sebagai cek sumber dulu, lalu file dari nomor ini dihapus
+                if (!await periksa(f.id, 'sumber')) return;
+                k.cek[f.id].sumber = true;
+                if (!await putuskan(f.id, 'delete')) return;
+                setelahFileNomorBaru();   // tidak ditunggu
+            }
+            x.diblokir = true;
+            gambar();
+            fokus('.hz-kembali');
+            toast(T().diblokir);
+            suara(T().diblokir);
+        },
+        keluar() { return masukinHp(); }
     };
 
     function jalankan(nama, id) {
-        if (aksi[nama]) withGameLock(async () => { await aksi[nama](id); });
+        if (!aksi[nama] || k.selesai) return;
+        // Masukin HP menunggu dialog pemain, jadi tidak memegang kunci permintaan server
+        if (nama === 'keluar') return aksi.keluar();
+        withGameLock(async () => { await aksi[nama](id); });
     }
 
     return { mulai };

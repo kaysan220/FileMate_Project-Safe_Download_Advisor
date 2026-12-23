@@ -139,6 +139,64 @@ const TAMPILAN_SEMENTARA = {
         }
     },
 
+    // HP di halte (workspace_chat.js)
+    halte: {
+        jam: '16.10',
+        busMenit: 3,
+        bus: n => `Bus · ${n} menit lagi`,
+        app: { pesan: 'Pesan', kontak: 'Kontak', telepon: 'Telepon' },
+        tersimpan: ['rina', 'keluarga', 'ibu'],
+        bukanKontak: 'Bukan kontak',
+        diKontak: 'Tersimpan di kontak',
+        mengirimFile: 'Mengirim file',
+        kontak: [
+            { nama: 'Ibu', isi: 'Tersimpan' },
+            { nama: 'Rina', isi: '+62 812-xxxx-2233 · 2 grup yang sama' },
+            { nama: 'Grup Keluarga', isi: '12 anggota' }
+        ],
+        telepon: [{ id: 'rina', nama: 'Rina', pilihan: 0 }],
+        memanggil: 'Memanggil',
+        tutupTelepon: 'Tutup',
+        infoKontak: 'Info kontak',
+        infoFile: 'Info file',
+        // Balasan blokir sama untuk nomor mana pun, tanpa menyebut file berbahaya
+        blokir: 'Blokir & laporkan',
+        diblokir: 'Nomor diblokir dan dilaporkan',
+        sudahDiblokir: 'Kamu memblokir nomor ini',
+        dihapus: 'File dihapus dari chat ini.',
+        undangan: { judul: 'Undangan Pernikahan', nama: 'Rina & Dimas', isi: 'Sabtu, 10.00 · Gedung Serbaguna Melati' },
+        pasang: {
+            judul: 'Pasang aplikasi ini?',
+            teks: 'Aplikasi ini berasal dari luar toko aplikasi resmi dan meminta izin membaca SMS dan kontak.',
+            batal: 'Batal', ya: 'Pasang'
+        },
+        memasang: 'Memasang...',
+        akibat: {
+            kontak: 'ibu',
+            banner: 'Akun chat kamu masuk di perangkat lain',
+            pesan: [
+                { saya: true, teks: 'Ma, aku lagi butuh transfer 2 juta sekarang. Nanti aku ganti ya' },
+                { teks: 'Nak, ini beneran kamu? Kok tumben' },
+                { teks: 'Ibu telepon nggak diangkat' }
+            ]
+        },
+        tagih: 'Undangannya udah dibuka belum? Dibuka sekarang ya',
+        // Dikirim Rina setelah file dari nomor baru diputuskan (jawaban server sudah diterima)
+        rinaPeringatan: ['Eh, ada yang pakai namaku buat nyebar undangan palsu. Jangan dibuka ya!', 'Yang asli ini'],
+        rinaMakasih: 'Makasih udah nanya dulu ya. Aku ingetin yang lain juga',
+        rinaTanya: ['Undangannya udah kamu lihat?', 'Kalau belum sempat, acaranya Sabtu jam 10 di Gedung Serbaguna ya'],
+        catatanJudul: 'Catatan temuan',
+        catatanKosong: 'Belum ada temuan.',
+        keluar: 'Masukin HP',
+        busDatang: 'Bus datang',
+        penutup: {
+            lanjut: 'Lanjut ke malam',
+            bahaya: 'Undangan itu sempat dipasang.',
+            awal: 'Kamu naik bus lebih dulu.',
+            belum: 'file belum kamu putuskan, dan dicatat "belum diperiksa".'
+        }
+    },
+
     penutupHari: {
         tanda: 'Tanda yang kamu cek',
         tanpaKode: 'belum bisa dibuktikan, nggak ada kode resmi',

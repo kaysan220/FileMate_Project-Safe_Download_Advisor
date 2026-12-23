@@ -60,6 +60,7 @@ const WorkspaceEmail = (() => {
         el('wsKasus').textContent = `Kasus ${nomor} dari ${total}`;
         el('wsSkor').textContent = `Skor ${currentScore}`;
         el('workspacePanel').classList.add('ws-baru');
+        aturLatar('kerja-email');
         layar().innerHTML = `
             <div class="kz">
                 <img class="kz-latar" src="${ASET}kantor_wide.png" alt="">
@@ -289,7 +290,7 @@ const WorkspaceEmail = (() => {
             if (k.selesai) return;
             s.segar = true;
             const hari = (k.w.waktu || '').split(',')[0];
-            el('wsWaktu').textContent = hari ? `${hari}, ${s.jam}` : s.jam;
+            aturJamHud(hari ? `${hari}, ${s.jam}` : s.jam);
             suara(`Email baru dari ${s.nama}: ${s.subjek}`);
             if (k.app === 'email' && !k.akibat) {
                 const f = document.activeElement;
@@ -305,6 +306,7 @@ const WorkspaceEmail = (() => {
         k.akibat = { nama: (f.bukti && f.bukti.real_name) || f.shownName, pesan: [] };
         k.app = 'pesan';
         gambar();
+        el('kzLayar').classList.add('kedip');
         suara(`${k.akibat.nama} ${T().akibat.banner}`);
         for (const p of T().akibat.pesan) {
             await tunggu(1600);
@@ -328,7 +330,8 @@ const WorkspaceEmail = (() => {
         k.selesai = true;
         nomorMain++;   // pesan dan email yang masih tertunda dibatalkan
         belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
-        el('wsWaktu').textContent = T().rapat.waktu;
+        aturJamHud(T().rapat.waktu);
+        aturLatar('keluar-email');
         layar().innerHTML = `<div class="kz kz-rapat">
             <img class="kz-latar-penuh" src="${ASET}kantor_wide.png" alt="Kantor, jam 10.00">
             <p class="kz-jam" role="status">${escapeHTML(T().rapat.chip)}</p></div>`;

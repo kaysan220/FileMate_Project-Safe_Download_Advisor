@@ -2,33 +2,35 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <script>try{var t=localStorage.getItem('filemate_theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
     <title>Lab Simulasi — FileMate</title>
     <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
     <link rel="stylesheet" href="../tampilan/css/base.css?v=13">
     <link rel="stylesheet" href="../tampilan/css/components.css?v=12">
-    <link rel="stylesheet" href="../tampilan/css/pages.css?v=27">
-    <link rel="stylesheet" href="../tampilan/css/workspace_chat.css?v=6">
-    <link rel="stylesheet" href="../tampilan/css/workspace_email.css?v=10">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=28">
+    <link rel="stylesheet" href="../tampilan/css/workspace_chat.css?v=9">
+    <link rel="stylesheet" href="../tampilan/css/workspace_email.css?v=11">
     <link rel="stylesheet" href="../tampilan/css/workspace_browser.css?v=2">
-    <link rel="stylesheet" href="../tampilan/css/peta.css?v=4">
+    <link rel="stylesheet" href="../tampilan/css/peta.css?v=10">
 </head>
 <body class="halaman-sim">
 
-    <main class="sim" id="sim" data-layar="nama">
-        <div class="panggung" id="panggung">
+    <main class="sim" id="sim" data-layar="nama" data-latar="polos">
+        <div class="sim-latar" aria-hidden="true"></div>
 
-            <header class="sim-hud" id="simHud">
-                <p class="hud-tempat"><span id="wsWaktu"></span><span id="hudTempat"></span></p>
-                <ol class="hud-hari" id="hudHari" aria-label="Bagian hari"></ol>
-                <div class="hud-kanan">
-                    <span class="sr-only" id="wsKasus"></span>
-                    <strong class="sr-only" id="wsSkor" aria-live="polite">Skor 100</strong>
-                    <button type="button" class="hud-tombol" id="tombolPetunjuk" onclick="showHint()">Petunjuk <span class="hud-kecil">(−5)</span></button>
-                    <button type="button" class="hud-tombol" id="tombolKeluar" onclick="bukaKeluarSimulasi()">Keluar</button>
-                </div>
-            </header>
+        <header class="sim-hud" id="simHud">
+            <p class="hud-tempat"><span id="wsWaktu"></span><span id="hudTempat"></span></p>
+            <ol class="hud-hari" id="hudHari" aria-label="Bagian hari"></ol>
+            <div class="hud-kanan">
+                <span class="sr-only" id="wsKasus"></span>
+                <strong class="sr-only" id="wsSkor" aria-live="polite">Skor 100</strong>
+                <button type="button" class="hud-tombol" id="tombolPetunjuk" onclick="showHint()">Petunjuk <span class="hud-kecil">(−5)</span></button>
+                <button type="button" class="hud-tombol" id="tombolKeluar" onclick="bukaKeluarSimulasi()">Keluar</button>
+            </div>
+        </header>
+
+        <div class="panggung" id="panggung">
 
             <section class="layar-nama" id="layarNama" aria-labelledby="namaJudul">
                 <form class="kartu-nama" id="formNama" novalidate>
@@ -59,26 +61,22 @@
                 <div class="peta" id="wsPeta"></div>
                 <div class="ws-layar" id="wsLayar"></div>
                 <div class="ws-kerja">
-                    <div class="ws-label" id="wsLabel">HP kamu</div>
-                    <div class="hp" id="wsHp">
-                        <div class="hp-atas" id="wsAtas"></div>
-                        <div class="hp-isi" id="wsIsi" tabindex="-1"></div>
-                        <div class="hp-bawah" id="wsBawah"></div>
-                    </div>
+                    <div class="ws-label" id="wsLabel"></div>
                     <div class="laptop" id="wsLaptop"></div>
                     <div class="penutup" id="wsPenutup"></div>
                 </div>
                 <div class="ws-suara" id="wsSuara" aria-live="polite"></div>
             </section>
 
-            <div class="sim-dialog-latar" id="dialogKeluar" hidden>
-                <div class="sim-dialog" role="alertdialog" aria-modal="true" aria-labelledby="keluarJudul" aria-describedby="keluarTeks">
-                    <h2 id="keluarJudul"></h2>
-                    <p id="keluarTeks"></p>
-                    <div class="sim-dialog-aksi">
-                        <button type="button" class="btn btn-ghost" data-pilih="batal"></button>
-                        <button type="button" class="btn btn-primary" data-pilih="ya"></button>
-                    </div>
+        </div>
+
+        <div class="sim-dialog-latar" id="dialogKeluar" hidden>
+            <div class="sim-dialog" role="alertdialog" aria-modal="true" aria-labelledby="keluarJudul" aria-describedby="keluarTeks">
+                <h2 id="keluarJudul"></h2>
+                <p id="keluarTeks"></p>
+                <div class="sim-dialog-aksi">
+                    <button type="button" class="btn btn-ghost" data-pilih="batal"></button>
+                    <button type="button" class="btn btn-primary" data-pilih="ya"></button>
                 </div>
             </div>
         </div>
@@ -106,11 +104,11 @@
 
     <script src="../tampilan/js/api.js?v=9"></script>
     <script src="../tampilan/js/common.js?v=15"></script>
-    <script src="../tampilan/js/data_tampilan_sementara.js?v=2"></script>
-    <script src="../tampilan/js/peta.js?v=3"></script>
-    <script src="../tampilan/js/workspace_chat.js?v=8"></script>
-    <script src="../tampilan/js/workspace_email.js?v=6"></script>
+    <script src="../tampilan/js/data_tampilan_sementara.js?v=3"></script>
+    <script src="../tampilan/js/peta.js?v=4"></script>
+    <script src="../tampilan/js/workspace_chat.js?v=11"></script>
+    <script src="../tampilan/js/workspace_email.js?v=8"></script>
     <script src="../tampilan/js/workspace_browser.js?v=5"></script>
-    <script src="../tampilan/js/game.js?v=22"></script>
+    <script src="../tampilan/js/game.js?v=24"></script>
 </body>
 </html>

@@ -13,6 +13,7 @@ const Peta = (() => {
     const KUNCI_PETUNJUK = 'filemate_petunjuk_peta';
 
     let buka = null;   // membuka workspace kasus yang sedang tampil
+    let jenis = '';
     let sedangMasuk = false;
     let temuan = [];   // teks gelembung yang sudah dibaca, masuk ke Catatan temuan
     const el = id => document.getElementById(id);
@@ -42,7 +43,9 @@ const Peta = (() => {
     function tampilkan(kasus, nomor, semuaKasus, bukaWorkspace) {
         const t = TAMPILAN_SEMENTARA.tempat[kasus.workspace.jenis];
         buka = bukaWorkspace;
+        jenis = kasus.workspace.jenis;
         sedangMasuk = false;
+        aturLatar(`peta-${jenis}`);
         temuan = [];
         aturHud(t);
         el('wsKasus').textContent = `Kasus ${nomor} dari ${semuaKasus.length}`;
