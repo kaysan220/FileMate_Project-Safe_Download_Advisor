@@ -150,7 +150,21 @@ document.addEventListener('keydown', (e) => {
 // Tanda per aturan dari server, dipakai penutup kasus dan halaman hasil
 const NAMA_TANDA = { sumber: 'Sumber', jenis: 'Jenis file', checksum: 'Kode file' };
 
+// Bagian besar bertanda data-muncul tampil sekali saat pertama kali digulir ke layar
+function initMunculGulir() {
+    const daftar = document.querySelectorAll('[data-muncul]');
+    if (!daftar.length || !('IntersectionObserver' in window)
+        || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const pengamat = new IntersectionObserver(entri => entri.forEach(e => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('scroll-reveal-visible');
+        pengamat.unobserve(e.target);
+    }), { rootMargin: '0px 0px -10% 0px' });
+    daftar.forEach(el => { el.classList.add('scroll-reveal-init'); pengamat.observe(el); });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    initMunculGulir();
     initTheme();
     guardNavbarOnPlay();
 });

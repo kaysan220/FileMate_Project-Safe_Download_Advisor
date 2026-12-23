@@ -20,6 +20,27 @@ const STATUS_TANDA = {
 
 const LABEL_LEVEL = { rendah: 'Rendah', sedang: 'Sedang', tinggi: 'Tinggi' };
 
+const LANGKAH_PROSES = {
+    file: ['Membaca isi file…', 'Cek ekstensi asli…', 'Cek sumber…'],
+    link: ['Membaca alamat…', 'Cek umur domain…', 'Cek sumber…']
+};
+const JEDA_LANGKAH = 350;
+
+// Langkah pengecekan tampil berurutan sebelum hasil; dilewati kalau gerakan dikurangi
+function jalankanProses(kotak, langkah, lalu) {
+    if (kotak.dataset.proses) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { lalu(); return; }
+    kotak.dataset.proses = '1';
+    kotak.innerHTML = `<ol class="proses-cek">${langkah.map(t => `<li>${escapeHTML(t)}</li>`).join('')}</ol>`;
+    kotak.hidden = false;
+    setTimeout(() => {
+        kotak.hidden = true;
+        kotak.innerHTML = '';
+        delete kotak.dataset.proses;
+        lalu();
+    }, langkah.length * JEDA_LANGKAH + 300);
+}
+
 const CONTOH_FILE = {
     undangan: {
         nama: 'Undangan_Pernikahan.pdf', ukuran: '5,1 MB', kode: 'APK', bahaya: true,
@@ -366,9 +387,12 @@ function lihatHasilFile(e) {
     e.preventDefault();
     if (!fileSekarang) return;
     if (fileSekarang.contoh) {
-        $('fileLangkah3').innerHTML = renderHasil(CONTOH_FILE[fileSekarang.contoh].hasil, true);
-        setLangkah('langkahFile', 3);
-        tampilkanBagian(BAGIAN_FILE, 'fileLangkah3');
+        const hasil = CONTOH_FILE[fileSekarang.contoh].hasil;
+        jalankanProses($('fileCatatanHasil'), LANGKAH_PROSES.file, () => {
+            $('fileLangkah3').innerHTML = renderHasil(hasil, true);
+            setLangkah('langkahFile', 3);
+            tampilkanBagian(BAGIAN_FILE, 'fileLangkah3');
+        });
         return;
     }
     tampilkanCatatanFileSungguhan();
@@ -470,9 +494,12 @@ function lihatHasilLink(e) {
         return;
     }
     if (contohLinkAktif && contohLinkAktif === host) {
-        $('linkLangkah3').innerHTML = renderHasil(CONTOH_LINK[host].hasil, true);
-        setLangkah('langkahLink', 3);
-        tampilkanBagian(BAGIAN_LINK, 'linkLangkah3');
+        box.hidden = true;
+        jalankanProses(box, LANGKAH_PROSES.link, () => {
+            $('linkLangkah3').innerHTML = renderHasil(CONTOH_LINK[host].hasil, true);
+            setLangkah('langkahLink', 3);
+            tampilkanBagian(BAGIAN_LINK, 'linkLangkah3');
+        });
         return;
     }
     box.innerHTML = `<p><strong>Penilaian link sedang disiapkan.</strong> Yang nanti dicek cuma alamat <span class="mono">${escapeHTML(host)}</span>, link-nya nggak dibuka. Sementara ini, coba contoh di bawah.</p>`;

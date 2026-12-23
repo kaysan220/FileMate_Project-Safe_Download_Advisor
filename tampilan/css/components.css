@@ -22,8 +22,10 @@
     gap: 8px;
     text-decoration: none;
     white-space: nowrap;
-    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
 }
+
+.btn:active:not(:disabled), .tombol-tutup:active { transform: scale(0.97); }
 
 .btn-primary {
     background: var(--accent);
@@ -207,6 +209,7 @@
     border: none;
     border-radius: 50%;
     cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
 .tombol-tutup:hover {

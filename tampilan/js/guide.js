@@ -257,9 +257,13 @@ function tampilkanBagian(id) {
     const tata = document.getElementById('panduanTata');
     if (!tata) return;
     const semua = tata.classList.contains('tampil-semua');
+    const gerak = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.querySelectorAll('.bagian-panduan').forEach(b => {
-        if (semua || b.id === id) b.removeAttribute('hidden');
-        else b.setAttribute('hidden', 'until-found');
+        if (semua || b.id === id) {
+            const baru = b.hasAttribute('hidden');
+            b.removeAttribute('hidden');
+            if (baru && !semua && gerak) b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+        } else b.setAttribute('hidden', 'until-found');
     });
     document.querySelectorAll('.isi-panduan a[data-bagian]').forEach(a => {
         if (a.dataset.bagian === id) a.setAttribute('aria-current', 'location');
