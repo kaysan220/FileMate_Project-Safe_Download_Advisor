@@ -30,6 +30,11 @@ function setSaveStatusText(teks) {
     if (el) el.textContent = teks;
 }
 
+function tampilkanTercatat() {
+    const el = document.getElementById('saveStatusText');
+    if (el) el.innerHTML = `Tercatat sebagai ${escapeHTML(namaPapanPeringkat())} · <a href="index.html#peringkat">Lihat di papan peringkat</a>`;
+}
+
 function showResultUnavailable(pesan) {
     document.getElementById('displayScore').textContent = '– / 100';
     const info = document.getElementById('hasilPesan');
@@ -51,7 +56,7 @@ async function saveScoreToLeaderboard() {
             currentMaskedUser = hasil.body.data.masked_name || currentMaskedUser;
             currentParticipantCode = hasil.body.data.participant_code || currentParticipantCode;
         }
-        setSaveStatusText(`Skormu tercatat di papan peringkat sebagai ${namaPapanPeringkat()}.`);
+        tampilkanTercatat();
         return;
     }
     scoreSaveStatus = 'failed';
@@ -182,7 +187,7 @@ async function initResultPage() {
 
     if (r.saved) {
         scoreSaveStatus = 'saved';
-        setSaveStatusText(`Skormu tercatat di papan peringkat sebagai ${namaPapanPeringkat()}.`);
+        tampilkanTercatat();
     } else {
         setSaveStatusText('Menyimpan skor ke papan peringkat...');
         await saveScoreToLeaderboard();
@@ -192,14 +197,13 @@ async function initResultPage() {
 function tandaiMasukanTerkirim() {
     feedbackAlreadySent = true;
     const btn = document.getElementById('btnOpenFeedback');
-    if (btn) btn.textContent = 'Masukan terkirim';
+    if (!btn) return;
+    btn.textContent = 'Masukan terkirim';
+    btn.disabled = true;
 }
 
 function openFeedbackModalManual() {
-    if (feedbackAlreadySent) {
-        showToastNotification(`<strong class="toast-judul aman">Terima kasih! Masukanmu untuk sesi ini sudah kami terima.</strong>`);
-        return;
-    }
+    if (feedbackAlreadySent) return;
     document.getElementById('modalTitle').textContent = 'Beri masukan';
     const statusSkor = scoreSaveStatus === 'saved'
         ? `Skormu (${finalSessionScore}) sudah tercatat.`
@@ -227,7 +231,9 @@ function openFeedbackModalManual() {
 function tutupMasukan() {
     closeModal();
     const btn = document.getElementById('btnOpenFeedback');
-    if (btn) btn.focus();
+    // Tombol masukan sudah mati setelah terkirim, jadi fokus pindah ke Main lagi
+    const tujuan = btn && !btn.disabled ? btn : document.getElementById('btnMainLagi');
+    if (tujuan) tujuan.focus();
 }
 
 // Penghitung karakter masukan: "120 / 300 · sisa 180 karakter"
@@ -256,7 +262,7 @@ async function submitUserFeedback() {
     if (hasil.ok || hasil.status === 409) {
         tandaiMasukanTerkirim();
         tutupMasukan();
-        showToastNotification(`<strong class="toast-judul aman">Terima kasih, masukanmu sudah terkirim.</strong>`);
+        showToastNotification(`<strong class="toast-judul aman">Terima kasih, masukanmu terkirim.</strong>`);
         return;
     }
     // Gagal: modal tetap terbuka agar masukan tidak hilang & bisa dicoba lagi

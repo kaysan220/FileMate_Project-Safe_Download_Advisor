@@ -16,3 +16,5 @@ Semua ilustrasi di peta simulasi FileMate adalah karya orang lain dengan lisensi
 Perubahan yang kami buat: gambar diperkecil, latar dilebarkan dengan warna pinggirnya, HP dipotong dari gambar berisi dua ponsel, latar kamar diberi lapisan gelap untuk suasana malam, dinding kamar malam (kamar_malam.svg) dibuat dari latar kamar dengan orangnya dihapus dan warna jendela diubah, dan warna kulit tangan pemegang HP diubah. Versi SVG diekspor dari file Figma FileMate.
 
 CC0 tidak mewajibkan kredit. Daftar ini dibuat supaya sumber setiap aset mudah dicek.
+
+Catatan: strip kiri `kantor_wide.png` dan `halte_wide.png` sudah disesuaikan warnanya supaya tidak ada garis sambungan saat latar dilebarkan. Isi gambar tidak diubah.
