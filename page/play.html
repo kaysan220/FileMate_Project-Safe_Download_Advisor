@@ -8,106 +8,89 @@
     <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
     <link rel="stylesheet" href="../tampilan/css/base.css?v=13">
     <link rel="stylesheet" href="../tampilan/css/components.css?v=12">
-    <link rel="stylesheet" href="../tampilan/css/pages.css?v=26">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=27">
     <link rel="stylesheet" href="../tampilan/css/workspace_chat.css?v=6">
     <link rel="stylesheet" href="../tampilan/css/workspace_email.css?v=6">
     <link rel="stylesheet" href="../tampilan/css/workspace_browser.css?v=2">
-    <link rel="stylesheet" href="../tampilan/css/peta.css?v=2">
+    <link rel="stylesheet" href="../tampilan/css/peta.css?v=3">
 </head>
-<body>
+<body class="halaman-sim">
 
-    <nav class="navbar" aria-label="Navigasi utama">
-        <a href="index.html" class="filemate-logo" aria-label="FileMate, Safe Download Advisor. Ke beranda">
-            <img src="../tampilan/aset/logo/logo-transparency.png" alt="" class="logo-img" width="149" height="178">
-            <span class="logo-teks" aria-hidden="true"><span class="logo-nama">File<span>Mate</span></span><span class="logo-sub">Safe Download Advisor</span></span>
-        </a>
-        <div class="nav-actions">
-            <a href="index.html" class="nav-link">Beranda</a>
-            <a href="play.html" class="nav-link" aria-current="page">Lab Simulasi</a>
-            <a href="guide.html" class="nav-link">Panduan</a>
-            <button type="button" class="nav-link" onclick="openTeamCredits()">Tim Satgas</button>
-            <button type="button" class="tombol-tema" id="themeToggle" onclick="toggleTheme()">Terang</button>
+    <main class="sim" id="sim" data-layar="nama">
+        <div class="panggung" id="panggung">
+
+            <header class="sim-hud" id="simHud">
+                <p class="hud-tempat"><span id="wsWaktu"></span><span id="hudTempat"></span></p>
+                <ol class="hud-hari" id="hudHari" aria-label="Bagian hari"></ol>
+                <div class="hud-kanan">
+                    <span class="sr-only" id="wsKasus"></span>
+                    <strong class="sr-only" id="wsSkor" aria-live="polite">Skor 100</strong>
+                    <button type="button" class="hud-tombol" id="tombolPetunjuk" onclick="showHint()">Petunjuk <span class="hud-kecil">(−5)</span></button>
+                    <button type="button" class="hud-tombol" id="tombolKeluar" onclick="bukaKeluarSimulasi()">Keluar</button>
+                </div>
+            </header>
+
+            <section class="layar-nama" id="layarNama" aria-labelledby="namaJudul">
+                <form class="kartu-nama" id="formNama" novalidate>
+                    <h1 id="namaJudul"></h1>
+                    <p class="nama-teks" id="namaTeks"></p>
+                    <label for="startAgentInput" id="namaLabel"></label>
+                    <input type="text" id="startAgentInput" maxlength="18" autocomplete="off" spellcheck="false" aria-describedby="namaPetunjuk startAgentError">
+                    <p class="nama-petunjuk" id="namaPetunjuk"></p>
+                    <dl class="nama-pratinjau">
+                        <div><dt id="namaDisimpan"></dt><dd id="liveMaskedPreview">A****M</dd></div>
+                        <div><dt id="namaPeringkat"></dt><dd id="nextParticipantCode">…</dd></div>
+                    </dl>
+                    <p class="nama-catatan" id="namaCatatan"></p>
+                    <p class="nama-galat" id="startAgentError" role="alert"></p>
+                    <div class="nama-aksi">
+                        <a href="index.html" class="btn btn-ghost" id="namaKembali" onclick="isNavigatingIntentionally = true;"></a>
+                        <button type="submit" class="btn btn-primary" id="btnStartAgent"></button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="layar-prolog" id="layarProlog" aria-label="Prolog" aria-live="polite">
+                <div class="prolog-adegan" id="prologAdegan"></div>
+                <button type="button" class="tombol-lewati" id="tombolLewati"></button>
+            </section>
+
+            <section id="workspacePanel" aria-label="Simulasi">
+                <div class="peta" id="wsPeta"></div>
+                <div class="ws-kerja">
+                    <div class="ws-label" id="wsLabel">HP kamu</div>
+                    <div class="hp" id="wsHp">
+                        <div class="hp-atas" id="wsAtas"></div>
+                        <div class="hp-isi" id="wsIsi" tabindex="-1"></div>
+                        <div class="hp-bawah" id="wsBawah"></div>
+                    </div>
+                    <div class="laptop" id="wsLaptop"></div>
+                    <div class="penutup" id="wsPenutup"></div>
+                </div>
+                <div class="ws-suara" id="wsSuara" aria-live="polite"></div>
+            </section>
+
+            <div class="sim-dialog-latar" id="dialogKeluar" hidden>
+                <div class="sim-dialog" role="alertdialog" aria-modal="true" aria-labelledby="keluarJudul" aria-describedby="keluarTeks">
+                    <h2 id="keluarJudul"></h2>
+                    <p id="keluarTeks"></p>
+                    <div class="sim-dialog-aksi">
+                        <button type="button" class="btn btn-ghost" data-pilih="batal"></button>
+                        <button type="button" class="btn btn-primary" data-pilih="ya"></button>
+                    </div>
+                </div>
+            </div>
         </div>
-    </nav>
 
-    <main class="container">
-        
-        <div class="panel" id="statusPanel" style="padding: 14px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-            <div style="display: flex; gap: 24px; align-items: center; flex-wrap: wrap;">
-                <div>
-                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">AGEN BERTUGAS</span>
-                    <strong id="agentNameIndicator" class="mono" style="color: var(--safe);">MENUNGGU...</strong>
-                </div>
-                <div>
-                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">TAHAP SIMULASI</span>
-                    <strong id="stageIndicator" style="color: var(--accent);">Kasus 1 dari 3</strong>
-                </div>
-                <div>
-                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">SKOR KETELITIAN</span>
-                    <strong id="scoreIndicator" class="mono">100 Pts</strong>
-                </div>
-                <div>
-                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">WAKTU</span>
-                    <strong id="timerIndicator" class="mono">00:00</strong>
-                </div>
-            </div>
-            <div>
-                <button class="btn btn-ghost btn-sm" onclick="showHint()">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
-                    Butuh Petunjuk Analis? (-5 Pts)
-                </button>
-            </div>
-        </div>
-
-        <section id="workspacePanel" aria-label="Simulasi">
-            <div class="ws-bar">
-                <span id="wsWaktu"></span>
-                <span id="wsKasus"></span>
-                <strong id="wsSkor">Skor 100</strong>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="showHint()">Petunjuk (skor -5)</button>
-            </div>
-            <div class="peta" id="wsPeta"></div>
-            <div class="ws-label" id="wsLabel">HP kamu</div>
-            <div class="hp" id="wsHp">
-                <div class="hp-atas" id="wsAtas"></div>
-                <div class="hp-isi" id="wsIsi" tabindex="-1"></div>
-                <div class="hp-bawah" id="wsBawah"></div>
-            </div>
-            <div class="laptop" id="wsLaptop"></div>
-            <div class="ws-suara" id="wsSuara" aria-live="polite"></div>
-            <div class="penutup" id="wsPenutup"></div>
+        <section class="layar-putar" id="layarPutar" aria-labelledby="putarJudul">
+            <svg class="ikon-putar" width="96" height="96" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+                <rect x="30" y="14" width="36" height="64" rx="7" stroke="currentColor" stroke-width="3" opacity="0.35"/>
+                <rect x="16" y="30" width="64" height="36" rx="7" stroke="currentColor" stroke-width="3"/>
+            </svg>
+            <h1 id="putarJudul"></h1>
+            <p id="putarTeks"></p>
+            <button type="button" class="btn btn-primary" id="tombolPutar"></button>
         </section>
-
-        <div class="panel" id="sandboxPanel">
-            <h2 id="caseTitle" style="font-size: 1.35rem;"></h2>
-            <p id="caseStory" style="color: var(--text-secondary); font-size: 0.92rem; margin-top: 6px;"></p>
-
-            <div id="officialHashBox" style="display: none; margin-top: 14px; padding: 12px 16px; background: var(--bg-subtle); border-left: 3px solid var(--accent); border-radius: 6px;">
-                <span style="font-size: 0.8rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-                    Checksum SHA-256 Resmi dari Website Developer:
-                </span>
-                <div id="officialHashValue" class="mono" style="font-size: 0.84rem; margin-top: 4px; word-break: break-all; font-weight: 600;"></div>
-            </div>
-
-            <div class="explorer-frame">
-                <div class="explorer-header">
-                    <span class="mono" id="folderPath" style="display: inline-flex; align-items: center; gap: 6px;"></span>
-                    <span>Periksa dengan <strong>X-Ray / SHA-256</strong> lalu pilih <strong>Buka File</strong> atau <strong>Hapus File</strong></span>
-                </div>
-                <div id="fileRowsContainer"></div>
-            </div>
-
-            <div class="feedback-drawer" id="feedbackDrawer"></div>
-
-            <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center;">
-                <span id="progressStatus" style="font-size: 0.85rem; color: var(--text-muted);"></span>
-                <button class="btn btn-primary" id="btnNextStage" onclick="nextScenario()">
-                    Lanjut ke Kasus Berikutnya &rarr;
-                </button>
-            </div>
-        </div>
-
     </main>
 
     <div class="modal-backdrop" id="modalBackdrop">
@@ -120,20 +103,13 @@
         </div>
     </div>
 
-    <footer class="site-footer">
-        <span>Dikembangkan oleh Tim Satgas Salah Download · Polibatam</span>
-        <button type="button" class="link-tim" onclick="openTeamCredits()">Lihat profil tim</button>
-    </footer>
-
-    <script src="../tampilan/js/team_data.js?v=2"></script>
     <script src="../tampilan/js/api.js?v=9"></script>
     <script src="../tampilan/js/common.js?v=15"></script>
-    <script src="../tampilan/js/forensic_desk.js?v=1"></script>
-    <script src="../tampilan/js/peta.js?v=1"></script>
+    <script src="../tampilan/js/data_tampilan_sementara.js?v=1"></script>
+    <script src="../tampilan/js/peta.js?v=2"></script>
     <script src="../tampilan/js/workspace_chat.js?v=8"></script>
     <script src="../tampilan/js/workspace_email.js?v=5"></script>
     <script src="../tampilan/js/workspace_browser.js?v=5"></script>
-    <script src="../tampilan/js/game.js?v=20"></script>
-    <script src="../tampilan/js/admin.js?v=15"></script>
+    <script src="../tampilan/js/game.js?v=21"></script>
 </body>
 </html>

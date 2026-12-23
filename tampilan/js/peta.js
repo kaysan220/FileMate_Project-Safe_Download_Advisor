@@ -4,58 +4,45 @@
    workspace yang sudah ada; benda lain hanya menampilkan gelembung
    teks tanpa skor dan tanpa request ke server.
    Posisi diambil dari frame Figma 960 x 540, ditulis dalam persen.
-   Memakai dari common.js: escapeHTML. Dari game.js: currentScore.
+   Memakai dari common.js: escapeHTML. Dari game.js: currentScore, aturHud.
+   Teks dan posisi: TAMPILAN_SEMENTARA.tempat (data_tampilan_sementara.js).
    ========================================================= */
 const Peta = (() => {
     const ASET = '../tampilan/aset/peta/';
     const LEBAR = 960, TINGGI = 540;
-
-    const TEMPAT = {
-        email: {
-            nama: 'Kantor', latar: 'kantor_wide.png',
-            tugas: 'Rapikan berkas sebelum rapat jam 10. Laptop kamu ada notifikasi baru.',
-            perangkat: { label: 'Buka laptop kerja', kotak: [495, 170, 145, 105], titik: [632, 163] },
-            benda: [
-                { label: 'Pintu ruang Bu Dewi', kotak: [326, 100, 170, 318], teks: 'Papan di pintu: Ruang Dewi Lestari · dewi@sinarjaya.example' },
-                { label: 'Rak map SOP', kotak: [684, 92, 72, 72], teks: 'Map SOP: Email aneh? Lapor IT di ekstensi 112.' }
-            ]
-        },
-        chat: {
-            nama: 'Halte', latar: 'halte_wide.png',
-            tugas: 'HP kamu bergetar. Ada pesan dari nomor yang nggak tersimpan.',
-            gambar: [{ src: 'hp.png', kotak: [476, 276, 26, 46] }],
-            perangkat: { label: 'Buka HP kamu', kotak: [466, 268, 46, 62], titik: [498, 262] },
-            benda: [
-                { label: 'Papan jadwal bus', kotak: [298, 56, 80, 72], teks: 'Jadwal: bus datang 5 menit lagi.' }
-            ]
-        },
-        browser: {
-            nama: 'Kamar', latar: 'kamar_wide.png', malam: true,
-            tugas: 'Kamu mau edit video liburan, tapi aplikasinya berbayar.',
-            gambar: [
-                { src: 'catatan.png', kotak: [602, 404, 48, 40] },
-                { src: 'catatan.png', kotak: [562, 142, 136, 113], isi: '<strong>Channel kamu</strong><span>1.204 subscriber</span>' },
-                { src: 'laptop.png', kotak: [418, 270, 140, 120] }
-            ],
-            perangkat: { label: 'Buka laptop pribadi', kotak: [410, 262, 156, 136], titik: [552, 258] },
-            benda: [
-                { label: 'Poster channel', kotak: [562, 142, 136, 106], teks: 'Channel kamu: 1.204 subscriber.' },
-                { label: 'Catatan di kasur', kotak: [592, 402, 66, 38], teks: 'Langganan EditVideo Pro: Rp99.000 per tahun.' }
-            ]
-        }
-    };
+    const KUNCI_PETUNJUK = 'filemate_petunjuk_peta';
 
     let buka = null;   // membuka workspace kasus yang sedang tampil
+    let sedangMasuk = false;
     const el = id => document.getElementById(id);
     const persen = (n, total) => `${(n / total * 100).toFixed(3)}%`;
     const posisi = ([x, y, w, h]) =>
         `left:${persen(x, LEBAR)};top:${persen(y, TINGGI)};width:${persen(w, LEBAR)};height:${persen(h, TINGGI)}`;
+    const titik = ([x, y]) => `<img class="peta-titik" src="${ASET}titik.svg" alt="" style="left:${persen(x, LEBAR)};top:${persen(y, TINGGI)}">`;
+    const gerakDikurangi = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function gambarBenda(g) {
+        const [, , w, h] = g.kotak;
+        // Diputar 90°: gambar asli tegak, jadi lebar dan tingginya ditukar di dalam kotak yang sudah mendatar
+        const isiGambar = g.putar === 90
+            ? `<img src="${ASET}${g.src}" alt="" style="position:absolute;left:50%;top:50%;width:${(h / w * 100).toFixed(2)}%;height:${(w / h * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(90deg)">`
+            : `<img src="${ASET}${g.src}" alt=""${g.putar ? ` style="transform:rotate(${g.putar}deg)"` : ''}>`;
+        const isi = g.isi ? `<p><strong>${escapeHTML(g.isi[0])}</strong><span>${escapeHTML(g.isi[1])}</span></p>` : '';
+        return `<div class="peta-benda" style="${posisi(g.kotak)}">${isiGambar}${isi}</div>`;
+    }
+
+    function layarMini(l) {
+        if (!l) return '';
+        const ikon = `<ul class="mini-ikon">${l.ikon.map(n => `<li><i aria-hidden="true"></i>${escapeHTML(n)}</li>`).join('')}</ul>`;
+        const atas = l.jam ? `<p class="mini-status">${escapeHTML(l.jam)}</p><p class="mini-judul">${escapeHTML(l.judul)}</p>` : '';
+        return `<div class="peta-layar${l.jam ? ' hp-mini' : ''}" style="${posisi(l.kotak)}" aria-hidden="true">${atas}${ikon}</div>`;
+    }
 
     function tampilkan(kasus, nomor, semuaKasus, bukaWorkspace) {
-        const t = TEMPAT[kasus.workspace.jenis];
+        const t = TAMPILAN_SEMENTARA.tempat[kasus.workspace.jenis];
         buka = bukaWorkspace;
-        const waktu = kasus.workspace.waktu || '';
-        el('wsWaktu').textContent = waktu ? `${waktu} · ${t.nama}` : t.nama;
+        sedangMasuk = false;
+        aturHud(t);
         el('wsKasus').textContent = `Kasus ${nomor} dari ${semuaKasus.length}`;
         el('wsSkor').textContent = `Skor ${currentScore}`;
         el('wsLabel').textContent = '';
@@ -64,24 +51,35 @@ const Peta = (() => {
         const hotspot = (b, i) => `<button type="button" class="peta-hotspot" data-benda="${i}"
             style="${posisi(b.kotak)}" aria-label="${escapeHTML(b.label)}" aria-expanded="false"></button>`;
         const daftarTempat = semuaKasus.map((s, i) => {
-            const nama = TEMPAT[s.workspace.jenis].nama;
+            const nama = TAMPILAN_SEMENTARA.tempat[s.workspace.jenis].nama;
             if (i + 1 < nomor) return `<li><span>${escapeHTML(nama)}</span><small>Selesai</small></li>`;
             if (i + 1 > nomor) return `<li><span>${escapeHTML(nama)}</span><small>Nanti</small></li>`;
             return `<li><button type="button" class="peta-tempat" data-perangkat>
-                <span>${escapeHTML(nama)}</span><small>${escapeHTML(t.perangkat.label)}</small></button></li>`;
+                <span>${escapeHTML(nama)}</span><small>Buka ${escapeHTML(t.perangkat.label.toLowerCase())}</small></button></li>`;
         }).join('');
 
+        let petunjuk = '';
+        try {
+            if (!localStorage.getItem(KUNCI_PETUNJUK)) {
+                const p = TAMPILAN_SEMENTARA.petunjukAwal;
+                petunjuk = `<div class="peta-petunjuk" id="petaPetunjuk" role="note"><strong>${escapeHTML(p.judul)}</strong><span>${escapeHTML(p.teks)}</span></div>`;
+                localStorage.setItem(KUNCI_PETUNJUK, '1');
+            }
+        } catch (e) { /* mode privat: petunjuk tidak ditampilkan */ }
+
         el('wsPeta').innerHTML = `
-            <div class="peta-gambar ${t.malam ? 'malam' : ''}">
+            <div class="peta-gambar ${t.malam ? 'malam' : ''}" id="petaGambar">
                 <img class="peta-latar" src="${ASET}${t.latar}" alt="${escapeHTML(t.nama)}">
-                ${(t.gambar || []).map(g => `<div class="peta-benda" style="${posisi(g.kotak)}">
-                    <img src="${ASET}${g.src}" alt="">${g.isi ? `<p>${g.isi}</p>` : ''}</div>`).join('')}
+                ${t.malam ? '<div class="peta-gelap" aria-hidden="true"></div><div class="peta-meja" aria-hidden="true"></div>' : ''}
+                ${(t.gambar || []).map(gambarBenda).join('')}
+                ${layarMini(t.layar)}
                 ${t.benda.map(hotspot).join('')}
                 <button type="button" class="peta-hotspot" data-perangkat style="${posisi(t.perangkat.kotak)}"
-                    aria-label="${escapeHTML(t.perangkat.label)}, ada notifikasi baru"></button>
-                <img class="peta-titik" src="${ASET}titik.svg" alt=""
-                    style="left:${persen(t.perangkat.titik[0], LEBAR)};top:${persen(t.perangkat.titik[1], TINGGI)}">
+                    aria-label="Buka ${escapeHTML(t.perangkat.label.toLowerCase())}, ada notifikasi baru"></button>
+                ${titik(t.perangkat.titik)}
+                ${t.benda.map(b => titik(b.titik)).join('')}
                 <p class="peta-tugas">${escapeHTML(t.tugas)}</p>
+                ${petunjuk}
                 <div class="peta-gelembung" id="wsGelembung" role="status" hidden></div>
             </div>
             <div class="peta-kecil">
@@ -94,15 +92,16 @@ const Peta = (() => {
             </div>`;
         const wadah = el('wsPeta');
         wadah.onclick = e => {
+            const p = el('petaPetunjuk');
+            if (p) p.remove();
             const t2 = e.target.closest('[data-perangkat], [data-benda]');
             if (!t2) return tutupGelembung();
-            if (t2.hasAttribute('data-perangkat')) return masuk();
+            if (t2.hasAttribute('data-perangkat')) return masuk(t.perangkat.kotak);
             tukarGelembung(t2, t.benda[Number(t2.dataset.benda)]);
         };
         wadah.onkeydown = e => {
             if (e.key === 'Escape' && !el('wsGelembung').hidden) { e.preventDefault(); tutupGelembung(true); }
         };
-        window.scrollTo({ top: el('workspacePanel').offsetTop - 80 });
     }
 
     function tukarGelembung(tombol, benda) {
@@ -135,12 +134,26 @@ const Peta = (() => {
         }
     }
 
-    function masuk() {
-        el('workspacePanel').classList.remove('ws-peta');
-        el('wsPeta').innerHTML = '';
-        buka();
-        const pertama = [...el('workspacePanel').querySelectorAll('.hp [data-aksi], .laptop [data-aksi]')].find(b => b.offsetParent);
-        if (pertama) pertama.focus({ preventScroll: true });
+    // Kamera mendekat ke perangkat, lalu workspace dibuka
+    function masuk(kotak) {
+        if (sedangMasuk) return;
+        sedangMasuk = true;
+        tutupGelembung();
+        const gambar = el('petaGambar');
+        const selesai = () => {
+            el('workspacePanel').classList.remove('ws-peta');
+            el('wsPeta').innerHTML = '';
+            buka();
+            const pertama = [...el('workspacePanel').querySelectorAll('.hp [data-aksi], .laptop [data-aksi]')].find(b => b.offsetParent);
+            if (pertama) pertama.focus({ preventScroll: true });
+        };
+        if (!gambar || !gambar.offsetParent || gerakDikurangi()) return selesai();
+        const [x, y, w, h] = kotak;
+        const skala = Math.min(LEBAR / w, TINGGI / h) * 0.8;
+        gambar.style.transformOrigin = `${persen(x + w / 2, LEBAR)} ${persen(y + h / 2, TINGGI)}`;
+        gambar.classList.add('mendekat');
+        gambar.style.transform = `scale(${skala.toFixed(3)})`;
+        setTimeout(selesai, 480);
     }
 
     return { tampilkan };
