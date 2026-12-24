@@ -1,6 +1,4 @@
-# =====================================================================
-# REPOSITORY FEEDBACK — semua query SQL tabel `feedback`
-# =====================================================================
+# Query SQL tabel feedback.
 from ..common.waktu import cap_waktu
 from ..db import get_db
 

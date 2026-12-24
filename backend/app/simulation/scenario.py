@@ -1,10 +1,4 @@
-# =====================================================================
-# BANK SKENARIO — Tugas Rohit Al Bukhori
-#   - muat_bank()        : membaca skenario.json
-#   - pilih_skenario()   : 1 soal acak per kategori, urutan soal & file diacak
-#   - versi_publik()     : versi skenario untuk browser (TANPA kunci jawaban)
-#   - ringkasan_bank()   : statistik jumlah skenario/file/malware per kategori
-# =====================================================================
+# Bank skenario simulasi.
 import copy
 import json
 import random
@@ -13,6 +7,7 @@ from flask import current_app
 
 
 KATEGORI = ("FATIGUE", "SPOOFING", "HASH")
+# Data rahasia tidak ikut dikirim saat sesi dimulai.
 FIELD_RAHASIA_FILE = ("isMalware", "payloadStatus", "fakta")
 FIELD_RAHASIA_SKENARIO = ("hintText", "goodEnding", "badEnding", "lessonTitle", "lessonBody", "realLifeTip")
 FIELD_RAHASIA_WORKSPACE = ("filePenipu", "fileAsli", "kasusNyata")

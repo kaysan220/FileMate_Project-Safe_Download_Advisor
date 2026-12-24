@@ -225,12 +225,20 @@ AKHIR FUNGSI
 Contoh: `Rohit` → `R****T`, input kosong → `A****M`, `<script>` → `S****T`.
 
 ```text
-FUNGSI sanitasi_teks_csv(teks, max_len = 300) -> teks
-    bersih <- HAPUS karakter < dan > dari teks
-    bersih <- POTONG spasi, lalu AMBIL maksimal max_len karakter
+// Saat menerima feedback: hanya dipotong panjangnya, karakter tidak diubah
+FUNGSI bersihkan_masukan(teks, max_len = 300) -> teks
+    KEMBALIKAN AMBIL maksimal max_len karakter dari teks
+AKHIR FUNGSI
 
-    // Anti CSV Formula Injection: Excel menjalankan sel yang diawali = + - @
-    JIKA bersih tidak kosong DAN karakter pertama ∈ {"=", "+", "-", "@", TAB, CR} MAKA
+// Saat ekspor CSV: database tetap asli, sanitasi dilakukan di sini
+FUNGSI sanitasi_teks_csv(teks, max_len = 300) -> teks
+    bersih <- HAPUS karakter kontrol (kategori Cc) kecuali TAB, CR, LF
+    bersih <- AMBIL maksimal max_len karakter
+
+    // Anti CSV Formula Injection: Excel menjalankan sel yang diawali = + - @ |
+    // Lewati spasi, karakter kontrol, dan karakter format (Cf) untuk mencari karakter pertama.
+    pertama <- karakter bermakna pertama dari bersih, dinormalisasi NFKC
+    JIKA pertama ∈ {"=", "+", "-", "@", "|"} MAKA
         bersih <- "'" + bersih
     AKHIR JIKA
 
@@ -299,8 +307,8 @@ AKHIR FUNGSI
 
 // Rute POST /api/session/<sid>/feedback  {message}
 FUNGSI feedback_sesi(sid, message) -> respons
-    pesan <- sanitasi_teks_csv(message, 300)          // bagian 5
-    JIKA pesan kosong MAKA
+    pesan <- bersihkan_masukan(message, 300)          // bagian 5, disimpan apa adanya
+    JIKA pesan kosong (setelah spasi dibuang) MAKA
         KEMBALIKAN 400 "Pesan masukan tidak boleh kosong."
     AKHIR JIKA
 

@@ -1,9 +1,6 @@
-# =====================================================================
-# TITIK MASUK SERVER FILEMATE (satu-satunya cara menjalankan server)
-#   Pengembangan : python backend/wsgi.py   -> http://127.0.0.1:5000
-#   Produksi     : gunicorn --chdir backend -w 1 --threads 4 -b 127.0.0.1:5000 wsgi:app
-#                  (1 worker karena state sesi simulasi disimpan di memori)
-# =====================================================================
+# Titik masuk server FileMate.
+# Masuk titik untuk menjalankan server FileMate : python backend/wsgi.py
+
 import os
 import sys
 

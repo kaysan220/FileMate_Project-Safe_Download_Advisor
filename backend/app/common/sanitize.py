@@ -1,12 +1,10 @@
-# =====================================================================
-# SANITASI INPUT — Pseudonimisasi nama, Anti-XSS & Anti-CSV Injection
-# =====================================================================
+# Sanitasi input, nama, dan nilai CSV.
 import re
+import unicodedata
 
 _KARAKTER_BERBAHAYA = re.compile(r'[<>"\'&=+\-@]')
-_AWALAN_FORMULA = ("=", "+", "-", "@", "\t", "\r")
-# Inisial yang SUDAH disensor (R****T / A****). Feedback sesi memakai inisial
-# bentuk ini dari server, jadi tidak boleh disensor dua kali.
+_AWALAN_FORMULA = ("=", "+", "-", "@", "|")
+# Inisial feedback sudah disensor oleh server.
 _POLA_SUDAH_DISENSOR = re.compile(r"[^*]\*{4}[^*]?")
 
 
@@ -27,13 +25,32 @@ def sensor_nama(nama_input):
     return f"{bersih.upper()}****"
 
 
+def bersihkan_masukan(teks, max_len=300):
+    """
+    Masukan feedback disimpan apa adanya (isi tidak diubah), hanya dipotong ke max_len.
+    Pengamanan CSV dilakukan saat ekspor oleh sanitasi_teks_csv().
+    """
+    return str(teks or "")[:max_len]
+
+
 def sanitasi_teks_csv(teks, max_len=300):
     """
-    Membuang tag HTML (< >), memotong panjang teks, dan menambahkan tanda
-    kutip di depan teks yang diawali karakter formula (CSV Injection).
+    Dipakai saat ekspor CSV (CSV Injection). Membuang karakter kontrol dan format
+    (zero-width, bidi), mengubah tab/CR/LF menjadi spasi, memotong panjang, lalu menambahkan
+    tanda kutip di depan jika karakter pertama setelah spasi adalah pemicu formula (= + - @ |).
     """
-    bersih = re.sub(r"[<>]", "", str(teks or "")).strip()[:max_len]
-    if bersih and bersih[0] in _AWALAN_FORMULA:
+    if teks is None:
+        teks = ""
+    hasil = []
+    for ch in str(teks):
+        if ch in "\t\r\n":
+            hasil.append(" ")
+        elif unicodedata.category(ch) not in ("Cc", "Cf"):
+            hasil.append(ch)
+    bersih = "".join(hasil)[:max_len]
+
+    # NFKC membuat karakter lebar penuh (contoh '＝') terbaca sebagai '='.
+    if unicodedata.normalize("NFKC", bersih).lstrip()[:1] in _AWALAN_FORMULA:
         bersih = "'" + bersih
     return bersih
 

@@ -1,32 +1,8 @@
-# =====================================================================
-# TES SINKRONISASI BACKEND <-> FRONTEND
-#
-# Jalankan dari folder root proyek:
-#     python -m unittest tests.test_sinkron_frontend -v
-#
-# Endpoint yang dipanggil frontend (tampilan/js/):
-#     GET  /api/dashboard-stats             (dashboard.js)
-#     GET  /api/leaderboard                 (leaderboard.js)
-#     GET  /api/session/next-participant    (game.js)  -> pratinjau nomor peserta
-#     POST /api/session/start               (game.js)  -> skenario TANPA kunci jawaban + nomor peserta
-#     POST /api/session/<sid>/cancel        (game.js)  -> batal: nomor peserta dilepas
-#     POST /api/session/<sid>/inspect       (game.js)  {file_id, tool}
-#     POST /api/session/<sid>/decide        (game.js)  {file_id, action}
-#     POST /api/session/<sid>/hint          (game.js)  {scenario_id}
-#     POST /api/session/<sid>/finish        (game.js)
-#     GET  /api/session/<sid>/result        (result.js)
-#     POST /api/session/<sid>/save          (result.js) {username}
-#     POST /api/session/<sid>/feedback      (result.js) {message}
-#     /api/admin/*                          (admin/admin.js, halaman maintainer)
-# /api/submit-score & /api/submit-feedback (skor dari browser) sudah DIHAPUS —
-# dites bahwa keduanya menjawab 404.
-#
-# Setiap tes memakai database SQLite & file admin di folder sementara,
-# jadi data/filemate.db dan data/admin_*.json asli tidak tersentuh.
-# =====================================================================
+# Tes sinkronisasi endpoint backend dan frontend.
 import csv
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -36,6 +12,7 @@ import subprocess
 import sys
 import time
 import tempfile
+import unicodedata
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -64,7 +41,7 @@ class _DasarServer(unittest.TestCase):
     def setUp(self):
         kiriman.reset_batas_kiriman()
         self.addCleanup(kiriman.reset_batas_kiriman)
-        # Sesi di memori ikut memesan nomor peserta -> mulai tiap tes dari kosong
+        # Mulai setiap tes dengan sesi kosong.
         for simpanan in (service._sesi, service._hasil):
             simpanan.clear()
             self.addCleanup(simpanan.clear)
@@ -73,7 +50,7 @@ class _DasarServer(unittest.TestCase):
         p = mock.patch.object(auth, "LOCK_PATH", os.path.join(self.tmp, "admin_lock.json"))
         p.start()
         self.addCleanup(p.stop)
-        # Abaikan ADMIN_PASSWORD_HASH dari .env developer; tiap tes mengatur sendiri.
+        # Tes mengatur sendiri password admin.
         p = mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": ""})
         p.start()
         self.addCleanup(p.stop)
@@ -82,11 +59,9 @@ class _DasarServer(unittest.TestCase):
         self.client = self.app.test_client()
 
 
-# ---------------------------------------------------------------------
-# Endpoint yang dipanggil frontend (game.js, result.js, leaderboard.js, dashboard.js)
-# ---------------------------------------------------------------------
+# Endpoint frontend.
 class TesKontrakFrontend(_DasarServer):
-    # Mengisi papan peringkat langsung lewat repository — untuk tes urutan/limit/statistik.
+    # Siapkan data leaderboard untuk pengujian.
     def isi_skor(self, nama, skor, waktu_main):
         with self.app.app_context():
             skor_repo.simpan_skor(sensor_nama(nama), skor, waktu_main, kategori_risiko(skor))
@@ -96,7 +71,7 @@ class TesKontrakFrontend(_DasarServer):
             return [{"inisial": i, "pesan": p}
                     for i, p in conn.execute("SELECT inisial_anonim, pesan FROM feedback ORDER BY id")]
 
-    # Sesi singkat: start -> finish (tanpa keputusan) -> opsional simpan skor
+    # Buat sesi singkat untuk pengujian.
     def sesi_selesai(self, username=None):
         sid = self.client.post("/api/session/start", json={}).get_json()["data"]["session_id"]
         hasil = self.client.post(f"/api/session/{sid}/finish", json={}).get_json()["data"]
@@ -116,9 +91,9 @@ class TesKontrakFrontend(_DasarServer):
     def sesi(self, sid, aksi, body=None):
         return self.client.post(f"/api/session/{sid}/{aksi}", json=body or {})
 
-    # ---------------- endpoint lama ----------------
+    # Endpoint lama.
     def test_endpoint_lama_sudah_dihapus(self):
-        # Dulu menerima skor dari browser -> bisa dipalsukan (SECURITY.md K-03)
+        # Endpoint lama menerima skor dari browser.
         r = self.client.post("/api/submit-score", json={"username": "Hacker", "score": 100, "time": "00:10"})
         self.assertEqual(r.status_code, 404)
         r = self.client.post("/api/submit-feedback", json={"user": "H****R", "score": 100, "message": "x"})
@@ -126,19 +101,19 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(self.client.get("/api/leaderboard").get_json(), [])
         self.assertEqual(self.baca_feedback(), [])
 
-    # ---------------- simpan skor lewat sesi ----------------
+    # Simpan skor melalui sesi.
     def test_nama_disensor_dan_dibersihkan(self):
         self.sesi_selesai(username="")
         self.sesi_selesai(username="<script>alert(1)</script>")
-        # Leaderboard menampilkan nomor peserta, database hanya menyimpan nama pseudo
+        # Database hanya menyimpan nama pseudo.
         nama = sorted(x["name"] for x in self.client.get("/api/leaderboard").get_json())
         self.assertEqual(nama, ["peserta-001", "peserta-002"])
         with sqlite3.connect(self.db) as conn:
             disimpan = sorted(r[0] for r in conn.execute("SELECT nama_anonim FROM scores"))
-        # "<script>alert(1)</script>" -> "scriptalert(1)/script" -> dipotong 20 huruf -> "...scrip"
+        # Pastikan nama disanitasi dan dipotong.
         self.assertEqual(disimpan, ["A****M", "S****P"])
 
-    # ---------------- nomor peserta ----------------
+    # Nomor peserta.
     def test_nomor_peserta_dipesan_saat_mulai(self):
         self.assertEqual(self.client.get("/api/session/next-participant").get_json()["data"],
                          {"participant_code": "peserta-001"})
@@ -166,9 +141,9 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(r.get_json()["data"], {"cancelled": True})
         self.assertEqual(self.sesi(batal["session_id"], "finish").status_code, 404)   # sesi sudah dihapus
         self.assertEqual(self.sesi(batal["session_id"], "cancel").get_json()["data"], {"cancelled": False})
-        # Peserta baru mendapat peserta-002 lagi, bukan peserta-003
+        # Nomor peserta yang dibatalkan dapat digunakan kembali.
         self.assertEqual(self.mulai_sesi()["participant_code"], "peserta-002")
-        # Sesi yang sudah selesai tidak bisa dibatalkan (nomornya tetap)
+        # Sesi selesai mempertahankan nomornya.
         self.assertEqual(self.sesi_selesai()[1]["participant_code"], "peserta-003")
 
     def test_peserta_berjalan_bersamaan_tidak_bentrok(self):
@@ -204,9 +179,9 @@ class TesKontrakFrontend(_DasarServer):
             r = self.client.post(f"/api/session/{sid}/save", json={"username": "Agen3"})
             self.assertEqual(r.status_code, 429)
             self.assertEqual(r.get_json()["message"], "Terlalu banyak kiriman skor. Coba lagi nanti.")
-            # skor yang ditolak tidak ditandai tersimpan
+            # Skor yang ditolak tetap dapat dicoba lagi.
             self.assertFalse(self.client.get(f"/api/session/{sid}/result").get_json()["data"]["saved"])
-            # batas skor & feedback dihitung terpisah
+            # Batas skor dan feedback terpisah.
             self.assertEqual(self.kirim_feedback_sesi(sid).status_code, 201)
         self.assertEqual(len(self.client.get("/api/leaderboard").get_json()), 2)
 
@@ -216,14 +191,14 @@ class TesKontrakFrontend(_DasarServer):
                 self.assertEqual(self.client.post("/api/session/palsu/save", json={"username": "x"}).status_code, 404)
             self.sesi_selesai(username="Asli")
 
-    # ---------------- /api/leaderboard ----------------
+    # Leaderboard.
     def test_leaderboard_sesuai_leaderboard_js(self):
         self.isi_skor("Fardan", 90, "01:28")
         self.isi_skor("Rohit", 90, "01:12")
         self.isi_skor("Yazid", 45, "02:05")
         lb = self.client.get("/api/leaderboard").get_json()
         self.assertIsInstance(lb, list)   # leaderboard.js memakai Array.isArray()
-        # Data tanpa nomor peserta (database lama) -> nama pseudo tetap ditampilkan
+        # Tampilkan nama pseudo untuk data lama.
         self.assertEqual([x["name"] for x in lb], ["R****T", "F****N", "Y****D"])
         for baris in lb:
             self.assertEqual(set(baris), {"name", "score", "time", "risk"})
@@ -237,7 +212,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(len(self.client.get("/api/leaderboard?limit=abc").get_json()), 15)
         self.assertEqual(len(self.client.get("/api/leaderboard?limit=50").get_json()), 15)
 
-    # ---------------- feedback lewat sesi ----------------
+    # Feedback melalui sesi.
     def test_feedback_sesi_kode_responden(self):
         sid1, _ = self.sesi_selesai(username="Rohit")
         sid2, _ = self.sesi_selesai()                     # tidak menyimpan skor -> inisial bawaan
@@ -247,20 +222,24 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(self.kirim_feedback_sesi(sid2).get_json()["data"]["kode_responden"], "P02")
         self.assertEqual([f["inisial"] for f in self.baca_feedback()], ["R****T", "A****M"])
 
-    def test_feedback_disanitasi(self):
+    def test_feedback_disimpan_apa_adanya_dan_aman_saat_ekspor(self):
         sid, _ = self.sesi_selesai()
-        self.kirim_feedback_sesi(sid, '=HYPERLINK("http://jahat") <b>tebal</b>')
-        self.assertEqual(self.baca_feedback()[0]["pesan"], '\'=HYPERLINK("http://jahat") btebal/b')
+        pesan = '=HYPERLINK("http://jahat") <b>tebal</b>'
+        self.kirim_feedback_sesi(sid, pesan)
+        self.assertEqual(self.baca_feedback()[0]["pesan"], pesan)   # database tidak diubah
+        with self.app.app_context():
+            _, isi = export.buat_csv("feedback")
+        self.assertEqual(list(csv.reader(isi.splitlines()))[1][-1], "'" + pesan)
 
     def test_feedback_kosong_ditolak_dan_bisa_dicoba_lagi(self):
         sid, _ = self.sesi_selesai()
-        for pesan in ("", "   ", "  <> "):
+        for pesan in ("", "   ", "\t\n"):
             with self.subTest(pesan=pesan):
                 self.assertEqual(self.kirim_feedback_sesi(sid, pesan).status_code, 400)
         self.assertEqual(self.baca_feedback(), [])
         self.assertEqual(self.kirim_feedback_sesi(sid, "Pesan yang benar").status_code, 201)
 
-    # ---------------- /api/dashboard-stats ----------------
+    # Statistik dashboard.
     def test_dashboard_stats_sesuai_dashboard_js(self):
         self.isi_skor("Rohit", 90, "01:00")
         self.isi_skor("Yazid", 45, "02:00")
@@ -269,7 +248,7 @@ class TesKontrakFrontend(_DasarServer):
             bank = json.load(f)
         semua_file = [fl for daftar in bank.values() for s in daftar for fl in s["files"]]
         malware = sum(1 for fl in semua_file if fl["isMalware"])
-        # field yang dibaca tampilkanStatistik() di dashboard.js
+        # Field yang digunakan dashboard.js.
         self.assertEqual(
             {k: st[k] for k in ("total_skenario", "total_file", "total_malware", "total_aman",
                                 "total_sesi", "rata_rata_skor")},
@@ -279,7 +258,7 @@ class TesKontrakFrontend(_DasarServer):
         )
         self.assertEqual(st["sebaran_risiko"], {"RENDAH": 1, "SEDANG": 0, "TINGGI": 1})
 
-    # ---------------- /api/session/* (game.js & result.js) ----------------
+    # Endpoint sesi.
     def test_start_tidak_mengirim_kunci_jawaban(self):
         data = self.mulai_sesi()
         self.assertEqual(len(data["scenarios"]), 3)
@@ -288,7 +267,7 @@ class TesKontrakFrontend(_DasarServer):
         for rahasia in ("isMalware", "payloadStatus", "fakta", "sumberResmi", "jenisDiaku", "hintText",
                         "goodEnding", "badEnding", "lessonTitle", "lessonBody", "realLifeTip"):
             self.assertNotIn(rahasia, teks)
-        # field yang dibutuhkan tampilan game.js tetap ada
+        # Field yang digunakan game.js.
         for s in data["scenarios"]:
             self.assertTrue({"id", "type", "title", "story", "path", "hintAuthor", "files"} <= set(s))
             for f in s["files"]:
@@ -419,7 +398,7 @@ class TesKontrakFrontend(_DasarServer):
     def test_alur_main_sampai_simpan_dan_feedback(self):
         data = self.mulai_sesi()
         sid = data["session_id"]
-        # Kasus 1: hint 2x (penalti 1x), semua file diperiksa lalu dihapus
+        # Hint kedua tidak menambah penalti.
         s1 = data["scenarios"][0]
         self.assertEqual(self.sesi(sid, "hint", {"scenario_id": s1["id"]}).get_json()["data"]["current_score"], 95)
         self.assertEqual(self.sesi(sid, "hint", {"scenario_id": s1["id"]}).get_json()["data"]["current_score"], 95)
@@ -433,9 +412,9 @@ class TesKontrakFrontend(_DasarServer):
         self.assertTrue(terakhir["scenario_done"])
         self.assertEqual(terakhir["ending_type"], "good")   # tidak ada malware yang dibuka
         self.assertTrue(terakhir["ending"] and terakhir["lesson_title"])
-        # keputusan tidak bisa diubah
+        # Keputusan tidak dapat diubah.
         self.assertEqual(self.sesi(sid, "decide", {"file_id": s1["files"][0]["id"], "action": "open"}).status_code, 409)
-        # Kasus 2 & 3: semua file dibuka TANPA diperiksa (impulsif)
+        # File dibuka tanpa pemeriksaan.
         for s in data["scenarios"][1:]:
             for f in s["files"]:
                 self.sesi(sid, "decide", {"file_id": f["id"], "action": "open"})
@@ -458,7 +437,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(self.sesi(sid, "feedback", {"message": "Lagi"}).status_code, 409)
         self.assertEqual(self.baca_feedback()[0]["inisial"], "R****T")
 
-    # ---------------- cap waktu di penyimpanan & ekspor ----------------
+    # Cap waktu penyimpanan dan ekspor.
     def test_ekspor_mencatat_jam_dan_tanggal(self):
         with mock.patch.object(waktu, "datetime", _JamTetap):
             sid, hasil = self.sesi_selesai(username="Rohit")
@@ -477,20 +456,18 @@ class TesKontrakFrontend(_DasarServer):
         fb = list(csv.reader(isi_fb.splitlines()))
         self.assertEqual(fb[0], export.KOLOM_EKSPOR["feedback"])
         self.assertEqual(fb[1], ["P01", "R****T", str(hasil["score"]), "14:30:05", "01-12-2026", "Mantap"])
-        # Panel admin menerima format simpan lengkap (detik s.d. tahun)
+        # Format waktu yang digunakan panel admin.
         self.assertEqual(admin_feedback[0]["waktu_input"], "2026-12-01 14:30:05")
 
 
-# Jam palsu untuk tes: 1 Desember 2026, 14:30:05
+# Waktu tetap untuk pengujian.
 class _JamTetap(datetime):
     @classmethod
     def now(cls, tz=None):
         return datetime(2026, 12, 1, 14, 30, 5, tzinfo=tz)
 
 
-# ---------------------------------------------------------------------
-# Menu Satgas (admin.js) -> /api/admin/*
-# ---------------------------------------------------------------------
+# Endpoint admin.
 class TesAdmin(_DasarServer):
     HASH_BENAR = hashlib.sha256(b"password-admin-uji").hexdigest()
     HASH_SALAH = hashlib.sha256(b"salah").hexdigest()
@@ -526,7 +503,7 @@ class TesAdmin(_DasarServer):
         self.assertEqual(self.client.post("/api/admin/clear/scores").get_json()["data"],
                          {"cleared": "scores", "deleted": 0})
         self.assertEqual(self.client.post("/api/admin/clear/peserta").status_code, 404)  # sudah digabung
-        # Reset Leaderboard ikut mereset nomor peserta
+        # Reset leaderboard juga mengatur ulang nomor peserta.
         def simpan_baru():
             sid = self.client.post("/api/session/start", json={}).get_json()["data"]["session_id"]
             self.client.post(f"/api/session/{sid}/finish", json={})
@@ -563,7 +540,7 @@ class TesAdmin(_DasarServer):
         nilai = self.pasang_password()
         self.assertTrue(nilai.startswith(f"pbkdf2_sha256${auth.PBKDF2_ITERASI}$"))
         self.assertNotIn(self.HASH_BENAR, nilai)        # yang disimpan PBKDF2, bukan hash dari browser
-        # Dua kali atur password yang sama -> salt berbeda
+        # Password yang sama menghasilkan salt berbeda.
         self.assertNotEqual(nilai, auth.buat_hash_password(self.HASH_BENAR))
 
     def test_format_env_salah_dianggap_belum_diatur(self):
@@ -577,7 +554,7 @@ class TesAdmin(_DasarServer):
         self.pasang_password()
         kode = [self.login(self.HASH_SALAH).status_code for _ in range(5)]
         self.assertEqual(kode, [401, 401, 401, 401, 429])
-        # Selama ditunda, SEMUA /api/admin/* menjawab 429 + Retry-After
+        # Endpoint admin ditunda dengan status 429.
         r = self.client.get("/api/admin/status")
         self.assertEqual(r.status_code, 429)
         self.assertTrue(1 <= int(r.headers["Retry-After"]) <= 30)
@@ -594,20 +571,20 @@ class TesAdmin(_DasarServer):
         r = self.login(self.HASH_SALAH, ip="10.0.0.9")
         self.assertEqual(r.status_code, 423)
         self.assertTrue(r.get_json()["blocked"])
-        # Password benar pun ditolak dari IP itu, juga setelah lewat 24 jam
+        # IP yang diblokir tetap ditolak.
         self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.9").status_code, 423)
         with mock.patch.object(auth.time, "time", return_value=sekarang + 3 * 24 * 3600):
             self.assertTrue(auth.status_kunci("10.0.0.9")["diblokir"])
-        # Admin di IP lain tetap bisa masuk
+        # IP lain tetap dapat login.
         self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.1").status_code, 200)
-        # Skrip server (--buka-kunci) membuka blokir
+        # Skrip server dapat membuka blokir.
         auth.reset_kunci_login()
         self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.9").status_code, 200)
 
     def test_kunci_global_hanya_sementara(self):
         self.pasang_password()
         sekarang = time.time()
-        # Salah ke-150 dari banyak IP -> semua orang ditunda 1 jam, BUKAN ditutup permanen
+        # Penundaan global berlaku sementara.
         self._isi_lock({"global": {"gagal": 149, "terkunci_sampai": 0, "terakhir": sekarang}})
         r = self.login(self.HASH_SALAH, ip="10.1.1.1")
         self.assertEqual(r.status_code, 429)
@@ -617,7 +594,7 @@ class TesAdmin(_DasarServer):
         st = auth.status_kunci("10.0.0.1")
         self.assertTrue(3500 <= st["sisa_detik"] <= 3600)
         self.assertFalse(st["diblokir"])
-        # Setelah 1 jam login dibuka lagi otomatis
+        # Login terbuka kembali setelah penundaan.
         with mock.patch.object(auth.time, "time", return_value=sekarang + 3601):
             self.assertEqual(self.login(self.HASH_BENAR, ip="10.0.0.1").status_code, 200)
 
@@ -692,9 +669,7 @@ class TesAdmin(_DasarServer):
         self.assertFalse(os.path.exists(auth.LOCK_PATH))
 
 
-# ---------------------------------------------------------------------
-# GET /api/inspect & /api/hash (rute simulation/routes.py -> linux_utils.py)
-# ---------------------------------------------------------------------
+# Endpoint inspeksi Linux.
 class TesUtilitasLinuxAPI(_DasarServer):
     def setUp(self):
         super().setUp()
@@ -725,9 +700,7 @@ class TesUtilitasLinuxAPI(_DasarServer):
         self.assertNotIn("/", r.get_json()["message"])   # path server tidak bocor
 
 
-# ---------------------------------------------------------------------
-# Logika skor & sanitasi (scoring/calculator.py, common/sanitize.py)
-# ---------------------------------------------------------------------
+# Skor dan sanitasi.
 class TesLogika(unittest.TestCase):
     def test_nilai_dan_kategori(self):
         kasus = {(0, 0, 0): (100, "RENDAH"), (1, 1, 1): (75, "SEDANG"), (2, 0, 3): (55, "SEDANG"),
@@ -756,12 +729,38 @@ class TesLogika(unittest.TestCase):
             self.assertEqual(sensor_nama(sekali), sekali)
 
     def test_sanitasi_csv(self):
-        kasus = {"=1+1": "'=1+1", "+x": "'+x", "-x": "'-x", "@x": "'@x", "<script>": "script",
-                 "biasa": "biasa", "": "", None: ""}
+        kasus = {"=1+1": "'=1+1", "+1+1": "'+1+1", "-1+1": "'-1+1", "@SUM(1+1)": "'@SUM(1+1)", "|cmd": "'|cmd",
+                 " =1+1": "' =1+1", "\t=1+1": "' =1+1", "\n=1+1": "' =1+1", "\x01=1+1": "'=1+1",
+                 "\x00=1+1": "'=1+1", "\u200b=1+1": "'=1+1", "＝1+1": "'＝1+1",
+                 "<script>": "<script>", "biasa": "biasa", "1+1": "1+1", "Halo = ok": "Halo = ok",
+                 "a\n=1": "a =1", "": "", None: "", 0: "0"}
         for teks, harapan in kasus.items():
             with self.subTest(teks=teks):
                 self.assertEqual(sanitasi_teks_csv(teks), harapan)
         self.assertEqual(len(sanitasi_teks_csv("x" * 400)), 300)
+
+    def test_csv_injection_lewat_csv_writer(self):
+        # Pemicu formula dibungkus tanda kutip, koma, dan pemisah baris agar mencoba keluar dari sel.
+        pemicu = ["=1+1", "+1", "-1", "@SUM(1)", "|cmd", "\t=1", "\r=1", "\n=1", " \t\r\n=1", "\x00=1",
+                  "\x0b\x0c=1", "\u200b=1", "\ufeff=1", "\u202e=1", "＝1", "＋1", "－1", "＠1"]
+        payload = []
+        for p in pemicu:
+            payload += [p, f'"{p}"', f"x,{p}", f'x"\n{p}', f"'{p}", f"{p},x", f'{p}"\r\n{p}']
+
+        def dibaca_formula(sel):
+            # Meniru Excel/LibreOffice: abaikan spasi, kontrol, dan format; lebar penuh dinormalkan.
+            t = unicodedata.normalize("NFKC", sel)
+            t = "".join(c for c in t if not (c.isspace() or unicodedata.category(c) in ("Cc", "Cf")))
+            return t[:1] in ("=", "+", "-", "@", "|")
+
+        baris = [export.baris_feedback("P01", "R****T", 1, "2026-12-01 14:30:05", p) for p in payload]
+        hasil = list(csv.reader(io.StringIO(export.tulis_csv("feedback", baris))))
+        self.assertEqual(len(hasil), 1 + len(payload))         # tidak ada baris atau kolom liar
+        for p, sel in zip(payload, hasil[1:]):
+            with self.subTest(payload=p):
+                self.assertEqual(len(sel), 6)
+                self.assertEqual(sel[-1], sanitasi_teks_csv(p, max_len=1000))
+                self.assertFalse(dibaca_formula(sel[-1]))
 
 
 class TesAturanRisiko(unittest.TestCase):
@@ -861,17 +860,14 @@ class TesCapWaktu(unittest.TestCase):
         self.assertLess(abs((hasil - harapan.replace(tzinfo=None)).total_seconds()), 5)
 
 
-# ---------------------------------------------------------------------
-# Data server (skenario.json & dummy_files) == data yang dibutuhkan frontend
-# ---------------------------------------------------------------------
+# Data skenario server.
 class TesDataSinkron(unittest.TestCase):
     def setUp(self):
         with open(SKENARIO_JSON, encoding="utf-8") as f:
             self.bank = json.load(f)
 
     def test_kunci_jawaban_tidak_ada_di_frontend(self):
-        # Bank soal hanya di server (data/skenario.json). Isi kunci jawaban, hint &
-        # pembahasan tidak boleh muncul di file JS / HTML yang dikirim ke browser.
+        # Data rahasia tidak boleh dikirim ke browser.
         rahasia = set()
         for daftar in self.bank.values():
             for s in daftar:
@@ -884,7 +880,7 @@ class TesDataSinkron(unittest.TestCase):
             with self.subTest(file=os.path.relpath(path, ROOT)):
                 self.assertNotIn("SCENARIO_BANK =", isi)
                 self.assertNotRegex(isi, r"isMalware\s*:")
-                # >= 20 karakter: kata umum seperti "Bersih" boleh muncul di halaman panduan
+                # Kata umum dapat muncul di halaman panduan.
                 bocor = [t[:40] for t in rahasia if len(t) >= 20 and t in isi]
                 self.assertEqual(bocor, [], "Teks kunci jawaban ditemukan di frontend")
 
@@ -961,8 +957,7 @@ class TesDataSinkron(unittest.TestCase):
         self.assertTrue(w["kasusNyata"]["url"].startswith("https://"))
 
     def test_skenario_hash_punya_kode_resmi(self):
-        # Skenario HASH meminta pemain mencocokkan kode SHA-256 resmi: file aman = cocok,
-        # malware = tidak cocok. Hash dibuat oleh data/buat_dummy.py dari file dummy asli.
+        # Verifikasi hash memakai file dummy asli.
         for s in self.bank["HASH"]:
             for f in s["files"]:
                 with self.subTest(file=f["realName"]):

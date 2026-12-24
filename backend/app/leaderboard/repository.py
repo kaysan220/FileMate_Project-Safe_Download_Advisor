@@ -1,7 +1,4 @@
-# =====================================================================
-# REPOSITORY SKOR — semua query SQL tabel `scores` & nomor peserta
-# Selalu memakai parameter (?) -> aman dari SQL Injection.
-# =====================================================================
+# Query skor dan nomor peserta.
 from ..common.waktu import cap_waktu
 from ..db import get_db
 from ..scoring.calculator import KATEGORI_VALID, kategori_risiko
@@ -58,12 +55,11 @@ def reset_jumlah_peserta():
 
 def simpan_skor(nama_anonim, skor, waktu, kategori, kode_peserta=None):
     skor = max(0, min(100, int(skor)))
-    # Kategori tidak dikenal -> dihitung ulang dari skor (daftar putih, bukan percaya input)
+    # Hitung ulang kategori yang tidak dikenal.
     kategori = kategori if kategori in KATEGORI_VALID else kategori_risiko(skor)
     db = get_db()
     db.execute(
-        # created_at diisi dari Python (WIB, detik-menit-jam & tanggal-bulan-tahun),
-        # bukan DEFAULT SQLite yang mengikuti jam server (bisa UTC).
+        # Gunakan waktu WIB, bukan zona waktu server SQLite.
         "INSERT INTO scores (kode_peserta, nama_anonim, skor, waktu, kategori_risiko, created_at) "
         "VALUES (?, ?, ?, ?, ?, ?)",
         (kode_peserta, nama_anonim, skor, waktu, kategori, cap_waktu()),
@@ -72,7 +68,7 @@ def simpan_skor(nama_anonim, skor, waktu, kategori, kode_peserta=None):
 
 
 def top_skor(limit=LIMIT_LEADERBOARD):
-    # Leaderboard menampilkan nomor peserta (peserta-001); data lama tanpa nomor -> nama pseudo.
+    # Data lama tanpa nomor peserta menampilkan nama pseudo.
     rows = get_db().execute(
         "SELECT kode_peserta, nama_anonim, skor, waktu, kategori_risiko FROM scores "
         "ORDER BY skor DESC, waktu ASC, id ASC LIMIT ?",

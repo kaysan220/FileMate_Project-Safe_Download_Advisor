@@ -1,17 +1,4 @@
-# =====================================================================
-# PEMBATAS KIRIMAN PER IP (anti-spam leaderboard & feedback)
-#
-# Skor & masukan hanya bisa disimpan lewat sesi simulasi:
-#     POST /api/session/<sid>/save      {username}  (result.js)
-#     POST /api/session/<sid>/feedback  {message}   (result.js)
-# Skor dihitung server, jadi tidak bisa dipalsukan. Pembatas ini mencegah
-# bot memainkan sesi berulang-ulang untuk membanjiri leaderboard / feedback:
-# maksimal SUBMIT_BATAS_PER_IP kiriman per SUBMIT_JENDELA_DETIK
-# (bawaan 5 per 10 menit, bisa diatur di .env -> config.py).
-#
-# Endpoint lama /api/submit-score & /api/submit-feedback (menerima skor dari
-# browser) sudah DIHAPUS (SECURITY.md K-03).
-# =====================================================================
+# Batasi kiriman leaderboard dan feedback per IP.
 import threading
 import time
 

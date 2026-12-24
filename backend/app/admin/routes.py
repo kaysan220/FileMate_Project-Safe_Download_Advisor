@@ -1,25 +1,4 @@
-# =====================================================================
-# RUTE MAINTAINER (ADMIN)
-#   GET  /api/admin/status           -> {has_password, retry_after, blocked}
-#   POST /api/admin/login            {password_hash}
-#   POST /api/admin/logout
-#   (Tidak ada rute buat / ganti / lupa password: semuanya hanya lewat
-#    `python backend/atur_password_admin.py` di server.)
-#   GET  /api/admin/feedback?limit=
-#   GET  /api/admin/export/<scores|feedback>   -> unduh CSV
-#   POST /api/admin/clear/<scores|feedback>    -> kosongkan leaderboard (sekaligus reset nomor peserta
-#                                                 ke peserta-001) / feedback
-#   (feedback, export & clear WAJIB login: cookie sesi is_admin)
-# KEAMANAN (logikanya di admin/auth.py, file ini hanya rute HTTP):
-#   - Frontend mengirim SHA-256(password); .env hanya berisi PBKDF2 dari hash itu
-#   - Perbandingan constant-time (hmac.compare_digest)
-#   - Per IP: password salah ke-5/15/25 -> tunda 30 dtk / 5 mnt / 1 jam;
-#     ke-35 -> IP itu diblokir sampai skrip dijalankan di server. Ada juga
-#     penundaan global sementara & hitungan yang kedaluwarsa setelah 24 jam.
-#     Selama ditunda, SEMUA endpoint /api/admin/* menjawab 429.
-#   - Sesi admin berakhir setelah 30 menit tidak aktif (maks. 8 jam).
-#   - IP asli di balik proxy: ProxyFix (PROXY_COUNT di .env, lihat __init__.py).
-# =====================================================================
+# Rute admin; autentikasi dan pembatasan percobaan ditangani di auth.py.
 from functools import wraps
 
 from flask import Blueprint, Response, jsonify, request, session

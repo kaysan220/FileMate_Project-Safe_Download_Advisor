@@ -1,11 +1,4 @@
-# =====================================================================
-# RUTE LEADERBOARD & STATISTIK DASHBOARD
-#   GET  /api/leaderboard?limit=15     (tampilan/js/leaderboard.js)
-#   GET  /api/dashboard-stats          (tampilan/js/dashboard.js)
-# Skor HANYA masuk lewat POST /api/session/<sid>/save (simulation/routes.py),
-# dengan skor hasil hitungan server. POST /api/submit-score (skor dari browser)
-# sudah DIHAPUS (SECURITY.md K-03).
-# =====================================================================
+# Rute leaderboard dan statistik dashboard.
 from flask import Blueprint, jsonify, request
 
 from ..common.sanitize import ke_int

@@ -1,15 +1,4 @@
-# =====================================================================
-# TES FUNGSIONAL & SECURITY UNTUK backend/app/simulation/linux_utils.py
-# (Tugas Yazid)
-#
-# Jalankan dari folder utama proyek:
-#     python3 -m unittest -v tests.test_linux_utils
-#
-# Semua tes memakai folder sementara (TemporaryDirectory), jadi TIDAK
-# menyentuh data/dummy_files asli.
-# Tes yang butuh perintah asli Linux otomatis di-SKIP di Windows.
-# Bukti pengujian untuk dosen WAJIB diambil dari Linux (0 skipped).
-# =====================================================================
+# Tes validasi dan keamanan utilitas Linux.
 import hashlib
 import os
 import shutil
@@ -78,9 +67,7 @@ class DasarTes(unittest.TestCase):
         return path
 
 
-# =====================================================================
-# 1. TES VALIDASI PATH & INPUT
-# =====================================================================
+# Validasi path dan input.
 class TestValidasiPath(DasarTes):
     def test_input_berbahaya_ditolak(self):
         berbahaya = [
@@ -133,9 +120,7 @@ class TestValidasiPath(DasarTes):
         self.assertEqual(path, os.path.realpath(os.path.join(self.root, "aman.txt")))
 
 
-# =====================================================================
-# 2. TES KEAMANAN FILESYSTEM (SYMLINK, SPECIAL FILE, ANTI-DOS)
-# =====================================================================
+# Keamanan filesystem.
 class TestKeamananFilesystem(DasarTes):
     def test_symlink_keluar_folder_ditolak(self):
         try:
@@ -188,9 +173,7 @@ class TestKeamananFilesystem(DasarTes):
         self.assertNotIn("link_rahasia.txt", daftar)
 
 
-# =====================================================================
-# 3. TES KEAMANAN SUBPROCESS (INJECTION, ENV LEAK, ERROR DISCLOSURE)
-# =====================================================================
+# Keamanan subprocess.
 class TestKeamananSubprocess(DasarTes):
     def test_command_injection_tidak_dieksekusi(self):
         """Karakter shell (; $() ``) di nama file tidak pernah dieksekusi."""
@@ -266,9 +249,7 @@ class TestKeamananSubprocess(DasarTes):
         self.assertNotIn(self.root, str(ctx_nf.exception))
 
 
-# =====================================================================
-# 4. TES FUNGSIONAL SHA-256 & INSPEKSI LINUX
-# =====================================================================
+# Hash dan inspeksi Linux.
 class TestSha256(DasarTes):
     def test_hash_sama_dengan_hashlib(self):
         harapan = hashlib.sha256(b"Dokumen aman\n").hexdigest()
@@ -317,9 +298,7 @@ class TestInspeksi(DasarTes):
         self.assertIn("Linux CLI", lu.jalankan_inspeksi_linux("aman.txt")["engine"])
 
 
-# =====================================================================
-# 5. TES GAGAL JUJUR & VALIDASI OUTPUT KETAT
-# =====================================================================
+# Penanganan kegagalan dan validasi output.
 class TestGagalHarusJujur(DasarTes):
     def test_perintah_hilang_bukan_data_palsu(self):
         with mock.patch.object(lu, "_is_linux", return_value=True), \

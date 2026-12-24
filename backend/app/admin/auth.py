@@ -1,41 +1,4 @@
-# =====================================================================
-# AUTENTIKASI PASSWORD MAINTAINER (ADMIN) — TUGAS KAYSAN
-#
-# Prinsip: password admin diatur SEKALI di server, dipakai selamanya.
-#   - Web (frontend) HANYA bisa login. Tidak ada form buat / ganti /
-#     lupa password di UI, jadi orang tanpa akses server tidak bisa
-#     mengubah password sama sekali.
-#   - Password diatur, diganti, atau di-reset (lupa password) HANYA lewat
-#     skrip di server:  python backend/atur_password_admin.py
-#     Skrip menulis hash-nya ke .env (ADMIN_PASSWORD_HASH), lalu server
-#     di-restart. Untuk banyak server: salin .env yang sama ke semuanya.
-#
-# Alur login:
-#   1. Frontend mengirim SHA-256(password), bukan password asli.
-#   2. .env hanya berisi PBKDF2-SHA256(hash itu) + salt acak:
-#        ADMIN_PASSWORD_HASH=pbkdf2_sha256$<iterasi>$<salt>$<hash>
-#   3. Hash input diproses dengan salt yang sama lalu dibandingkan memakai
-#      hmac.compare_digest (constant-time).
-#   Jika ADMIN_PASSWORD_HASH kosong, login ditolak (HTTP 503).
-#
-# Pembatasan percobaan (detail di bagian "PENUNDAAN LOGIN" di bawah):
-#   - Per IP  : salah ke-5/15/25 -> tunda 30 dtk / 5 mnt / 1 jam;
-#               ke-35 -> IP itu DIBLOKIR sampai tim backend menjalankan
-#               skrip di server (admin di IP lain tetap bisa login).
-#   - Global  : rem darurat bila serangan datang dari banyak IP. Hanya
-#               PENUNDAAN SEMENTARA (tidak pernah permanen), supaya penyerang
-#               tidak bisa membuat admin terkunci selamanya.
-#   - Hitungan kembali 0 setelah 24 jam tanpa salah (kecuali IP yang diblokir).
-#   - Semua status disimpan di data/admin_lock.json (bertahan saat restart).
-#   - Sesi admin berakhir setelah 30 menit tidak aktif (maks. 8 jam).
-#
-# IP diambil dari request.remote_addr. Di balik Nginx/Cloudflare, nilai itu
-# hanya benar jika ProxyFix dipasang (PROXY_COUNT di .env, lihat
-# _pasang_proxy_fix() di backend/app/__init__.py).
-#
-# Pembagian kerja: file ini = LOGIKA (murni Python, tanpa Flask, mudah diuji);
-# admin/routes.py = RUTE HTTP yang memanggil fungsi rute_*() di bawah.
-# =====================================================================
+# Autentikasi admin, pembatasan percobaan, dan sesi.
 import hashlib
 import hmac
 import json
@@ -57,37 +20,27 @@ _POLA_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 PERINTAH_SKRIP = "python backend/atur_password_admin.py"
 
-# ---------------------------------------------------------------------
-# PENUNDAAN LOGIN (password admin salah)
-# ---------------------------------------------------------------------
-# Lapis per IP — hanya IP penyerang yang tertunda, admin di IP lain aman.
+# Penundaan login per IP dan global.
 TAHAP_TUNDA_IP = {5: 30, 15: 5 * 60, 25: 60 * 60}
 BATAS_BLOKIR_IP = 35            # IP ini diblokir sampai skrip dijalankan di server
 
-# Lapis global — rem darurat jika serangan datang dari BANYAK IP sekaligus.
-# Setiap kelipatan 50 salah: ke-50 -> tunda 5 menit, ke-100, 150, 200, ... -> 1 jam.
-# Tidak pernah permanen: setelah penundaan habis, login dibuka lagi otomatis.
+# Penundaan global berlaku sementara setiap 50 percobaan gagal.
 GLOBAL_SETIAP = 50
 GLOBAL_TUNDA_PERTAMA = 5 * 60
 GLOBAL_TUNDA_BERIKUTNYA = 60 * 60
 
-# Hitungan kembali 0 jika tidak ada password salah selama 24 jam
-# (tidak berlaku untuk IP yang sudah diblokir).
+# Hitungan dihapus setelah 24 jam tanpa kegagalan, kecuali IP yang diblokir.
 LUPA_SETELAH_DETIK = 24 * 60 * 60
 MAKS_IP_TERCATAT = 1000         # batas ukuran file lock
 
-# ---------------------------------------------------------------------
-# SESI ADMIN (cookie Flask)
-# ---------------------------------------------------------------------
+# Sesi admin.
 SESI_IDLE_DETIK = 30 * 60       # keluar otomatis jika 30 menit tidak aktif
 SESI_MAKS_DETIK = 8 * 60 * 60   # maksimal 8 jam sejak login
 
 _kunci = threading.Lock()
 
 
-# ---------------------------------------------------------------------
-# Utilitas file
-# ---------------------------------------------------------------------
+# Utilitas file.
 def hash_valid(nilai):
     """Hash dari frontend wajib berupa 64 karakter hex (SHA-256)."""
     return isinstance(nilai, str) and bool(_POLA_SHA256.match(nilai.lower()))
@@ -105,11 +58,7 @@ def _tulis_json_atomik(path, data):
         pass
 
 
-# ---------------------------------------------------------------------
-# Penyimpanan status penundaan (data/admin_lock.json)
-#   {"global": {gagal, terkunci_sampai, terakhir},
-#    "ip": {"<ip>": {gagal, terkunci_sampai, terakhir}}}
-# ---------------------------------------------------------------------
+# Status penundaan disimpan di data/admin_lock.json.
 def _entri(d):
     try:
         return {
@@ -132,7 +81,7 @@ def _baca_lock():
     if "gagal" in data and "global" not in data:  # format lama (sebelum per IP)
         data = {"global": data}
     ip = data.get("ip") if isinstance(data.get("ip"), dict) else {}
-    # Kolom lama "cadangan_ip" / "cadangan_global" (fitur password cadangan) diabaikan.
+    # Abaikan kolom dari format password cadangan lama.
     return {
         "global": _entri(data.get("global") or {}),
         "ip": {str(k): _entri(v) for k, v in ip.items()},
@@ -244,9 +193,7 @@ def reset_kunci_login():
             pass
 
 
-# ---------------------------------------------------------------------
-# Hash password admin (dari .env)
-# ---------------------------------------------------------------------
+# Hash password admin.
 def _pbkdf2(client_hash, salt_hex, iterasi):
     return hashlib.pbkdf2_hmac(
         "sha256", client_hash.lower().encode(), bytes.fromhex(salt_hex), iterasi
@@ -294,10 +241,7 @@ def cek_password(client_hash):
     return hmac.compare_digest(_pbkdf2(client_hash, salt, iterasi), hash_simpan)
 
 
-# ---------------------------------------------------------------------
-# Sesi admin. Parameter `sesi` = objek mirip dict (flask.session), jadi
-# fungsi di bawah tidak bergantung pada Flask dan mudah diuji.
-# ---------------------------------------------------------------------
+# `sesi` menyerupai dict agar logika ini tidak bergantung pada Flask.
 def mulai_sesi_admin(sesi):
     sekarang = int(time.time())
     sesi.clear()
@@ -326,10 +270,7 @@ def cek_sesi_admin(sesi):
     return True
 
 
-# ---------------------------------------------------------------------
-# Logika tiap rute admin (dipanggil admin/routes.py)
-# Setiap fungsi mengembalikan (body_dict, http_status).
-# ---------------------------------------------------------------------
+# Logika rute admin; hasil berupa (body_dict, http_status).
 _PESAN_DIBLOKIR = (
     "Akses dari perangkat/jaringan ini diblokir karena terlalu banyak password salah. "
     "Hubungi tim backend untuk membukanya."

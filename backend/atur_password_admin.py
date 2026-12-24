@@ -1,24 +1,4 @@
-# =====================================================================
-# ATUR PASSWORD ADMIN — SATU-SATUNYA cara membuat / mengganti / me-reset
-# password maintainer. Dijalankan langsung di server oleh tim backend.
-# (Web hanya bisa login; tidak ada menu ganti / lupa password di UI.)
-#
-#   python backend/atur_password_admin.py              # atur / ganti / lupa password
-#   python backend/atur_password_admin.py --buka-kunci # hanya buka blokir login
-#
-# - Password diketik tersembunyi (tidak tampil di layar) + konfirmasi ulang.
-# - Yang disimpan HANYA hash-nya, ke baris ADMIN_PASSWORD_HASH di file .env:
-#   PBKDF2-SHA256 + salt acak dari SHA-256(password) — SHA-256 itu sama dengan
-#   yang dikirim tampilan/js/admin.js. Password asli tidak pernah ditulis.
-#   Fungsi hash & jumlah iterasinya diambil langsung dari backend/app/admin/auth.py,
-#   jadi format yang ditulis skrip ini selalu sama dengan yang dicek server.
-# - Semua penundaan & blokir login (data/admin_lock.json) ikut dihapus.
-# - Jika SECRET_KEY belum ada di .env, sekalian dibuatkan kunci acak agar
-#   login admin tidak hilang setiap server restart.
-# - Server harus di-restart setelah password diganti. Jika ada beberapa server,
-#   salin .env yang sama ke semuanya.
-# File .env ada di .gitignore: JANGAN di-commit / dikirim lewat chat.
-# =====================================================================
+# Atur password admin atau buka blokir login melalui server.
 import getpass
 import hashlib
 import os
@@ -27,13 +7,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-# Hanya mengimpor fungsi; aplikasi Flask tidak dibuat / dijalankan.
+# Impor fungsi tanpa membuat aplikasi Flask.
 from app.admin.auth import LOCK_PATH, buat_hash_password, reset_kunci_login  # noqa: E402,F401
 from app.config import DATA_DIR, ENV_PATH  # noqa: E402
 
 MIN_PANJANG = 8
 
-# Sisa fitur lama yang sudah tidak dipakai -> dirapikan sekalian.
 KUNCI_ENV_LAMA = ("ADMIN_RECOVERY_HASH",)
 FILE_LAMA = (os.path.join(DATA_DIR, "admin_password.json"),)
 
@@ -89,7 +68,7 @@ def atur_password():
         print("Gagal: konfirmasi tidak sama.")
         return 1
 
-    # SHA-256 dulu (sama dengan yang dikirim admin.js), lalu PBKDF2 + salt acak.
+    # Cocokkan format hash yang digunakan server.
     client_hash = hashlib.sha256(pw.encode("utf-8")).hexdigest()
     baris = [b for b in _baca_baris(ENV_PATH) if _nama_kunci(b) not in KUNCI_ENV_LAMA]
     _set_kunci(baris, "ADMIN_PASSWORD_HASH", buat_hash_password(client_hash))

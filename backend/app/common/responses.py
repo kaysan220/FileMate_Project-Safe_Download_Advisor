@@ -1,8 +1,4 @@
-# =====================================================================
-# FORMAT RESPONS JSON SERAGAM
-#   Sukses : {"status": "ok",    "data": ...}
-#   Gagal  : {"status": "error", "message": "..."}
-# =====================================================================
+# Format respons JSON seragam.
 from flask import jsonify, request
 
 

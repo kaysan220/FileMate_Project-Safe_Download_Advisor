@@ -1,28 +1,9 @@
-# =====================================================================
-# RUTE SIMULASI (dipakai tampilan/js/game.js)
-#   Kunci jawaban & skor hanya di server:
-#     GET  /api/session/next-participant -> pratinjau nomor peserta di form registrasi
-#     POST /api/session/start            -> 3 skenario versi publik + nomor peserta
-#     POST /api/session/<sid>/cancel     -> batal/keluar: nomor peserta dilepas
-#     POST /api/session/<sid>/inspect    {file_id, tool: xray|hash|properti|sumber} -> bukti 1 file
-#     POST /api/session/<sid>/ask        {scenario_id, person_id, choice} -> balasan orang yang ditanya
-#     POST /api/session/<sid>/preview    {file_id} -> apakah file minta dipasang
-#     POST /api/session/<sid>/decide     {file_id, action: open|delete}
-#     POST /api/session/<sid>/hint       {scenario_id}
-#     POST /api/session/<sid>/finish     -> skor akhir + diagnosis + riwayat
-#   Dipakai tampilan/js/result.js:
-#     GET  /api/session/<sid>/result     -> hasil akhir untuk ditampilkan
-#     POST /api/session/<sid>/save       {username} -> simpan 1x ke leaderboard
-#     POST /api/session/<sid>/feedback   {message}  -> feedback 1x (inisial & skor dari server)
-#   Utilitas Linux (linux_utils.py, belum dipanggil frontend):
-#     GET  /api/inspect?file=, /api/hash?file=
-#   (GET /api/start-session lama DIHAPUS karena mengirim kunci jawaban)
-# =====================================================================
+# Rute sesi simulasi dan utilitas Linux.
 from flask import Blueprint, request
 
 from ..common.kiriman import MAKS_PANJANG_PESAN, cek_batas_kiriman
 from ..common.responses import ambil_json, gagal, sukses
-from ..common.sanitize import sanitasi_teks_csv
+from ..common.sanitize import bersihkan_masukan
 from ..feedback import repository as feedback_repo
 from ..leaderboard import repository as skor_repo
 from . import service
@@ -36,7 +17,7 @@ def _tangani_sesi_error(e):
     return gagal(e, e.status)
 
 
-# ---------------------- Sesi simulasi (baru) -------------------------
+# Sesi simulasi.
 @bp.post("/session/start")
 def mulai():
     body = ambil_json()
@@ -107,22 +88,24 @@ def simpan(sid):
 
 @bp.post("/session/<sid>/feedback")
 def feedback_sesi(sid):
-    """Feedback terikat sesi: inisial & skor dari server, browser hanya mengirim pesan."""
-    pesan = sanitasi_teks_csv(ambil_json().get("message"), max_len=MAKS_PANJANG_PESAN)
-    if not pesan:
+    """Feedback terikat sesi: inisial & skor dari server, browser hanya mengirim pesan.
+    Pesan disimpan apa adanya; sanitasi CSV dilakukan saat ekspor (admin/export.py)."""
+    pesan = bersihkan_masukan(ambil_json().get("message"), max_len=MAKS_PANJANG_PESAN)
+    if not pesan.strip():
         return gagal("Pesan masukan tidak boleh kosong.", 400)
     service.ambil_hasil(sid)       # sesi tidak ada -> 404 tanpa memakai jatah kiriman
     cek_batas_kiriman("feedback")  # anti-spam: batas kirim masukan per IP
     data = service.ambil_data_feedback(sid)
     try:
-        kode = feedback_repo.simpan_feedback(sanitasi_teks_csv(data["user"], max_len=10), data["score"], pesan)
+        kode = feedback_repo.simpan_feedback(data["user"], data["score"], pesan)
+
     except Exception:
         service.batalkan_feedback(sid)
         raise
     return sukses({"saved": True, "kode_responden": kode}, 201)
 
 
-# ---------------------- Utilitas Linux --------------------------------
+# Utilitas Linux.
 @bp.get("/inspect")
 def inspeksi():
     """`file --mime-type` + `ls -l` + `stat` terhadap file di data/dummy_files/."""

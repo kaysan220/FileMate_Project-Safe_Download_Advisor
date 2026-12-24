@@ -1,10 +1,4 @@
-# =====================================================================
-# APLIKASI FLASK FILEMATE — application factory
-#   create_app() merakit server, dijalankan oleh backend/wsgi.py:
-#     1. config (config.py) + database SQLite (db.py)
-#     2. blueprint API: simulation/, leaderboard/, admin/
-#     3. ProxyFix, security headers, error JSON, halaman statis (opsional)
-# =====================================================================
+# Application factory Flask.
 import os
 from datetime import timedelta
 
@@ -20,7 +14,7 @@ from .config import Config
 def create_app(config_override=None):
     app = Flask(__name__, static_folder=None)
     app.config.from_object(Config)
-    # Cookie admin kedaluwarsa setelah 30 menit tidak aktif (dicek juga di server)
+    # Sesi admin kedaluwarsa setelah 30 menit tidak aktif.
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=auth.SESI_IDLE_DETIK)
     if config_override:
         app.config.update(config_override)
@@ -32,7 +26,7 @@ def create_app(config_override=None):
     from .leaderboard.routes import bp as leaderboard_bp
     from .simulation.routes import bp as simulation_bp
 
-    # Feedback disimpan lewat /api/session/<sid>/feedback (simulation) & dikelola di admin
+    # Feedback dikelola melalui endpoint sesi dan admin.
     for bp in (simulation_bp, leaderboard_bp, admin_bp):
         app.register_blueprint(bp)
 
@@ -72,13 +66,13 @@ def _pasang_security_headers(app):
 
 
 def _pasang_error_handler(app):
-    # Hanya rute /api/* yang dijawab dalam JSON; halaman lain memakai default Flask.
+    # Hanya rute API yang memakai respons JSON.
     def _json_atau_default(e, pesan, status):
         if request.path.startswith("/api/"):
             return gagal(pesan, status)
         return e
 
-    # Simpan skor / feedback ditolak karena melewati batas per IP (common/kiriman.py)
+    # Tangani batas kiriman per IP.
     @app.errorhandler(KirimanError)
     def kiriman_ditolak(e):
         return gagal(e, e.status)
