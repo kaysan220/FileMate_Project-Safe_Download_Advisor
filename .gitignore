@@ -1,0 +1,19 @@
+# Rahasia server.
+.env
+.env.tmp
+# Hash password admin lama.
+data/admin_password.json
+data/admin_password.json.tmp
+# Status penundaan login.
+data/admin_lock.json
+data/admin_lock.json.tmp
+# Database dan file sementara.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+# CSV data pengguna.
+data/*.csv
+# Cache bytecode Python (dibuat otomatis)
+__pycache__/
+*.pyc

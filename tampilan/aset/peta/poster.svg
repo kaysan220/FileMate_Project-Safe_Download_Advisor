@@ -1,0 +1,31 @@
+<svg width="136" height="111" viewBox="0 0 136 111" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="3 Kamar &#194;&#183; malam" clip-path="url(#clip0_0_1)">
+<g id="Dunia">
+<g id="Poster channel (CC0)">
+<g id="layer2">
+<g id="g3346">
+<g id="path3256" filter="url(#filter0_f_0_1)">
+<path d="M104.183 14.4914L122.119 91.9987L20.7467 100.595L17.0378 22.9214L104.183 14.4914Z" fill-rule="evenodd" clip-rule="evenodd" fill="#2E3436" stroke-width="0.255938" stroke="black"/>
+</g>
+<path id="path3751" d="M13.7779 19.7125L108.456 9.95062C112.086 37.033 115.951 64.1442 119.548 90.6231C94.0367 95.6289 52.6272 97.8055 17.548 101.767C18.0942 74.3229 16.7214 46.9765 13.7779 19.7125Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FCAF3E"/>
+<path id="path2474" d="M13.5829 19.1492L108.264 9.38725C111.891 36.4666 115.758 63.5777 119.353 90.0598C93.8414 95.0626 52.4345 97.239 17.3529 101.203C17.8989 73.7565 16.5261 46.4101 13.5829 19.1492Z" fill-rule="evenodd" clip-rule="evenodd" fill="url(#paint0_linear_0_1)"/>
+</g>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<filter id="filter0_f_0_1" x="12.0873" y="9.53654" width="115.007" height="96.0143" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="2.40836" result="effect1_foregroundBlur_0_1"/>
+</filter>
+<linearGradient id="paint0_linear_0_1" x1="67.8702" y1="86.3929" x2="98.4537" y2="-2.73475" gradientUnits="userSpaceOnUse">
+<stop stop-color="#F5E98A" stop-opacity="0.96078"/>
+<stop offset="1" stop-color="#F5F56A" stop-opacity="0.96078"/>
+</linearGradient>
+<clipPath id="clip0_0_1">
+<rect width="960" height="540" fill="white" transform="translate(-760 -63.1963)"/>
+</clipPath>
+</defs>
+</svg>

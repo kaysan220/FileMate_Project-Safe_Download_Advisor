@@ -1,123 +1,295 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>try{var t=localStorage.getItem('filemate_theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
     <title>FileMate — Safe Download Advisor</title>
-    <link rel="stylesheet" href="../tampilan/css/style.css">
+    <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
+    <link rel="stylesheet" href="../tampilan/css/base.css?v=14">
+    <link rel="stylesheet" href="../tampilan/css/components.css?v=16">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=36">
 </head>
 <body>
 
-    <nav class="navbar">
-        <a href="dashboard.html" class="filemate-logo" aria-label="FileMate — Safe Download Advisor">
-            <img src="../image/filemate_dark.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-dark">
-            <img src="../image/filemate-light.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-light">
+    <nav class="navbar" aria-label="Navigasi utama">
+        <a href="index.html" class="filemate-logo" aria-label="FileMate, Safe Download Advisor. Ke beranda">
+            <img src="../tampilan/aset/logo/logo-transparency.png" alt="" class="logo-img" width="149" height="178">
+            <span class="logo-teks" aria-hidden="true"><span class="logo-nama">File<span>Mate</span></span><span class="logo-sub">Safe Download Advisor</span></span>
         </a>
         <div class="nav-actions">
-            <a href="play.html" class="btn btn-primary btn-sm">🎮 Lab Simulasi</a>
-            <a href="guide.html" class="btn btn-ghost btn-sm">📘 Panduan</a>
-            <button class="btn btn-ghost btn-sm" onclick="openTeamCredits()">🛡️ Tim Satgas</button>
-            <button class="btn btn-ghost btn-sm" id="themeToggle" onclick="toggleTheme()">☀️ Light</button>
+            <a href="index.html" class="nav-link" aria-current="page">Beranda</a>
+            <a href="play.html" class="nav-link">Lab Simulasi</a>
+            <a href="guide.html" class="nav-link">Panduan</a>
+            <button type="button" class="nav-link" onclick="openTeamCredits()">Tim Satgas</button>
+            <button type="button" class="tombol-tema" id="themeToggle" onclick="toggleTheme()">Terang</button>
         </div>
     </nav>
 
-    <main class="container">
-        <div class="grid-2">
-            <div class="panel">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                    <span style="font-size: 0.76rem; font-weight: 700; color: var(--accent); text-transform: uppercase;">
-                        Local Static File Inspector
-                    </span>
-                    <span style="font-size: 0.76rem; color: var(--text-muted);">🔒 100% Diproses Aman di Perangkatmu</span>
+    <main class="container beranda">
+        <section class="hero" aria-labelledby="judulHero">
+            <div>
+                <p class="eyebrow">Safe Download Advisor</p>
+                <h1 id="judulHero">Satu file bisa mengubah hari kamu.</h1>
+                <p class="hero-sub">Cek file sebelum dibuka, atau latihan dulu lewat simulasi satu hari: email kantor, pesan undangan, dan tutorial aplikasi.</p>
+                <div class="hero-aksi">
+                    <a href="#filemate-check" class="btn btn-primary btn-lg">Coba FileMate Check</a>
+                    <a href="play.html" class="btn btn-outline btn-lg">Main simulasi</a>
                 </div>
-                <h1 style="font-size: 1.55rem; margin-top: 6px;">Periksa Keamanan File Sebelum Dibuka</h1>
-                <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 6px;">
-                    Seret berkas apa pun dari perangkatmu untuk membedah struktur ekstensinya, membaca <em>Magic Bytes Header</em>, menghitung kode <strong>SHA-256</strong>, dan mengecek reputasinya ke <strong>VirusTotal</strong>.
-                </p>
+                <p class="hero-catatan">Simulasi ±7 menit · tanpa daftar akun</p>
+            </div>
+            <ul class="hero-kartu" aria-label="Tiga situasi di simulasi">
+                <li><a class="kartu-tautan" href="play.html" aria-label="Main simulasi, mulai dari kantor pagi"><span class="gambar-tempat"><img src="../tampilan/aset/peta/kantor_wide.png" alt="" loading="lazy"></span><strong>08.10</strong><span class="kartu-label">Email kantor</span><span class="kartu-cuplikan">Kotak masuk numpuk, rapat jam 10.</span></a></li>
+                <li><a class="kartu-tautan" href="play.html" aria-label="Main simulasi, mulai dari kantor pagi"><span class="gambar-tempat"><img src="../tampilan/aset/peta/halte_wide.png" alt="" loading="lazy"></span><strong>16.10</strong><span class="kartu-label">Pesan undangan</span><span class="kartu-cuplikan">Ada nomor baru ngirim undangan nikah.</span></a></li>
+                <li><a class="kartu-tautan" href="play.html" aria-label="Main simulasi, mulai dari kantor pagi"><span class="gambar-tempat malam"><img src="../tampilan/aset/peta/kamar_wide.png" alt="" loading="lazy"></span><strong>22.40</strong><span class="kartu-label">Tutorial aplikasi</span><span class="kartu-cuplikan">Aplikasi edit minta bayar buat ekspor.</span></a></li>
+            </ul>
+        </section>
 
-                <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
-                    <input type="file" id="fileInput" style="display: none;" onchange="handleLiveFile(this.files[0])">
-                    <div style="font-size: 2rem; margin-bottom: 6px;">📄🔍</div>
-                    <strong style="display: block; font-size: 0.95rem;">Klik atau seret file ke sini untuk dianalisis</strong>
-                    <span style="font-size: 0.8rem; color: var(--text-muted);">Privasi terjaga: Isi file tidak pernah diunggah ke server mana pun</span>
+        <section class="panel cek" id="filemate-check" aria-labelledby="judulCek" data-muncul>
+            <div class="cek-kepala">
+                <div>
+                    <h2 id="judulCek">FileMate Check</h2>
+                    <p id="cekKeterangan">Cek file dan link sebelum dibuka. Pemeriksaan dasar jalan di perangkatmu.</p>
                 </div>
-
-                <div id="liveScanResult" style="display: none; margin-top: 20px;">
-                    <div class="xray-box">
-                        <div class="xray-scanline"></div>
-                        <div style="font-size: 0.76rem; color: var(--text-muted); margin-bottom: 6px;">HASIL BEDAH STRUKTUR NAMA &amp; HEADER FILE:</div>
-                        <div id="liveXrayName" class="mono" style="font-size: 1.02rem; font-weight: 600; word-break: break-all;"></div>
-                        <div id="liveVerdict" style="margin-top: 10px; font-size: 0.88rem; line-height: 1.55;"></div>
-                    </div>
-
-                    <div style="background: var(--bg-subtle); padding: 16px; border-radius: 10px; border: 1px solid var(--border-color);">
-                        <div style="display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--text-muted); flex-wrap: wrap; gap: 8px;">
-                            <span>Ukuran File: <strong id="liveSize" style="color: var(--text-primary);"></strong></span>
-                            <span>Tipe MIME: <strong id="liveMime" class="mono" style="color: var(--text-primary);"></strong></span>
-                        </div>
-                        <div style="margin-top: 10px; font-size: 0.8rem; color: var(--text-muted);">Sidik Jari Digital (SHA-256 Checksum):</div>
-                        <div id="liveHash" class="mono" style="font-size: 0.8rem; word-break: break-all; margin-top: 4px; color: var(--accent); font-weight: 600;">Menghitung SHA-256...</div>
-
-                        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-color);">
-                            <label style="font-size: 0.78rem; color: var(--text-secondary); display: block; margin-bottom: 6px;">
-                                Punya kode SHA-256 resmi dari website tempatmu mengunduh? Tempel di sini untuk dicocokkan:
-                            </label>
-                            <input type="text" id="manualOfficialHash" oninput="checkManualHashMatch()" placeholder="Tempel (Paste) SHA-256 resmi di sini..." class="mono" style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary); font-size: 0.78rem;">
-                            <div id="manualHashVerdict" style="margin-top: 6px; font-size: 0.8rem;"></div>
-                        </div>
-
-                        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                            <span style="font-size: 0.78rem; color: var(--text-muted);">
-                                Ingin memastikan apakah isi file ini bersih menurut 70+ mesin Antivirus dunia?
-                            </span>
-                            <a id="vtLookupBtn" href="https://www.virustotal.com" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="border-color: var(--accent); color: var(--accent);">
-                                🛡️ Cek Hash Ini di VirusTotal &nearr;
-                            </a>
-                        </div>
-                    </div>
-                </div>
-
-                <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                    <div>
-                        <strong style="display: block; font-size: 0.95rem;">Asah Ketelitianmu di Lab Simulasi Interaktif!</strong>
-                        <span style="font-size: 0.84rem; color: var(--text-secondary);">Hadapi 3 kasus simulasi dunia nyata lengkap dengan alur cerita &amp; skor.</span>
-                    </div>
-                    <a href="play.html" class="btn btn-primary">
-                        Masuk ke Lab Simulasi &rarr;
-                    </a>
+                <div class="tab-alat" role="tablist" aria-label="Pilih yang mau dicek">
+                    <button type="button" role="tab" id="tabCekFile" aria-selected="true" aria-controls="panelCekFile">Cek file</button>
+                    <button type="button" role="tab" id="tabCekLink" aria-selected="false" aria-controls="panelCekLink" tabindex="-1">Cek link</button>
                 </div>
             </div>
 
-            <!-- Kolom Kanan: Leaderboard Bersih (Klik 5x pada judul atau tekan Ctrl+Shift+L untuk akses Maintainer PIN: satgas) -->
-            <div class="panel">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <h2 id="secretAdminTrigger" style="font-size: 1.05rem; user-select: none; cursor: default;" title="Papan Peringkat Ketelitian">🏆 Papan Peringkat</h2>
-                    <span style="font-size: 0.74rem; color: var(--text-muted);">Identitas Disamarkan</span>
+            <div role="tabpanel" id="panelCekFile" aria-labelledby="tabCekFile">
+                <ol class="tahap-cek" id="tahapFile" aria-label="Tahap pemeriksaan file">
+                    <li data-tahap="1">Tahap 1 · Lokal<span class="sr-only"></span></li>
+                    <li data-tahap="2">Tahap 2 · Reputasi<span class="sr-only"></span></li>
+                    <li data-tahap="3">Tahap 3 · Pindai mendalam<span class="sr-only"></span></li>
+                </ol>
+                <ol class="langkah-cek" id="langkahFile" aria-label="Langkah" hidden>
+                    <li><span class="nomor">1</span>Pilih file</li>
+                    <li><span class="nomor">2</span>Dari mana file ini</li>
+                    <li><span class="nomor">3</span>Hasil</li>
+                </ol>
+
+                <div id="fileLangkah1">
+                    <label class="area-file" id="dropzone">
+                        <input type="file" id="fileInput" class="sr-only" onchange="handleLiveFile(this.files[0])">
+                        <span class="ikon-bulat" aria-hidden="true">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
+                        </span>
+                        <strong>Seret file ke sini, atau pilih file</strong>
+                        <span class="area-file-sub">Dokumen, gambar, video, arsip, sampai installer (.exe, .apk)</span>
+                        <span class="btn btn-primary" aria-hidden="true">Pilih file</span>
+                    </label>
+                    <div id="fileKendala" hidden></div>
+
+                    <ul class="fakta-cek">
+                        <li><strong>Jenis asli dicek dari isi file</strong><span>Bukan cuma dari akhiran namanya.</span></li>
+                        <li><strong>Kode SHA-256 dibuat di perangkatmu</strong><span>Isi file nggak diunggah di tahap 1.</span></li>
+                        <li><strong>Risiko dari tanda yang sama</strong><span>Sama dengan yang kamu latih di simulasi.</span></li>
+                    </ul>
+
+                    <div class="baris-contoh">
+                        <span>Coba contoh:</span>
+                        <button type="button" class="chip-contoh" onclick="pakaiContohFile('materi')">Materi_Rapat.zip</button>
+                        <button type="button" class="chip-contoh" onclick="pakaiContohFile('undangan')">Undangan_Pernikahan.pdf</button>
+                        <button type="button" class="chip-contoh" onclick="pakaiContohFile('editvideo')">Setup_EditVideo_Gratis.exe</button>
+                    </div>
                 </div>
-                <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px;">
-                    Daftar pengguna paling teliti di Lab Simulasi. Nama disensor otomatis demi privasi data.
-                </p>
-                <div style="display: flex; flex-direction: column; gap: 8px;" id="homeLeaderboardList"></div>
+
+                <form id="fileLangkah2" class="form-cek" hidden novalidate>
+                    <div class="baris-file">
+                        <span class="kode-file" id="fileKode" aria-hidden="true"></span>
+                        <div class="baris-file-nama">
+                            <strong id="fileNama"></strong>
+                            <span><span id="fileUkuran"></span> <span class="tag-contoh" id="fileContohTag" hidden>Contoh</span></span>
+                        </div>
+                        <div class="baris-file-fakta">
+                            <span>Jenis asli</span>
+                            <strong id="fileJenisAsli"></strong>
+                        </div>
+                        <div class="baris-file-fakta">
+                            <span>SHA-256</span>
+                            <strong class="mono" id="fileSha"></strong>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-sm" id="fileSalin" onclick="salinShaFile()">Salin</button>
+                    </div>
+
+                    <fieldset class="pertanyaan" aria-describedby="hintDugaan">
+                        <legend>Kamu kira file ini apa?</legend>
+                        <div class="daftar-pilihan">
+                            <label class="pilihan"><input type="radio" name="dugaan" value="Dokumen"><span>Dokumen</span></label>
+                            <label class="pilihan"><input type="radio" name="dugaan" value="Foto atau video"><span>Foto atau video</span></label>
+                            <label class="pilihan"><input type="radio" name="dugaan" value="Aplikasi"><span>Aplikasi</span></label>
+                            <label class="pilihan"><input type="radio" name="dugaan" value="Arsip (ZIP)"><span>Arsip (ZIP)</span></label>
+                            <label class="pilihan"><input type="radio" name="dugaan" value="Nggak tahu"><span>Nggak tahu</span></label>
+                        </div>
+                        <p class="cek-catatan" id="hintDugaan">Dipakai buat ngecek apakah isi file sesuai dugaanmu. Aplikasi yang memang kamu cari nggak otomatis dianggap bahaya.</p>
+                    </fieldset>
+                    <fieldset class="pertanyaan">
+                        <legend>Dapat file ini dari mana?</legend>
+                        <div class="daftar-pilihan">
+                            <label class="pilihan"><input type="radio" name="asal" value="Situs resmi pembuatnya"><span>Situs resmi pembuatnya</span></label>
+                            <label class="pilihan"><input type="radio" name="asal" value="Pesan atau chat"><span>Pesan atau chat</span></label>
+                            <label class="pilihan"><input type="radio" name="asal" value="Email"><span>Email</span></label>
+                            <label class="pilihan"><input type="radio" name="asal" value="Link di video atau komentar"><span>Link di video atau komentar</span></label>
+                            <label class="pilihan"><input type="radio" name="asal" value="Flashdisk atau teman"><span>Flashdisk atau teman</span></label>
+                        </div>
+                    </fieldset>
+                    <fieldset class="pertanyaan">
+                        <legend>Ada yang bikin kamu buru-buru? Boleh pilih lebih dari satu.</legend>
+                        <div class="daftar-pilihan">
+                            <label class="pilihan"><input type="checkbox" name="desakan" value="Disuruh cepat dibuka"><span>Disuruh cepat dibuka</span></label>
+                            <label class="pilihan"><input type="checkbox" name="desakan" value="Disuruh matikan antivirus"><span>Disuruh matikan antivirus</span></label>
+                            <label class="pilihan"><input type="checkbox" name="desakan" value="Nggak ada" data-eksklusif><span>Nggak ada</span></label>
+                        </div>
+                    </fieldset>
+
+                    <div class="pertanyaan">
+                        <label for="fileShaResmi" class="legend">Punya kode SHA-256 resmi? (opsional)</label>
+                        <input type="text" id="fileShaResmi" class="input-teks mono" autocomplete="off" spellcheck="false" placeholder="Tempel kode dari situs resminya" aria-describedby="hintSha">
+                        <p class="cek-catatan" id="hintSha">Kosongkan kalau nggak ada. Checksum nanti ditandai "belum bisa dibuktikan".</p>
+                    </div>
+
+                    <div class="aksi-cek">
+                        <button type="submit" class="btn btn-primary btn-lg">Lihat hasil</button>
+                        <button type="button" class="btn btn-outline btn-lg" onclick="document.getElementById('fileInput').click()">Ganti file</button>
+                    </div>
+                    <p class="cek-catatan">Jawabanmu cuma dipakai buat menghitung risiko di halaman ini, nggak disimpan.</p>
+                    <div class="catatan-hasil" id="fileCatatanHasil" tabindex="-1" role="status" hidden></div>
+                </form>
+
+                <div id="fileLangkah3" hidden></div>
             </div>
-        </div>
+
+            <div role="tabpanel" id="panelCekLink" aria-labelledby="tabCekLink" hidden>
+                <ol class="tahap-cek" id="tahapLink" aria-label="Tahap pemeriksaan link">
+                    <li data-tahap="1">Ciri link<span class="sr-only"></span></li>
+                    <li data-tahap="2">Reputasi<span class="sr-only"></span></li>
+                    <li data-tahap="3">Sandbox<span class="sr-only"></span></li>
+                </ol>
+                <ol class="langkah-cek" id="langkahLink" aria-label="Langkah">
+                    <li class="aktif" aria-current="step"><span class="nomor">1</span>Tempel link</li>
+                    <li><span class="nomor">2</span>Dari mana link ini</li>
+                    <li><span class="nomor">3</span>Hasil</li>
+                </ol>
+
+                <form id="linkLangkah1" class="form-cek" novalidate>
+                    <div class="pertanyaan">
+                        <label for="cekLinkInput" class="legend">Link yang mau dicek</label>
+                        <div class="cek-link-baris">
+                            <input type="url" id="cekLinkInput" class="input-teks" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://contoh.example/halaman" aria-describedby="cekLinkCatatan">
+                            <button type="button" class="btn btn-ghost btn-lg" onclick="tempelLink()">Tempel</button>
+                        </div>
+                        <p class="cek-catatan" id="cekLinkCatatan">Bagian setelah tanda ? dan # dibuang sebelum dicek, karena bisa berisi data pribadimu.</p>
+                    </div>
+
+                    <fieldset class="pertanyaan">
+                        <legend>Dapat link ini dari mana?</legend>
+                        <div class="daftar-pilihan">
+                            <label class="pilihan"><input type="radio" name="asalLink" value="Email"><span>Email</span></label>
+                            <label class="pilihan"><input type="radio" name="asalLink" value="Pesan atau chat"><span>Pesan atau chat</span></label>
+                            <label class="pilihan"><input type="radio" name="asalLink" value="Media sosial"><span>Media sosial</span></label>
+                            <label class="pilihan"><input type="radio" name="asalLink" value="Iklan atau pencarian"><span>Iklan atau pencarian</span></label>
+                            <label class="pilihan"><input type="radio" name="asalLink" value="Ketik sendiri"><span>Ketik sendiri</span></label>
+                        </div>
+                    </fieldset>
+                    <fieldset class="pertanyaan">
+                        <legend>Link ini minta apa?</legend>
+                        <div class="daftar-pilihan">
+                            <label class="pilihan"><input type="checkbox" name="minta" value="Login atau kata sandi"><span>Login atau kata sandi</span></label>
+                            <label class="pilihan"><input type="checkbox" name="minta" value="Kode OTP"><span>Kode OTP</span></label>
+                            <label class="pilihan"><input type="checkbox" name="minta" value="Data pribadi"><span>Data pribadi</span></label>
+                            <label class="pilihan"><input type="checkbox" name="minta" value="Bayar atau transfer"><span>Bayar atau transfer</span></label>
+                            <label class="pilihan"><input type="checkbox" name="minta" value="Unduh file"><span>Unduh file</span></label>
+                            <label class="pilihan"><input type="checkbox" name="minta" value="Nggak minta apa-apa" data-eksklusif><span>Nggak minta apa-apa</span></label>
+                        </div>
+                    </fieldset>
+                    <fieldset class="pertanyaan">
+                        <legend>Ada yang bikin kamu buru-buru?</legend>
+                        <div class="daftar-pilihan">
+                            <label class="pilihan"><input type="checkbox" name="desakanLink" value="Ada batas waktu"><span>Ada batas waktu</span></label>
+                            <label class="pilihan"><input type="checkbox" name="desakanLink" value="Ancaman layanan dihentikan"><span>Ancaman layanan dihentikan</span></label>
+                            <label class="pilihan"><input type="checkbox" name="desakanLink" value="Nggak ada" data-eksklusif><span>Nggak ada</span></label>
+                        </div>
+                    </fieldset>
+
+                    <div class="aksi-cek">
+                        <button type="submit" class="btn btn-primary btn-lg">Lihat hasil</button>
+                    </div>
+                    <p class="cek-catatan">Jawabanmu cuma dipakai buat menghitung risiko di halaman ini, nggak disimpan.</p>
+                    <div class="catatan-hasil" id="linkCatatanHasil" tabindex="-1" role="status" hidden></div>
+
+                    <div class="baris-contoh">
+                        <span>Coba contoh dari simulasi:</span>
+                        <button type="button" class="chip-contoh" onclick="pakaiContohLink('mitranlaga.example')">mitranlaga.example</button>
+                        <button type="button" class="chip-contoh" onclick="pakaiContohLink('editvideo.example')">editvideo.example</button>
+                    </div>
+                </form>
+
+                <div id="linkLangkah3" hidden></div>
+            </div>
+        </section>
+
+        <section class="kartu-simulasi" aria-labelledby="judulSimulasi" data-muncul>
+            <div>
+                <h2 id="judulSimulasi">Latihan dulu lewat satu hari</h2>
+                <p>Kamu jalanin satu hari biasa. Pagi di kantor, sore di halte, malam di kamar. Di tiap tempat ada file yang menunggu keputusanmu.</p>
+                <ul class="chip-info">
+                    <li>±7 menit</li>
+                    <li>3 situasi</li>
+                    <li>Tanpa daftar akun</li>
+                </ul>
+                <a href="play.html" class="btn btn-sorot btn-lg">Main simulasi</a>
+            </div>
+            <ul class="thumb-sim" aria-label="Urutan situasi">
+                <li><a class="thumb-tautan pagi" href="play.html" aria-label="Main simulasi, mulai dari pagi. 08.10 · Email kantor"><span class="gambar-tempat"><img src="../tampilan/aset/peta/kantor_wide.png" alt="" loading="lazy"><span class="lapisan-waktu"></span></span><span class="kartu-label"><span class="label-biasa">08.10 · Email kantor</span><span class="label-ajak">Mulai dari pagi →</span></span></a></li>
+                <li><a class="thumb-tautan sore" href="play.html" aria-label="Main simulasi, mulai dari pagi. 16.10 · Pesan undangan"><span class="gambar-tempat"><img src="../tampilan/aset/peta/halte_wide.png" alt="" loading="lazy"><span class="lapisan-waktu"></span></span><span class="kartu-label"><span class="label-biasa">16.10 · Pesan undangan</span><span class="label-ajak">Mulai dari pagi →</span></span></a></li>
+                <li><a class="thumb-tautan malam" href="play.html" aria-label="Main simulasi, mulai dari pagi. 22.40 · Tutorial aplikasi"><span class="gambar-tempat malam"><img src="../tampilan/aset/peta/kamar_wide.png" alt="" loading="lazy"><span class="lapisan-waktu"></span></span><span class="kartu-label"><span class="label-biasa">22.40 · Tutorial aplikasi</span><span class="label-ajak">Mulai dari pagi →</span></span></a></li>
+            </ul>
+        </section>
+
+        <section class="peringkat" id="peringkat" aria-labelledby="judulPeringkat" data-muncul>
+            <h2 id="judulPeringkat">Papan peringkat</h2>
+            <p>15 skor tertinggi. Nama tampil sebagai nomor peserta, skor sama diurutkan dari yang lebih cepat.</p>
+            <div class="tabel-wadah">
+                <table class="tabel-peringkat" aria-labelledby="judulPeringkat">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Peserta</th>
+                            <th scope="col">Skor</th>
+                            <th scope="col" class="kol-waktu">Waktu main</th>
+                            <th scope="col">Kebiasaan aman</th>
+                        </tr>
+                    </thead>
+                    <tbody id="homeLeaderboardList">
+                        <tr><td colspan="5" class="tabel-pesan">Memuat papan peringkat...</td></tr>
+                    </tbody>
+                </table>
+                <p class="tabel-catatan" id="homeLeaderboardNote"></p>
+            </div>
+        </section>
     </main>
 
+    <!-- MODAL CREDITS TIM SATGAS -->
     <div class="modal-backdrop" id="modalBackdrop">
-        <div class="modal-card" id="modalCard">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
-                <h3 id="modalTitle" style="font-size: 1.05rem;"></h3>
-                <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button>
+        <div class="modal-card" id="modalCard" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-kepala">
+                <h3 id="modalTitle"></h3>
+                <button type="button" class="tombol-tutup" onclick="closeModal()" aria-label="Tutup"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <div id="modalContent"></div>
         </div>
     </div>
 
     <footer class="site-footer">
-        Dikembangkan oleh <strong>Tim Satgas Salah Download - Polibatam</strong> &bull; 
-        <a href="javascript:void(0)" onclick="openTeamCredits()" style="color: var(--accent); text-decoration: none; font-weight: 600;">Lihat Profil Tim Pengembang</a>
+        <span>Dikembangkan oleh Tim Satgas Salah Download · Polibatam</span>
+        <button type="button" class="link-tim" onclick="openTeamCredits()">Lihat profil tim</button>
     </footer>
 
-    <script src="../tampilan/js/scenario_data.js"></script>
-    <script src="../tampilan/js/main.js"></script>
+    <script src="../tampilan/js/team_data.js?v=2"></script>
+    <script src="../tampilan/js/api.js?v=10"></script>
+    <script src="../tampilan/js/common.js?v=18"></script>
+    <script src="../tampilan/js/inspector.js?v=13"></script>
+    <script src="../tampilan/js/leaderboard.js?v=13"></script>
 </body>
 </html>

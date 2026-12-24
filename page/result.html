@@ -1,168 +1,88 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hasil Evaluasi — FileMate</title>
-    <link rel="stylesheet" href="../tampilan/css/style.css">
+    <script>try{var t=localStorage.getItem('filemate_theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+    <title>Hasil simulasi — FileMate</title>
+    <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
+    <link rel="stylesheet" href="../tampilan/css/base.css?v=14">
+    <link rel="stylesheet" href="../tampilan/css/components.css?v=16">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=35">
 </head>
 <body>
 
-    <nav class="navbar">
-        <a href="dashboard.html" class="filemate-logo" aria-label="FileMate — Safe Download Advisor">
-            <img src="../image/filemate_dark.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-dark">
-            <img src="../image/filemate-light.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-light">
+    <nav class="navbar" aria-label="Navigasi utama">
+        <a href="index.html" class="filemate-logo" aria-label="FileMate, Safe Download Advisor. Ke beranda">
+            <img src="../tampilan/aset/logo/logo-transparency.png" alt="" class="logo-img" width="149" height="178">
+            <span class="logo-teks" aria-hidden="true"><span class="logo-nama">File<span>Mate</span></span><span class="logo-sub">Safe Download Advisor</span></span>
         </a>
         <div class="nav-actions">
-            <a href="index.html" class="btn btn-ghost btn-sm">🔍 Beranda</a>
-            <a href="guide.html" class="btn btn-ghost btn-sm">📘 Panduan</a>
-            <button class="btn btn-ghost btn-sm" onclick="openTeamCredits()">🛡️ Tim Satgas</button>
-            <button class="btn btn-ghost btn-sm" id="themeToggle" onclick="toggleTheme()">☀️ Light</button>
+            <a href="index.html" class="nav-link">Beranda</a>
+            <a href="play.html" class="nav-link">Lab Simulasi</a>
+            <a href="guide.html" class="nav-link">Panduan</a>
+            <button type="button" class="nav-link" onclick="openTeamCredits()">Tim Satgas</button>
+            <button type="button" class="tombol-tema" id="themeToggle" onclick="toggleTheme()">Terang</button>
         </div>
     </nav>
 
-    <main class="container" style="max-width: 780px;">
-        <div class="panel" style="padding: 32px;">
-            <div style="text-align: center;">
-                <span style="font-size: 0.78rem; font-weight: 700; color: var(--accent); text-transform: uppercase;">Laporan Evaluasi Akhir</span>
-                <h1 style="font-size: 1.85rem; margin-top: 6px;">Ringkasan Ketelitian Siber</h1>
-                
-                <div style="margin: 20px 0;">
-                    <div style="font-size: 0.8rem; color: var(--text-muted);">SKOR AKHIR KAMU</div>
-                    <div class="mono" id="displayScore" style="font-size: 2.8rem; font-weight: 800; color: var(--accent);">100 / 100</div>
-                    <div id="riskCategoryBadge" style="margin-top: 4px; font-size: 0.95rem;"></div>
-                </div>
-            </div>
+    <main class="container hasil">
+        <h1>Hasil simulasimu</h1>
+        <p id="hasilPesan" hidden></p>
 
-            <div style="background: var(--bg-subtle); padding: 16px; border-radius: 10px; border: 1px solid var(--border-color); margin-top: 16px;">
-                <strong style="display: block; margin-bottom: 4px; color: var(--accent);">🩺 Diagnosis Perilaku Keamananmu:</strong>
-                <p id="diagnosisText" style="font-size: 0.9rem; color: var(--text-secondary);"></p>
-            </div>
+        <div class="hasil-grid">
+            <section class="hasil-kartu hasil-utama" aria-label="Skor">
+                <p class="hasil-skor" id="displayScore">… / 100</p>
+                <p class="hasil-label" id="riskCategoryBadge" hidden></p>
+                <p class="hasil-waktu" id="hasilWaktu"></p>
+                <p class="hasil-simpan" id="saveStatusText" role="status">Memuat hasil dari server...</p>
+            </section>
 
-            <div style="margin-top: 20px;">
-                <strong style="font-size: 0.9rem; display: block; margin-bottom: 8px;">📋 Riwayat Keputusanmu di Lab Simulasi:</strong>
-                <div id="historyReviewList" style="display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; padding-right: 4px;"></div>
-            </div>
+            <section class="hasil-kartu hasil-latih" id="hasilTerlemah" aria-labelledby="judulLatih" hidden>
+                <h2 id="judulLatih">Kebiasaan yang perlu dilatih</h2>
+                <div id="weakestRule"></div>
+            </section>
 
-            <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border-color);">
-                <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 8px;">
-                    Simpan skormu ke Papan Peringkat (Nama disensor otomatis, misal <code>RohitB</code> &rarr; <code>R***B</code>):
-                </label>
-                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                    <input type="text" id="finalUsername" placeholder="Ketik namamu..." maxlength="20" style="flex: 1; min-width: 200px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary);">
-                    <button class="btn btn-primary" onclick="saveScoreAndOpenFeedback()">🏆 Simpan ke Leaderboard</button>
-                </div>
-            </div>
+            <section class="hasil-kartu hasil-tanda" id="hasilKasus" aria-labelledby="judulTabel" hidden>
+                <h2 id="judulTabel">Tanda yang kamu cek</h2>
+                <table class="tabel-tanda" id="tabelTanda" aria-labelledby="judulTabel">
+                    <thead><tr><th scope="col"><span class="sr-only">Kasus</span></th><th scope="col">Sumber</th><th scope="col">Jenis file</th><th scope="col">Kode file</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <p class="hasil-ket">Tidak berlaku: bukan tanda di kasus itu.</p>
+            </section>
 
-            <div style="margin-top: 24px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
-                <button type="button" class="btn btn-ghost" onclick="confirmRestartSimulation()">🔄 Mainkan Ulang (Soal Diacak)</button>
-                <a href="guide.html" class="btn btn-ghost">📘 Pelajari Panduan Keamanan</a>
-            </div>
+            <details class="hasil-kartu hasil-rincian" id="hasilRincian" open hidden>
+                <summary>Rincian keputusan</summary>
+                <div id="historyReviewList"></div>
+            </details>
+        </div>
+
+        <div class="hasil-aksi">
+            <button type="button" id="btnOpenFeedback" class="btn btn-ghost" onclick="openFeedbackModalManual()">Beri masukan</button>
+            <button type="button" id="btnMainLagi" class="btn btn-primary" onclick="confirmRestartSimulation('play.html')">Main lagi</button>
         </div>
     </main>
 
+    <!-- MODAL CREDITS & FEEDBACK -->
     <div class="modal-backdrop" id="modalBackdrop">
-        <div class="modal-card" id="modalCard">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
-                <h3 id="modalTitle" style="font-size: 1.05rem;"></h3>
-                <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button>
+        <div class="modal-card" id="modalCard" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-kepala">
+                <h3 id="modalTitle"></h3>
+                <button type="button" class="tombol-tutup" onclick="closeModal()" aria-label="Tutup"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <div id="modalContent"></div>
         </div>
     </div>
 
     <footer class="site-footer">
-        Dikembangkan oleh <strong>Tim Satgas Salah Download - Polibatam</strong> &bull; 
-        <a href="javascript:void(0)" onclick="openTeamCredits()" style="color: var(--accent); text-decoration: none; font-weight: 600;">Lihat Profil Tim Pengembang</a>
+        <span>Dikembangkan oleh Tim Satgas Salah Download · Polibatam</span>
+        <button type="button" class="link-tim" onclick="openTeamCredits()">Lihat profil tim</button>
     </footer>
 
-    <script src="../tampilan/js/scenario_data.js"></script>
-    <script src="../tampilan/js/main.js"></script>
-    <script>
-        const score = parseInt(localStorage.getItem('filemate_final_score') || '100');
-        const secs = parseInt(localStorage.getItem('filemate_seconds') || '60');
-        const mistakes = JSON.parse(localStorage.getItem('filemate_mistakes') || '{"SPOOFING":0,"HASH":0,"FATIGUE":0,"IMPULSIVE":0}');
-        const historyLog = JSON.parse(localStorage.getItem('filemate_history') || '[]');
-        let currentMaskedUser = 'A***M';
-
-        document.getElementById('displayScore').textContent = `${score} / 100`;
-
-        const riskCategory = score <= 50 ? 'TINGGI' : (score <= 80 ? 'SEDANG' : 'RENDAH');
-        const badgeColor = score <= 50 ? 'var(--danger)' : (score <= 80 ? 'var(--warning)' : 'var(--safe)');
-        document.getElementById('riskCategoryBadge').innerHTML = `Kategori Risiko Perilaku: <strong style="color: ${badgeColor};">${riskCategory}</strong>`;
-
-        let diag = "Luar biasa! Kamu selalu memeriksa struktur ekstensi, magic bytes, dan checksum SHA-256 sebelum membuka file.";
-        if (mistakes.SPOOFING > 0) {
-            diag = "Kamu masih rentan terkecoh oleh penyamaran ekstensi ganda atau file gambar (.jpg) yang memiliki header program eksekusi.";
-        } else if (mistakes.HASH > 0) {
-            diag = "Kamu kurang teliti mencocokkan nilai integritas SHA-256 dengan checksum resmi developer.";
-        } else if (mistakes.FATIGUE > 0) {
-            diag = "Kamu mengalami penurunan ketelitian (Awareness Fatigue) saat memeriksa 10 file sekaligus.";
-        }
-        document.getElementById('diagnosisText').textContent = diag;
-
-        const histContainer = document.getElementById('historyReviewList');
-        if (historyLog.length === 0) {
-            histContainer.innerHTML = `<span style="font-size: 0.82rem; color: var(--text-muted);">Belum ada riwayat simulasi.</span>`;
-        } else {
-            historyLog.forEach(h => {
-                histContainer.innerHTML += `
-                    <div style="display: flex; justify-content: space-between; padding: 8px 12px; background: var(--bg-subtle); border-radius: 6px; font-size: 0.82rem;">
-                        <span class="mono">Kasus ${h.stage}: <strong>${escapeHTML(h.file)}</strong></span>
-                        <span style="color: ${h.correct ? 'var(--safe)' : 'var(--danger)'}; font-weight: 600;">${escapeHTML(h.note)}</span>
-                    </div>
-                `;
-            });
-        }
-
-        // === [ZONA MIGRASI BACKEND 4 - TUGAS KAYSAN & YAZID]: Kirim POST ke `/api/submit-score` & `/api/submit-feedback` ===
-        function saveScoreAndOpenFeedback() {
-            const rawInput = document.getElementById('finalUsername').value.trim() || 'Anonim';
-            const cleanRaw = rawInput.replace(/[<>"'&]/g, '');
-            currentMaskedUser = cleanRaw.length > 1 ? `${cleanRaw[0].toUpperCase()}***${cleanRaw[cleanRaw.length - 1].toUpperCase()}` : `${cleanRaw.toUpperCase()}***`;
-            const timeStr = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
-
-            const defaultLb = [
-                { name: "R****T", score: 95, time: "01:12", risk: "RENDAH" },
-                { name: "F****N", score: 90, time: "01:28", risk: "RENDAH" },
-                { name: "K****N", score: 85, time: "01:45", risk: "RENDAH" },
-                { name: "Y****D", score: 75, time: "02:05", risk: "SEDANG" }
-            ];
-            let lb = JSON.parse(localStorage.getItem('filemate_leaderboard') || JSON.stringify(defaultLb));
-            lb.push({ name: currentMaskedUser, score: score, time: timeStr, risk: riskCategory });
-            lb.sort((a, b) => b.score - a.score || a.time.localeCompare(b.time));
-            localStorage.setItem('filemate_leaderboard', JSON.stringify(lb));
-
-            document.getElementById('modalTitle').innerHTML = `💬 Bantu Kami Lebih Baik! (Skor ${escapeHTML(currentMaskedUser)} Tersimpan)`;
-            document.getElementById('modalContent').innerHTML = `
-                <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 12px;">
-                    Skormu (<strong>${score} Pts</strong>) sudah tercatat di Papan Peringkat! Sebelum kembali ke beranda, boleh berikan <strong>saran atau masukanmu</strong> mengenai simulasi FileMate ini?
-                </p>
-                <textarea id="userFeedbackInput" rows="4" maxlength="300" placeholder="Tulis saran atau masukanmu di sini (misal: tampilannya mudah dipahami, atau tambahkan variasi soal lain)..." style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-family: inherit; font-size: 0.88rem; resize: vertical;"></textarea>
-                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;">
-                    <button class="btn btn-ghost btn-sm" onclick="window.location.href='index.html'">Lewati</button>
-                    <button class="btn btn-primary btn-sm" onclick="submitUserFeedback()">🚀 Kirim Masukan &amp; Ke Beranda</button>
-                </div>
-            `;
-            document.getElementById('modalBackdrop').classList.add('open');
-        }
-
-        function submitUserFeedback() {
-            const rawMsg = document.getElementById('userFeedbackInput').value.trim();
-            const cleanMsg = rawMsg.replace(/[<>]/g, '');
-            if (cleanMsg) {
-                const feedbacks = JSON.parse(localStorage.getItem('filemate_feedbacks') || '[]');
-                const now = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
-                feedbacks.push({
-                    user: currentMaskedUser,
-                    score: score,
-                    date: now,
-                    message: cleanMsg
-                });
-                localStorage.setItem('filemate_feedbacks', JSON.stringify(feedbacks));
-            }
-            window.location.href = 'index.html';
-        }
-    </script>
+    <script src="../tampilan/js/team_data.js?v=2"></script>
+    <script src="../tampilan/js/api.js?v=9"></script>
+    <script src="../tampilan/js/common.js?v=18"></script>
+    <script src="../tampilan/js/result.js?v=17"></script>
 </body>
 </html>

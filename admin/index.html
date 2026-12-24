@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <script>try{var t=localStorage.getItem('filemate_theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+    <title>FileMate · Halaman maintainer</title>
+    <link rel="icon" type="image/png" href="/tampilan/aset/logo/logo-transparency.png">
+    <link rel="stylesheet" href="/tampilan/css/base.css?v=14">
+    <link rel="stylesheet" href="/tampilan/css/components.css?v=16">
+    <link rel="stylesheet" href="admin.css?v=2">
+</head>
+<body class="adm-body">
+
+    <main class="adm-masuk" id="layarMasuk">
+        <form class="adm-kartu-masuk" id="formMasuk" autocomplete="off" novalidate>
+            <h1>FileMate</h1>
+            <p class="adm-sub">Halaman maintainer Tim Satgas</p>
+            <label for="adminPassword" class="adm-label">Password</label>
+            <div class="adm-kolom-password">
+                <input type="password" id="adminPassword" name="fm-kunci" autocomplete="new-password" autocapitalize="off" spellcheck="false"
+                    readonly data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-describedby="infoMasuk pesanMasuk">
+                <button type="button" class="adm-tampilkan" id="tombolTampilkan" aria-pressed="false">Tampilkan</button>
+            </div>
+            <p class="adm-catatan" id="infoMasuk">Salah 5 kali, akses dari jaringan ini dikunci sementara.</p>
+            <p class="adm-pesan" id="pesanMasuk" role="alert"></p>
+            <button type="submit" class="btn btn-primary adm-tombol-masuk" id="tombolMasuk">Masuk</button>
+            <p class="adm-catatan">Lupa password? Diatur ulang oleh tim lewat server (atur_password_admin.py).</p>
+        </form>
+    </main>
+
+    <div class="adm" id="layarAdmin" hidden>
+        <aside class="adm-sidebar">
+            <div class="adm-merek">
+                <strong>FileMate</strong>
+                <span>Halaman maintainer</span>
+            </div>
+            <nav class="adm-menu" aria-label="Menu admin">
+                <button type="button" data-bagian="ringkasan">Ringkasan</button>
+                <button type="button" data-bagian="log">Log</button>
+                <button type="button" data-bagian="masukan">Masukan</button>
+                <button type="button" data-bagian="peringkat">Papan peringkat</button>
+                <button type="button" data-bagian="sistem">Sistem</button>
+            </nav>
+            <div class="adm-sidebar-bawah">
+                <p class="adm-sesi" id="sisaSesi" aria-live="polite"></p>
+                <button type="button" class="adm-tema" id="themeToggle" onclick="toggleTheme()"></button>
+                <button type="button" class="adm-keluar" id="tombolKeluar">Keluar</button>
+            </div>
+        </aside>
+        <main class="adm-isi" id="isiAdmin" tabindex="-1"></main>
+    </div>
+
+    <div class="modal-backdrop" id="modalBackdrop">
+        <div class="modal-card" id="modalCard" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-kepala">
+                <h3 id="modalTitle"></h3>
+                <button type="button" class="tombol-tutup" onclick="closeModal()" aria-label="Tutup"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
+            <div id="modalContent"></div>
+        </div>
+    </div>
+
+    <script src="/tampilan/js/common.js?v=18"></script>
+    <script src="admin.js?v=2"></script>
+</body>
+</html>
