@@ -5,8 +5,9 @@ Semua body request & respons berformat JSON (`Content-Type: application/json`), 
 Body request maksimal **16 KB** (lebih dari itu → `413`).
 
 Semua endpoint dilayani satu server, `backend/`, dengan data di `data/filemate.db` (SQLite).
-Kesesuaian jawaban server dengan yang dibaca frontend diuji otomatis di
-`tests/test_sinkron_frontend.py`. *(Diperbarui 01/12/2026.)*
+Kontrak endpoint simulasi diuji di `tests/test_sinkron_frontend.py`; endpoint VirusTotal dan
+utilitas file diuji di `tests/test_virustotal.py` serta `tests/test_simulation_utils_endpoints.py`.
+Scanner lokal berjalan di browser dan tidak memiliki endpoint upload file. *(Diperbarui 2026-12-22.)*
 
 ---
 
@@ -60,6 +61,7 @@ karena frontend membacanya apa adanya.
 | POST   | `/api/session/<sid>/feedback` | `simulation/routes.py` | sid | `result.js` |
 | GET    | `/api/inspect?file=<nama>` | `simulation/routes.py` | – | – |
 | GET    | `/api/hash?file=<nama>` | `simulation/routes.py` | – | – |
+| POST   | `/api/virustotal/lookup` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` (aksi eksplisit) |
 | GET    | `/api/admin/status` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/login` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/logout` | `admin/routes.py` | – | `admin.js` |
@@ -334,3 +336,154 @@ await apiKirimJSON(`/api/session/${sid}/save`, { username: 'Rohit' });
 const lb = await apiFetchJSON('/api/leaderboard');      // array
 const st = await apiFetchJSON('/api/dashboard-stats');  // objek
 ```
+
+---
+
+## 8. VirusTotal Hash Reputation Lookup
+
+Endpoint ini menerima **hanya SHA-256**, bukan file atau konten file. API key disimpan server-side
+di `VIRUSTOTAL_API_KEY`; server mengirimkannya pada header `x-apikey` ke endpoint resmi
+[`GET /api/v3/files/{id}`](https://docs.virustotal.com/reference/file-info). API key tidak pernah
+dimasukkan ke URL, respons API, atau frontend. Redirect upstream tidak diikuti agar header rahasia
+tidak diteruskan ke host lain.
+
+### `POST /api/virustotal/lookup`
+
+Request JSON harus berisi tepat satu field:
+
+```json
+{ "sha256": "64 digit hexadecimal" }
+```
+
+Hexadecimal huruf besar/kecil diterima dan dinormalisasi. Field tambahan (termasuk `file`), hash
+non-string, atau hash yang bukan tepat 64 karakter heksadesimal → `400`. Body tetap tunduk pada
+batas global 16 KB.
+
+**Respons `200` — tersedia**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "provider": "virustotal",
+    "status": "available",
+    "verdict": "suspicious",
+    "counts": { "malicious": 0, "suspicious": 1, "harmless": 20, "undetected": 5 },
+    "checkedAt": "2026-12-22T09:00:00Z",
+    "reportUrl": "https://www.virustotal.com/gui/file/<sha256>"
+  }
+}
+```
+
+`verdict` bernilai `malicious` bila `malicious > 0`; jika tidak, `suspicious` bila `suspicious > 0`;
+jika keduanya nol, `no_detections`. Nilai `no_detections` bukan bukti file aman.
+
+Hash tanpa laporan mendapat HTTP `200` dengan `data.status: "not_found"`, `verdict: "unknown"`,
+`counts: null`, dan `reportUrl: null`. Kunci yang belum dikonfigurasi, provider timeout/429/5xx,
+respons malformed, atau laporan tidak lengkap mendapat HTTP `200` dengan
+`data.status: "unavailable"`, `verdict: "unknown"`, `counts: null`, dan `errorCode` yang aman.
+Untuk rate limit upstream 429, `retryAfterSeconds` disertakan bila header `Retry-After` berupa angka.
+Status provider ini dipisahkan dari hasil analyzer lokal.
+
+Contoh respons hash belum ditemukan:
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "provider": "virustotal",
+    "status": "not_found",
+    "verdict": "unknown",
+    "counts": null,
+    "checkedAt": "2026-12-22T09:00:00Z",
+    "reportUrl": null
+  }
+}
+```
+
+Contoh respons tanpa konfigurasi API key:
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "provider": "virustotal",
+    "status": "unavailable",
+    "verdict": "unknown",
+    "counts": null,
+    "checkedAt": "2026-12-22T09:00:00Z",
+    "reportUrl": null,
+    "errorCode": "not_configured"
+  }
+}
+```
+
+`errorCode` yang dapat dikembalikan: `not_configured`, `upstream_rate_limited`,
+`upstream_authentication_failed`, `upstream_http_error`,
+`upstream_timeout_or_network_error`, `upstream_invalid_response`,
+`report_fields_unavailable`, dan `upstream_response_too_large`. Detail mentah provider, API key,
+dan isi respons upstream tidak dikirim ke klien. Input tidak valid menghasilkan HTTP `400`;
+rate limit lokal menghasilkan HTTP `429` dengan envelope gagal standar.
+
+Request endpoint lokal dibatasi **4 kali per IP per 60 detik** (nilai bawaan), termasuk cache hit;
+pelanggaran menghasilkan HTTP `429`. Batas per-IP dapat diatur lewat `VIRUSTOTAL_LOOKUP_BATAS_PER_IP`
+dan `VIRUSTOTAL_LOOKUP_JENDELA_DETIK`. Cache miss yang diteruskan ke provider juga dibatasi secara
+global per proses: bawaan **4 per menit dan 100 per 24 jam**, dapat diatur melalui
+`VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_MENIT` dan `VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_HARI`.
+Pelanggaran salah satu batas menghasilkan HTTP `429`; cache hit tidak menghabiskan batas global.
+Hasil `available` dan `not_found` dicache selama 900 detik (15 menit), maksimal 1.000 entri;
+status unavailable tidak dicache. Cache dan limiter berada di memori masing-masing proses, sehingga
+produksi multi-worker tetap memerlukan pembatas tambahan di reverse proxy.
+
+Timeout upstream 5 detik (`VIRUSTOTAL_REQUEST_TIMEOUT_DETIK`); respons upstream dibatasi 1 MiB.
+Tanpa API key, endpoint tidak melakukan request eksternal dan mengembalikan `not_configured`.
+Semua variabel dan nilai default tercantum di [PANDUAN_KONFIGURASI.md](PANDUAN_KONFIGURASI.md).
+
+Lookup dari frontend hanya dijalankan setelah pengguna menekan tombol cek reputasi:
+
+```js
+const reputasi = await apiKirimJSON('/api/virustotal/lookup', { sha256 });
+```
+
+Frontend hanya mengirim nilai hash, tidak mengirim `File`, `Blob`, atau byte file. Hasil lookup
+disimpan terpisah dari findings lokal; kegagalan request tidak menghapus hasil scanner. API key
+tidak boleh ditambahkan ke `api.js`, HTML, atau JavaScript browser.
+
+Konfigurasi dan default variabel tanpa nilai rahasia ada di
+[PANDUAN_KONFIGURASI.md](PANDUAN_KONFIGURASI.md) dan [.env.example](../.env.example). Cakupan format
+dan limit analyzer browser dijelaskan di [SCANNER.md](SCANNER.md).
+
+## 9. Kontrak Risk Assessment frontend
+
+`assessFileRisk()` di `tampilan/js/risk_assessment.js` membuat keputusan lokal di browser; endpoint
+VirusTotal hanya mengembalikan objek reputasi dan tidak mengembalikan keputusan risiko gabungan.
+Hasil scanner menyimpan ketiga sumber secara terpisah:
+
+```json
+{
+  "local": {
+    "status": "completed | partial | unsupported | error",
+    "findings": [],
+    "evidenceScore": 0,
+    "evidenceGroups": []
+  },
+  "reputation": {
+    "provider": "virustotal",
+    "status": "not_requested | pending | available | not_found | unavailable | error",
+    "verdict": "malicious | suspicious | no_detections | unknown",
+    "counts": null
+  },
+  "decision": {
+    "category": "safe | suspicious | malicious | unknown",
+    "reasons": []
+  }
+}
+```
+
+Kategori `safe` berarti analyzer lokal yang relevan selesai tanpa finding; itu bukan bukti aman
+secara mutlak. `unknown` dipakai untuk cakupan tidak lengkap atau bukti lokal yang belum mencapai
+ambang. Temuan lokal berbobot `severity × confidence`; severity `low/medium/high/critical` bernilai
+`1/2/3/4`, confidence `low/medium/high` bernilai `0.5/0.75/1`, dan hanya nilai tertinggi per
+`correlationGroup` dijumlahkan. Ambang lokal suspicious adalah `1.5`. VirusTotal `malicious` dengan
+sedikitnya 5 deteksi menjadi `malicious`; 1–4 deteksi atau laporan `suspicious` menjadi setidaknya
+`suspicious`. `no_detections` dan kegagalan lookup tidak menurunkan temuan atau cakupan lokal.

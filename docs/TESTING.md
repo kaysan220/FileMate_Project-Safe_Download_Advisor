@@ -1,7 +1,7 @@
 # TESTING — FileMate
 
 Panduan pengujian FileMate: unit test otomatis, uji API manual, uji keamanan, dan
-checklist user testing. *(Diperbarui 01/12/2026.)*
+checklist user testing. *(Diperbarui 22/12/2026.)*
 
 ---
 
@@ -11,10 +11,10 @@ checklist user testing. *(Diperbarui 01/12/2026.)*
 pip install -r backend/requirements.txt
 ```
 
-Tes memakai `unittest` bawaan Python (tanpa pytest). Setiap tes membuat database SQLite dan file
-admin di folder sementara, jadi `data/filemate.db` dan `data/admin_*.json` asli **tidak tersentuh**.
-Node.js (opsional) dipakai untuk memastikan `team_data.js` tidak lagi berisi bank soal; jika
-tidak ada, tes itu otomatis di-skip.
+Tes Python memakai `unittest` bawaan (tanpa pytest). Tes backend membuat database SQLite dan file
+admin di folder sementara, jadi data lokal asli **tidak tersentuh**. Node.js diperlukan untuk
+menjalankan unit test scanner JavaScript; suite ini tidak mengunggah file atau menghubungi
+VirusTotal.
 
 ---
 
@@ -23,27 +23,33 @@ tidak ada, tes itu otomatis di-skip.
 Jalankan dari root proyek:
 
 ```bash
+# Suite JavaScript scanner/analyzer (Node.js)
+node --test tests
+
+# Suite Python backend
 python -m unittest discover -s tests -v
 # atau per file:
 python -m unittest tests.test_linux_utils -v
 python -m unittest tests.test_sinkron_frontend -v
+python -m unittest tests.test_virustotal tests.test_simulation_utils_endpoints -v
 ```
 
 | File | Yang diuji | Jumlah |
 |------|------------|--------|
 | `test_linux_utils.py` | `backend/app/simulation/linux_utils.py`: nama berbahaya ditolak, path traversal & symlink, `shell=False` + `--`, environment bersih, timeout/exit code/keluaran aneh → `UtilitasLinuxError`, pesan error tidak bocor, fallback non-Linux berlabel, tes Linux asli | 29 (8 di-skip di Windows) |
-| `test_sinkron_frontend.py` | Lihat rincian di bawah | 34 |
+| `test_sinkron_frontend.py` | Kontrak frontend, admin, utilitas simulasi, scoring, sanitasi, waktu, dan sinkronisasi skenario/file dummy | 49 |
+| `test_virustotal.py` | Hash/input, respons provider, key tidak tersedia, timeout/cache, limit per-IP dan global, retensi jendela, serta tidak ada upload | 13 |
+| `test_simulation_utils_endpoints.py` | `/api/hash` dan `/api/inspect`, fixture aman dan path traversal | 2 |
+| `tests/*.test.js` | Signature, PE, metadata, static threat, risk assessment, privasi lookup, UI scanner, batas dan malformed input | 87 |
 
 Rincian `test_sinkron_frontend.py`:
 
 | Kelas | Yang diuji |
 |-------|------------|
-| `TesKontrakFrontend` (14) | Request **persis seperti `game.js` / `result.js` / `leaderboard.js` / `dashboard.js`**: alur main sampai simpan & feedback, kunci jawaban tidak terkirim di awal, `/inspect`, batas simpan per IP, sanitasi nama & feedback, urutan & limit leaderboard, statistik dashboard, endpoint lama `/api/submit-*` menjawab 404, cap waktu di ekspor CSV |
-| `TesAdmin` (13) | Menu Satgas: login dengan password dari `.env`, logout, `401` tanpa login, `503` jika password belum diatur, rute setup/recovery/reset tidak ada, ekspor CSV ber-BOM, kosongkan data, penundaan setelah 5x salah, blokir IP di salah ke-35 (hanya dibuka skrip), kunci global sementara, `.env` hanya berisi PBKDF2, skrip `atur_password_admin.py` |
-| `TesUtilitasLinuxAPI` (4) | `/api/hash` & `/api/inspect`: nama berbahaya `400`, hash sama dengan isi file, field respons, perintah gagal `503` tanpa detail |
-| `TesLogika` (5) | `nilai()`, batas `kategori_risiko()`, `sensor_nama()` (termasuk idempoten), `sanitasi_teks_csv()` |
-| `TesCapWaktu` (2) | Format cap waktu & zona WIB |
-| `TesDataSinkron` (6) | Kunci jawaban tidak ada di file frontend, kode SHA-256 skenario HASH, file dummy lengkap & isinya sesuai `buat_dummy.py`, id unik |
+`test_sinkron_frontend.py` menguji request **persis seperti `game.js` / `result.js` /
+`leaderboard.js` / `dashboard.js`**, pengamanan admin, kontrak utilitas, scoring, sanitasi, cap
+waktu, serta kecocokan skenario dengan dummy files. Test untuk endpoint simulasi juga ada secara
+terpisah agar berjalan pada fixture sementara.
 
 Tes skrip server `backend/atur_password_admin.py` (atur password, `--buka-kunci`) juga ada di `TesAdmin` (`tests/test_sinkron_frontend.py`).
 
@@ -121,9 +127,11 @@ curl -s -b jar.txt -OJ $B/admin/export/feedback
 | T-13 | Scanner lokal | Scan file di beranda sambil memantau Network | Tidak ada upload file | S-14 |
 | T-14 | Skor palsu dari browser | `POST /api/submit-score` dengan `score` 100 | `404` (endpoint sudah dihapus) | K-03 |
 | T-15 | Spam leaderboard | 6 sesi selesai lalu `/save` dalam 10 menit dari IP yang sama | Ke-6 `429` | S-16 |
+| T-16 | Privasi dan kuota lookup reputasi | Pantau request browser; kirim hash berbeda dari beberapa IP uji | Body hanya berisi SHA-256; tidak ada file/byte atau API key; batas global menolak miss tambahan tetapi cache hit tetap tersedia | S-17 |
 
 > T-08 dan T-15 mengubah state penundaan/batas. Jalankan di server uji, atau hapus
 > `data/admin_lock.json` dan restart server setelahnya.
+> Jangan gunakan API key produksi untuk uji error/provider; tes otomatis memakai key dummy.
 
 ---
 
@@ -191,3 +199,8 @@ kategori risiko, dan 3 masukan utama di laporan.
 | 14/11/2026 | Kaysan | Smoke test semua endpoint via Flask test client (Windows) | Semua endpoint merespons sesuai kontrak; path traversal ditolak (`400`); keputusan ganda `409`; admin tanpa login `401`; endpoint tak dikenal `404` JSON |
 | 21/11/2026 | Kaysan | `python -m unittest tests.test_linux_utils tests.test_sinkron_frontend` (Windows, Python 3.10, Node 26) | **48 tes OK, 3 di-skip**. Kedua server (saat itu `app.py` & `backend/`) menjawab identik |
 | 01/12/2026 | Kaysan | `python -m unittest discover -s tests` setelah penyatuan backend (Windows, Python 3.10.6) | **63 tes OK, 8 di-skip** (tes Linux asli & symlink) |
+| 22/12/2026 | Kaysan | `node --test tests`; tes Python terarah; suite Python penuh (Windows) | JavaScript: **87/87 lulus**. Python terarah setelah perbaikan review: **15/15 lulus**. Suite penuh: **93 tes, 26 gagal, 15 error, 8 di-skip**; seluruh gagal/error berada di pemeriksaan `data/dummy_files` pada `test_sinkron_frontend.py` (placeholder OneDrive hilang/tidak terbaca dan CRLF/LF). Kegagalan fixture yang sama tercatat sebelum Tahap 9; tidak ada kegagalan scanner/VirusTotal pada suite penuh. |
+
+Suite Python penuh akan hijau setelah fixture dummy OneDrive dipastikan tersedia dan line ending
+sumber fixture disamakan. Rincian format yang didukung sebagian, batas pembacaan, serta konsekuensi
+hasil `partial`/`unsupported` ada di [SCANNER.md](SCANNER.md).

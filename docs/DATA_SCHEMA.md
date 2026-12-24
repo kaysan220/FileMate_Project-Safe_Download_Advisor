@@ -242,9 +242,12 @@ _hasil[session_id] = {                          # setelah /finish, menunggu /sav
 - `/finish` memindahkan sesi dari `_sesi` ke `_hasil`.
 
 ### 3.2 Batas kiriman per IP
-`backend/app/common/kiriman.py` menyimpan `_riwayat[(jenis, ip)] = [timestamp, ...]` untuk
-`/api/session/<sid>/save` (`jenis="skor"`) dan `/api/session/<sid>/feedback` (`jenis="feedback"`).
-Hilang saat restart.
+`backend/app/common/kiriman.py` menyimpan `_riwayat[(jenis, ip)] = [timestamp, ...]` dan
+`_jendela_por_kunci[(jenis, ip)] = window_seconds` untuk menjaga retensi timestamp saat cleanup
+menghapus key melewati ambang ukuran tabel. Batas skor dan feedback berlaku terpisah.
+Rate limit per-IP VirusTotal memakai mekanisme yang sama. Cache miss VirusTotal juga memiliki
+batas global per proses (default 4 per menit dan 100 per 24 jam); hitungan ini disimpan di memori
+service VirusTotal. Seluruh limit berbasis memori hilang saat restart dan tidak dibagi antar-worker.
 
 ---
 

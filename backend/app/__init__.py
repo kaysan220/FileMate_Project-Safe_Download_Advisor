@@ -25,9 +25,10 @@ def create_app(config_override=None):
     from .admin.routes import bp as admin_bp
     from .leaderboard.routes import bp as leaderboard_bp
     from .simulation.routes import bp as simulation_bp
+    from .virustotal.routes import bp as virustotal_bp
 
-    # Feedback dikelola melalui endpoint sesi dan admin.
-    for bp in (simulation_bp, leaderboard_bp, admin_bp):
+    # Blueprint dipisah menurut fitur dan didaftarkan melalui application factory.
+    for bp in (simulation_bp, leaderboard_bp, admin_bp, virustotal_bp):
         app.register_blueprint(bp)
 
     _pasang_proxy_fix(app)
