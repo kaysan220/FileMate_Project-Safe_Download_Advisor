@@ -308,3 +308,136 @@ Tidak ada endpoint baru yang dibutuhkan untuk bagian ini. Dicatat supaya tidak i
 - **Halaman hasil:** baris "Tercatat sebagai peserta-0xx" memakai `participant_code` dari `/result` dan `/save`. Tombol "Masukan terkirim" memakai `feedback_sent` dari `/result`.
 - **Proses FileMate Check** (status langkah dan progress bar) murni di browser. File tidak dikirim ke server.
 - **Suara simulasi** murni di browser (`suara.js`). File suaranya nanti ditaruh di `tampilan/aset/suara/` dan dicatat di `CREDITS.md`.
+
+---
+
+# Logika inti v2: mesin skor dan klasifikasi
+
+Pembagian dan urutan kerja tim ada di [ALUR-INTEGRASI.md](ALUR-INTEGRASI.md), bagian "Logika inti v2". Item di bawah melanjutkan nomor sebelumnya.
+
+Label:
+- **SUDAH ADA**: cukup dicek, dirapikan, atau diberi tes.
+- **UBAH**: ada, tapi perlu diubah.
+- **BARU**: belum ada.
+
+| Item | Isi | Label | Mengubah skor? |
+| --- | --- | --- | --- |
+| 14 | Aturan skor pemain v2 | UBAH (sebagian SUDAH ADA) | Ya, untuk aturan keluar lebih awal |
+| 15 | Rule matching risiko file dan `weakest_rule` | SUDAH ADA | Tidak |
+| 16 | Rumus skor cek link | BARU | Tidak (bukan skor pemain) |
+| 17 | Samakan CLI `sprint_logic` dengan aturan web | UBAH | Tidak |
+| 18 | Tes unit dan edge case | UBAH (tambah) | Tidak |
+| 19 | Bukti untuk video | BARU | Tidak |
+
+## 14. Aturan skor pemain v2
+
+**Titik awal:** `backend/app/scoring/calculator.py` (`nilai()`, `SKOR_AWAL`, `PENALTI_MALWARE`, `PENALTI_FALSE_ALARM`, `PENALTI_HINT`) dan `backend/app/simulation/service.py` (`_hasil_keputusan()`, `_skor_saat_ini()`, `selesaikan()`).
+
+| Aturan | Label | Keadaan sekarang |
+| --- | --- | --- |
+| Skor minimum 0 | SUDAH ADA | `nilai()` memakai `max(0, SKOR_AWAL - penalti)`. Tinggal ditambah tes kalau belum ada, misalnya 7 jebakan dibuka. |
+| Laporkan = 0 | BARU | Aksi `report` belum ada (item 1). Sekarang dikirim sebagai `inspect sumber`, yang hasilnya juga 0. |
+| Blokir = 0 | UBAH | Sekarang berupa `inspect sumber` lalu `decide delete`. Kalau yang diblokir file aman, `delete` kena −5. Putuskan: blokir nomor penipu memang selalu ke file jebakan di skenario sekarang, jadi cukup dites, atau blokir dipisah dari `delete`. |
+| Langganan = 0 | SUDAH ADA | `decide delete` untuk pemasang Pro, yang memang jebakan, jadi hasilnya "benar" dan 0. Tinggal dites. |
+| Keluar sebelum memutuskan | UBAH, **tunggu keputusan tim** | `selesaikan()` menganggap file yang belum diputuskan sebagai `open` (−15 untuk jebakan). Usulan `leave` ada di item 2. |
+| Menebak tanpa mengecek: 0, dicatat | SUDAH ADA | `data["impulsif"]` masuk ke `IMPULSIVE`. Cek lagi apakah hitungannya benar setelah `report` ada. |
+
+Contoh tes yang diharapkan:
+
+```python
+self.assertEqual(nilai(7, 0, 0), (0, "TINGGI"))     # 100 - 105 tetap 0
+self.assertEqual(nilai(0, 0, 0), (100, "RENDAH"))
+self.assertEqual(nilai(1, 1, 1), (75, "SEDANG"))
+```
+
+## 15. Rule matching risiko file dan `weakest_rule`
+
+**Label:** SUDAH ADA. Fungsinya cuma perlu dicek, dirapikan, dan diuji dengan dataset Rohit.
+
+**Titik awal:**
+- `calculator.py`:
+  - `BOBOT_ATURAN = {"sumber": 2, "jenis": 4, "checksum": 4, "konteks": 1}`;
+  - `BATAS_RISIKO_SEDANG = 2`, `BATAS_RISIKO_TINGGI = 4`;
+  - `nilai_risiko_file()`, `kategori_risiko_file()`, `_cek_*`, `EKSTENSI_APLIKASI`.
+- `service.py`: `_temuan_skenario()` dan `_aturan_terlemah()`. Aturan yang paling sering terlewat menang. Kalau seri, yang bobotnya lebih besar.
+
+**Yang dikerjakan:**
+- [ ] Uji ulang dengan dataset risiko file dari Rohit ([TODO-data-rohit.md](TODO-data-rohit.md) item 9). Tiap baris berisi masukan dan keluaran yang diharapkan.
+- [ ] Putuskan apakah fakta dari Linux (Yazid item 6) boleh mengisi `jenis` asli dan `hash`. Kalau boleh, `_jenis_asli()` dan `_cek_checksum()` perlu menerima sumber fakta itu.
+- [ ] Kirim hasil per file ke UI setelah kasus selesai (item 3).
+
+## 16. Rumus skor cek link
+
+**Label:** BARU. Di Python belum ada apa-apa. Di browser cuma ada data contoh (`CONTOH_LINK` di `tampilan/js/inspector.js`), yang sudah memakai bobot di bawah.
+
+**Titik awal:** salin pola `nilai_risiko_file()` di `calculator.py`. Tiap aturan punya status `cocok`, `tidak`, atau `belum_bisa_dibuktikan`, plus alasan. Skor = jumlah bobot aturan yang cocok.
+
+| Aturan | Bobot | Cocok kalau |
+| --- | --- | --- |
+| Mirip merek | 4 | Host mirip domain yang dikenal, tapi tidak sama (misalnya `mitranlaga.example` dan `mitraniaga.example`) |
+| Pernah dilaporkan | 4 | Host ada di daftar laporan. Sumber daftarnya belum diputuskan. |
+| Umur domain | 2 | Domain lebih muda dari batas tertentu, misalnya 30 hari. Faktanya dari Yazid item 7. |
+| Ciri teknis | 2 | Link pendek, alamat IP, punycode (`xn--`), atau tanpa HTTPS. Catatan: HTTPS bukan tanda aman. |
+| Desakan | 1 | Pemain memilih ada batas waktu, ancaman, atau minta bayar |
+
+Usulan fungsi:
+
+```python
+BOBOT_LINK = {"mirip": 4, "dilaporkan": 4, "umur": 2, "teknis": 2, "desakan": 1}
+
+def nilai_risiko_link(fakta):
+    """fakta: {"host", "miripDengan", "dilaporkan", "umurHari", "https", "linkPendek", "alamatIp", "desakan": []}"""
+    ...
+    return {"skor": 7, "kategori": "TINGGI", "aturan": [{"nama": "mirip", "bobot": 4, "status": "cocok", "alasan": "..."}]}
+```
+
+**Perlu diputuskan tim dulu:**
+- batas kategori (usulan sama dengan file: sedang ≥ 2, tinggi ≥ 4; skor maksimal 13);
+- skor dihitung di browser atau server;
+- sumber "pernah dilaporkan".
+
+Kalau dihitung di server, perlu endpoint baru, misalnya `POST /api/cek-link {"host": "mitranlaga.example", "desakan": [...]}`. Yang dikirim cuma host, link tidak pernah dibuka.
+
+## 17. Samakan CLI `sprint_logic` dengan aturan web
+
+**Label:** UBAH.
+
+**Titik awal:** `sprint_logic/algoritma.py` (`periksa_jawaban`, `hitung_skor`, `kategori_risiko`, `cari_kelemahan`) dan `sprint_logic/Logika_Python.py` (`baca_skenario`, `validasi_soal`, `pilih_3_skenario`, `catat_log_pilihan`, `catat_log_hasil`).
+
+**Penting:** versi lengkap kedua file itu baru ada di `main`. Di `Fardan--Frontend`, `Logika_Python.py` masih versi pendek dan `algoritma.py` belum ada. Kerjakan setelah `main` disatukan (ALUR-INTEGRASI langkah 2a), karena `Logika_Python.py` pasti konflik.
+
+| Beda CLI dengan web | Usulan |
+| --- | --- |
+| `KATEGORI = ("SPOOFING", "HASH", "FATIGUE")` | Ikut web: FATIGUE, SPOOFING, HASH |
+| Tidak ada penalti petunjuk | Tambahkan, atau catat bahwa CLI memang tanpa petunjuk |
+| Konstanta skor ditulis ulang di `algoritma.py` | Impor dari `backend/app/scoring/calculator.py`, atau tes yang memastikan nilainya sama |
+| Belum ada rule matching | Tampilkan hasil `nilai_risiko_file()` saat pemain memilih "Periksa file" |
+| `cari_kelemahan()` memakai kategori kasus | Tambahkan `weakest_rule` (aturan yang paling sering terlewat) |
+| `catat_log_*` menulis CSV tanpa `sanitasi_teks_csv()` | Lewatkan teks lewat `sanitasi_teks_csv()`. Ini terkait uji ulang A10. |
+| `buat_pseudonim()` menghasilkan `A***e`, web menghasilkan `A****M` (`sensor_nama`) | Samakan, atau catat bedanya di dokumen |
+
+## 18. Tes unit dan edge case
+
+**Label:** UBAH (menambah). Tes yang sudah ada di `tests/test_sinkron_frontend.py`: `test_batas_kategori_risiko_file`, `test_fakta_kosong_tidak_error`, `test_tanpa_kode_resmi_checksum_dilewati`, `test_konteks_lebih_dari_satu_tetap_bobot_1`, `test_sumber_beda_huruf_atau_spasi_dianggap_sama`, `test_alamat_mirip_tetap_dianggap_beda`, `test_skor_tiap_file_di_skenario`, `test_hasil_tinggi_sama_dengan_label_ismalware`.
+
+Tes baru yang diusulkan:
+- [ ] Skor minimum 0, dan semua kombinasi penalti dari tabel skor di `CLAUDE.md`.
+- [ ] `report`, blokir, dan langganan tidak mengubah skor.
+- [ ] `leave` (setelah disetujui): file yang belum diputuskan dihitung 0 dan dicatat.
+- [ ] Rule matching memakai dataset Rohit (`data/uji/risiko_file.json`). Satu tes membaca semua baris.
+- [ ] Skor link memakai dataset Rohit (`data/uji/cek_link.json`). Edge case:
+  - host kosong;
+  - huruf besar;
+  - `www.`;
+  - punycode;
+  - alamat IP;
+  - `umurHari` tidak diketahui (harus "belum bisa dibuktikan", bukan 0).
+- [ ] CLI dan web memberi skor dan kategori yang sama untuk keputusan yang sama.
+- [ ] Uji ulang B04, B06, A10 setelah semua PR masuk. Tempel baris laporan pengujian aslinya di sini.
+
+## 19. Bukti untuk video
+
+**Label:** BARU.
+- [ ] Tabel aturan: bobot, batas kategori, dan contoh satu file per kategori. Bisa diambil dari [TODO-data-rohit.md](TODO-data-rohit.md) item 3.
+- [ ] Rekaman terminal `python -m unittest discover -s tests -v` yang lulus.
+- [ ] Satu contoh `nilai_risiko_file()` dan `nilai_risiko_link()` dijalankan langsung, dengan output-nya.

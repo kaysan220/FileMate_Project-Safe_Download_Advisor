@@ -177,14 +177,14 @@ Hanya di commit `2ca26d6`, `7b1b06b`, `3e29337`, dan `3011183`, tanggal 20–22 
 
 ### Yang belum dikerjakan
 
-Semua kebutuhan backend dari fase UI ada di [TODO-backend-kaysan.md](TODO-backend-kaysan.md) (item 1–13). Yang paling penting:
+Semua kebutuhan backend dari fase UI ada di daftar tugas Kaysan (item 1–13). Daftar tugas tiap anggota dan panduan tim tidak disimpan di repo, tapi dikirim langsung ke masing-masing anggota. Yang paling penting:
 - aksi `report`;
 - `leave` untuk keluar lebih awal (mengubah skor, perlu persetujuan tim);
 - `filemate` dan `real_name` di pembahasan kasus;
 - `counts` di `/result`;
 - error 500 yang tidak tercatat di log.
 
-Pemindahan teks tampilan ke `skenario.json` dibahas bersama Rohit di [TODO-data-rohit.md](TODO-data-rohit.md).
+Pemindahan teks tampilan ke `skenario.json` dibahas bersama Rohit lewat daftar tugasnya.
 
 ## 8. Data dan tes
 
@@ -229,6 +229,7 @@ Untuk menemukan semuanya, jalankan `grep -rn "SEMENTARA\|CONTOH —" tampilan/`.
 Dokumen berikut belum diubah dan masih menyebut file lama:
 - `docs/ARCHITECTURE.md`: `image/`, `dashboard.js`, `forensic_desk.js`, dan rute statis `/image`.
 - `docs/API_CONTRACT.md`: `dashboard-stats` dipakai `dashboard.js`.
-- `docs/PANDUAN_TIM.md`: kepemilikan `image/`, serta perintah demo Yazid yang memakai file dummy yang sudah dihapus.
 - `docs/PSEUDOCODE.md`: `/image/*`.
 - `docs/TESTING.md`: `dashboard.js`.
+
+Panduan tim (dibagikan terpisah, bukan di repo) juga masih menyebut kepemilikan `image/` dan perintah demo Yazid yang memakai file dummy yang sudah dihapus.

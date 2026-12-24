@@ -39,3 +39,20 @@ async function apiKirimJSON(url, data) {
         return { ok: false, status: 0, body: { message: 'Server tidak dapat dihubungi. Pastikan server Python berjalan.' } };
     }
 }
+
+// Tahap 2 dan 3 FileMate Check. Endpoint ini belum ada (TODO Kaysan #20, #21).
+const ENDPOINT_CEK = {
+    'reputasi-file': '/api/cek/reputasi-file',
+    'reputasi-link': '/api/cek/reputasi-link',
+    'pindai': '/api/cek/pindai',
+    'sandbox': '/api/cek/sandbox'
+};
+
+/** Satu pintu ke tahap 2/3. Mengembalikan {ok, contoh, data}.
+ *  CONTOH — menunggu backend: belum memanggil ENDPOINT_CEK, jawaban `contoh` dikembalikan apa adanya. */
+async function cekLanjut(jenis, data, contoh) {
+    if (!ENDPOINT_CEK[jenis]) return { ok: false };
+    await new Promise(r => setTimeout(r, 700));
+    if (navigator.onLine === false) return { ok: false };
+    return { ok: true, contoh: true, data: contoh };
+}

@@ -385,3 +385,185 @@ Sama dengan TODO Kaysan item 8 dan 10. Datanya cukup diganti di `skenario.json`,
 | Harga EditVideo Pro | Rp99.000 per tahun | Rp99 rb/bulan |
 
 Setelah diganti, jalankan `python data/buat_dummy.py` dan tes. Kalau ada tes yang menyebut nilai lama, kabari Kaysan.
+
+---
+
+# Logika inti v2: data masukan rule matching
+
+Pembagian dan urutan kerja tim ada di [ALUR-INTEGRASI.md](ALUR-INTEGRASI.md), bagian "Logika inti v2". Item di bawah melanjutkan nomor sebelumnya.
+
+Label:
+- **SUDAH ADA**: cukup dicek atau dirapikan.
+- **UBAH**: ada, tapi perlu diubah.
+- **BARU**: belum ada.
+
+| Item | Isi | Label | Dipakai siapa |
+| --- | --- | --- | --- |
+| 8 | Fakta tiap file dan jawaban yang diharapkan | SUDAH ADA, dicek dan dilengkapi | Kaysan, Yazid |
+| 9 | Dataset uji risiko file (masukan → keluaran) | BARU | Kaysan, Yazid, Fardan |
+| 10 | Dataset cek link (domain `.example`) | BARU (data contoh di `inspector.js` jadi titik awal) | Kaysan, Fardan |
+| 11 | Acak urutan email, chat, dan file di dalam tiap kasus | UBAH | Kaysan (review kode) |
+| 12 | Pindahkan teks dari `data_tampilan_sementara.js` | UBAH, sama dengan item 1 | Kaysan, Fardan |
+| 13 | Bukti untuk video | BARU | |
+
+**Urutan:** sepakati nama field di hari pertama, lalu selesaikan item 8, 9, dan 10 lebih dulu. Kaysan dan Yazid menunggu dataset ini. Sebelum itu, mereka memakai data yang sudah ada di `skenario.json`.
+
+## 8. Fakta tiap file dan jawaban yang diharapkan
+
+**Label:** SUDAH ADA. Kesembilan file sudah punya `fakta`, dan `isMalware` adalah jawabannya.
+
+**Titik awal:** `data/skenario.json` (`files[].fakta`, `realExt`, `hash`, `expectedHash`, `isMalware`) dan `calculator.py` (`nilai_risiko_file()`, yang membaca field ini).
+
+Bentuk sekarang:
+
+```json
+{
+  "id": "ek1_f4",
+  "shownName": "Tagihan_Jatuh_Tempo.pdf",
+  "realName": "Tagihan_Jatuh_Tempo.pdf.exe",
+  "realExt": ".exe",
+  "expectedHash": null,
+  "fakta": {
+    "sumber": "tagihan@mitranlaga.example",
+    "sumberResmi": "tagihan@mitraniaga.example",
+    "jenisDiaku": "Dokumen",
+    "konteks": ["jatuh tempo hari ini"]
+  },
+  "isMalware": true
+}
+```
+
+| Fakta | Field | Catatan |
+| --- | --- | --- |
+| Sumber | `fakta.sumber` dan `fakta.sumberResmi` | Dibandingkan setelah huruf kecil dan spasi dirapikan |
+| Jenis yang diakui dan jenis asli | `fakta.jenisDiaku` dan `realExt` | Jenis asli dihitung dari `realExt` dengan `EKSTENSI_APLIKASI` |
+| Checksum resmi | `expectedHash` dan `hash` | `null` berarti belum bisa dibuktikan. `hash` ditulis `buat_dummy.py`. |
+| Konteks atau desakan | `fakta.konteks[]` | Lebih dari satu tetap dihitung 1 |
+| Jawaban yang diharapkan | `isMalware` | Tes `test_hasil_tinggi_sama_dengan_label_ismalware` memastikan risiko tinggi sama dengan `isMalware: true` |
+
+- [ ] Cek ulang kesembilan file dengan cerita di layar. Contoh: apakah alamat di `fakta.sumber` sama dengan alamat yang tampil di email.
+- [ ] Kalau ada file baru, isi semua field di atas. Field `fakta` termasuk rahasia dan tidak dikirim ke browser.
+- [ ] Kalau Yazid item 6 jadi dipakai, sepakati field untuk fakta dari Linux (misalnya `mime`, `perm`), dan apakah nilai di data harus sama dengan hasil `file --mime-type`.
+
+## 9. Dataset uji risiko file
+
+**Label:** BARU.
+
+**Kebutuhan:** daftar masukan dan keluaran yang diharapkan, supaya:
+- Kaysan bisa mengetes rule matching tanpa bergantung pada skenario;
+- Yazid bisa mencocokkan fakta Linux;
+- Fardan bisa memastikan meter risiko di browser memberi angka yang sama.
+
+**File:** usulan `data/uji/risiko_file.json`. Kaysan membuat tes yang membaca semua barisnya.
+
+```json
+[
+  {
+    "id": "RF01",
+    "catatan": "Dokumen palsu dari alamat mirip, ada desakan",
+    "masukan": {
+      "realExt": ".exe",
+      "hash": "aaaa…",
+      "expectedHash": null,
+      "fakta": {"sumber": "tagihan@mitranlaga.example", "sumberResmi": "tagihan@mitraniaga.example", "jenisDiaku": "Dokumen", "konteks": ["jatuh tempo hari ini"]}
+    },
+    "harapan": {
+      "skor": 7,
+      "kategori": "TINGGI",
+      "status": {"sumber": "cocok", "jenis": "cocok", "checksum": "belum_bisa_dibuktikan", "konteks": "cocok"}
+    }
+  }
+]
+```
+
+Minimal berisi:
+- [ ] kesembilan file di skenario (salin dari tabel item 3);
+- [ ] satu baris tepat di batas: skor 1 (rendah), 2 (sedang), dan 4 (tinggi);
+- [ ] fakta kosong atau `null`;
+- [ ] sumber beda huruf besar atau spasi saja (harus dianggap sama);
+- [ ] alamat beda satu huruf (harus dianggap beda);
+- [ ] konteks berisi lebih dari satu;
+- [ ] `expectedHash` sama, beda, dan kosong;
+- [ ] ekstensi aplikasi selain `.exe` (`.apk`, `.scr`, `.bat`).
+
+Untuk Fardan, tambahkan juga file `data/uji/jenis_file.json` berisi masukan berupa nama file dan beberapa byte awal (hex), dengan keluaran jenis asli yang diharapkan:
+
+```json
+[
+  {"id": "JF01", "nama": "Undangan.pdf", "awal": "50 4B 03 04", "isiZip": ["AndroidManifest.xml", "classes.dex"], "harapan": {"jenisAsli": "APK", "ekstensiGanda": false, "rtlo": false}},
+  {"id": "JF02", "nama": "Tagihan.pdf.exe", "awal": "4D 5A", "harapan": {"jenisAsli": "EXE", "ekstensiGanda": true, "rtlo": false}},
+  {"id": "JF03", "nama": "Foto\u202Egpj.exe", "awal": "4D 5A", "harapan": {"jenisAsli": "EXE", "ekstensiGanda": false, "rtlo": true}}
+]
+```
+
+Cuma deskripsi byte, bukan file berbahaya.
+
+## 10. Dataset cek link
+
+**Label:** BARU. Titik awalnya `CONTOH_LINK` di `tampilan/js/inspector.js` (`mitranlaga.example`, `editvideo.example`), yang sudah memakai bobot di bawah. Ini juga melanjutkan item 5.
+
+**File:** usulan `data/uji/cek_link.json`.
+
+| Aturan | Bobot |
+| --- | --- |
+| Mirip merek | 4 |
+| Pernah dilaporkan | 4 |
+| Umur domain | 2 |
+| Ciri teknis | 2 |
+| Desakan | 1 |
+
+```json
+[
+  {
+    "id": "CL01",
+    "link": "https://mitranlaga.example/tagihan/bayar?id=8812",
+    "fakta": {"host": "mitranlaga.example", "miripDengan": "mitraniaga.example", "dilaporkan": false, "umurHari": 3, "https": true, "linkPendek": false, "alamatIp": false, "desakan": ["Ada batas waktu"]},
+    "harapan": {"skor": 7, "kategori": "TINGGI", "status": {"mirip": "cocok", "dilaporkan": "tidak", "umur": "cocok", "teknis": "tidak", "desakan": "cocok"}}
+  }
+]
+```
+
+- [ ] Semua domain memakai `.example`. RDAP tidak bisa mencari domain `.example`, jadi `umurHari` ditulis langsung sebagai fakta di dataset. Data ini juga dipakai sebagai data palsu saat Yazid mengetes tanpa internet.
+- [ ] Minimal 8 baris:
+  - domain resmi;
+  - mirip satu huruf;
+  - mirip dengan tambahan kata (`mitraniaga-tagihan.example`);
+  - link pendek;
+  - alamat IP;
+  - punycode;
+  - umur tidak diketahui;
+  - tanpa desakan.
+- [ ] Batas kategori skor link belum diputuskan (usulan sama dengan file). Isi `harapan.kategori` setelah tim sepakat.
+
+## 11. Acak urutan email, chat, dan file di dalam tiap kasus
+
+**Label:** UBAH. Ini pengganti "pengacakan skenario" di proposal. Urutan pagi, sore, malam tetap.
+
+**Titik awal:** `backend/app/simulation/scenario.py`, `pilih_skenario()`. Sekarang fungsi itu sudah mengacak `files[]` (`random.shuffle(sken["files"])`), tapi urutan `workspace.email` dan `workspace.kontak` belum. Tes `test_urutan_kasus_tetap` menjaga urutan kasus.
+
+| Yang diacak | Label | Catatan |
+| --- | --- | --- |
+| Urutan kasus | Tidak diacak | FATIGUE, SPOOFING, HASH tetap |
+| `files[]` | SUDAH ADA | Diacak tiap sesi |
+| `workspace.email` di Kantor | BARU | Tiap email punya `jam` (misalnya "08.12"). Setelah diacak, `jam` perlu dibagi ulang supaya kotak masuk tetap urut waktu. Email lama (`e0`, "14 Okt", sudah dibaca) tetap di bawah. |
+| `workspace.kontak` di Halte | BARU | Urutan kontak saja. Isi percakapan (`pesan[]`) jangan diacak, supaya ceritanya tidak rusak. |
+| Unduhan di Kamar | Opsional | Urutan baris di folder Download |
+
+- [ ] Usulkan aturan pengacakan di sini, termasuk bagian yang dikunci.
+- [ ] Kodenya ada di `scenario.py`, jadi kerjakan bareng Kaysan.
+- [ ] Tambahkan tes:
+  - urutan kasus tetap;
+  - semua email dan file tetap ada setelah diacak;
+  - `jam` email tetap urut;
+  - `desakan` ("setelah 1 email dibaca") tetap jalan.
+
+## 12. Pindahkan teks dari `data_tampilan_sementara.js` ke `skenario.json`
+
+**Label:** UBAH. Rinciannya ada di item 1 di atas. Item ini cuma pengingat bahwa pekerjaan itu juga bagian dari logika inti v2, karena teks yang bisa membocorkan jawaban (`rinaPeringatan`) harus pindah ke server.
+
+## 13. Bukti untuk video
+
+**Label:** BARU.
+- [ ] Struktur data: satu file lengkap (seperti contoh di item 8) dengan penjelasan tiap field.
+- [ ] Dataset uji: cuplikan `risiko_file.json` dan `cek_link.json`, plus jumlah barisnya.
+- [ ] Tes Kaysan yang membaca dataset itu dan lulus.

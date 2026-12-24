@@ -181,3 +181,115 @@ Sesuaikan path dengan server. Header keamanan dari Flask tidak ikut ke file yang
 - [ ] **Izin file:** database dan backup memakai `chmod 600`. Folder `data/` dimiliki user service, bukan root.
 - [ ] **Setelah `skenario.json` berubah:** jalankan `python3 data/buat_dummy.py` dan restart. Data skenario dibaca ulang setiap sesi dimulai, tapi file dummy di folder harus ikut diperbarui.
 - [ ] **Dokumen:** setelah deploy berhasil, perbarui perintah demo di `docs/PANDUAN_TIM.md`, serta perintah server di `docs/ARCHITECTURE.md` kalau ada yang berubah.
+
+---
+
+# Logika inti v2: integrasi Linux ke logika
+
+Pembagian dan urutan kerja tim ada di [ALUR-INTEGRASI.md](ALUR-INTEGRASI.md), bagian "Logika inti v2". Item di bawah melanjutkan nomor sebelumnya.
+
+Label:
+- **SUDAH ADA**: cukup dicek atau dirapikan.
+- **UBAH**: ada, tapi perlu diubah.
+- **BARU**: belum ada.
+
+| Item | Isi | Label |
+| --- | --- | --- |
+| 6 | Hasil `file`, `sha256sum`, `ls -l`, `stat` dipakai sebagai fakta rule matching | UBAH |
+| 7 | Umur domain (RDAP/whois) di server tanpa membuka link | BARU |
+| 8 | Hak akses database, log, dan dummy, serta log anonim | UBAH (sebagian SUDAH ADA) |
+| 9 | Semua tes jalan di Linux sampai 0 skipped | SUDAH ADA (item 1), tinggal dijalankan |
+| 10 | Bukti untuk video | BARU |
+
+## 6. Fakta Linux untuk rule matching
+
+**Label:** UBAH.
+
+**Titik awal:** `backend/app/simulation/linux_utils.py`:
+- `jalankan_inspeksi_linux()` mengembalikan `mime_linux`, `permission_linux`, `bisa_dieksekusi`, dan `ukuran_bytes`;
+- `jalankan_sha256sum_linux()` mengembalikan `sha256`;
+- `validasi_path_aman()` menolak symlink, FIFO, path keluar folder, dan karakter kontrol.
+
+**Sekarang:**
+- Fungsi-fungsi itu cuma dipakai `GET /api/inspect` dan `GET /api/hash`.
+- Rule matching (`nilai_risiko_file()` di `calculator.py`) membaca jenis asli dari `realExt` dan hash dari `skenario.json`.
+- Alat Properti di simulasi (`periksa()` di `service.py`) juga mengambil dari `skenario.json`.
+
+**Usulan:**
+- [ ] Fungsi baru, misalnya `fakta_linux(nama_file)`, yang menggabungkan kedua hasil jadi satu bentuk:
+
+  ```json
+  {"mime": "application/x-dosexec", "jenisAsli": "Program Windows", "sha256": "…", "perm": "-rw-r--r--", "bisaDijalankan": false, "ukuran": 1258291, "engine": "Linux CLI"}
+  ```
+
+- [ ] Tabel pemetaan MIME ke jenis asli. Contoh: `application/x-dosexec` → Program Windows, `application/vnd.android.package-archive` atau `application/zip` → APK atau ZIP. Isi tabel ini disepakati dengan Kaysan, karena dipakai `_jenis_asli()`.
+- [ ] Tes yang mencocokkan hasil Linux dengan data di `skenario.json` untuk kesembilan file dummy. Contohnya, `sha256` harus sama dengan `hash`. Ini sekaligus memastikan `buat_dummy.py` benar.
+- [ ] Kaysan yang memutuskan bagaimana fakta ini masuk ke rule matching (TODO Kaysan item 15). Di Windows tetap ada cadangan Python (`_sha256_python`), dan mime-nya `None`.
+
+## 7. Umur domain di server
+
+**Label:** BARU. Belum ada kode untuk ini, dan backend belum punya library HTTP (`requirements.txt` cuma berisi Flask dan gunicorn).
+
+**Kebutuhan:** fakta "umur domain" (bobot 2) untuk skor cek link (TODO Kaysan item 16), **tanpa membuka link yang ditempel pemain**.
+
+**Aturan keamanan (cegah SSRF):**
+- [ ] Server **tidak pernah** mengakses URL dari pemain. Yang diambil cuma host-nya, lalu divalidasi:
+  - huruf, angka, titik, dan tanda minus saja;
+  - punycode diubah dulu;
+  - alamat IP ditolak;
+  - `localhost` dan domain internal ditolak.
+- [ ] Yang dihubungi cuma server RDAP resmi dari daftar bootstrap IANA (`https://data.iana.org/rdap/dns.json`). Daftarnya disimpan lokal. Jangan mengikuti redirect ke host di luar daftar itu.
+- [ ] Batasan:
+  - timeout pendek (misalnya 3 detik);
+  - ukuran respons dibatasi;
+  - hasil di-cache per domain (misalnya 1 hari);
+  - ada `limit_req` di Nginx.
+- [ ] Domain `.example` dan domain lain yang tidak ada di RDAP mengembalikan "belum bisa dibuktikan", bukan 0 hari.
+- [ ] `whois` lewat `subprocess` cuma sebagai cadangan. Kalau dipakai, aturannya sama dengan `_jalankan()`: tanpa `shell=True`, `--` sebelum argumen, dan env bersih.
+- [ ] Tes memakai data palsu (fungsi pencarian bisa diganti), dengan data dari dataset Rohit ([TODO-data-rohit.md](TODO-data-rohit.md) item 10). Tes tidak butuh internet.
+
+Contoh hasil:
+
+```json
+{"host": "mitranlaga.example", "umurHari": null, "status": "belum_bisa_dibuktikan", "sumber": "RDAP"}
+{"host": "contoh-asli.co.id", "umurHari": 4380, "terdaftar": "2014-03-02", "status": "ok", "sumber": "RDAP"}
+```
+
+**Tunggu keputusan tim:** skor link dihitung di server atau browser. Kalau di browser, item ini tidak dikerjakan dan umur domain tampil "belum bisa dicek".
+
+## 8. Hak akses dan log anonim
+
+**Label:** UBAH (sebagian SUDAH ADA).
+
+| Bagian | Keadaan sekarang | Yang dikerjakan |
+| --- | --- | --- |
+| `.env` | SUDAH ADA: `os.chmod(path, 0o600)` di `admin/auth.py` dan `backend/atur_password_admin.py` | Cek di server |
+| Database `data/filemate.db` dan backup | Belum diatur kode | `chmod 600`, dimiliki user service (item 2 dan 5) |
+| Log gunicorn dan aplikasi | Belum diatur | `chmod 600` atau `640`, logrotate (item 4) |
+| File dummy | `buat_dummy.py` memberi 755 ke file aplikasi dan 644 ke dokumen. `skenario.json` menulis `perm: "-rwxr-xr-x"`. Properti di Kamar menampilkan "bisa dijalankan". | **Tunggu keputusan tim** (lihat di bawah) |
+| Log anonim | `linux_utils` cuma mencatat nama file. `admin/auth.py` mencatat **IP** saat login admin, untuk mendeteksi brute force. Access log Nginx juga berisi IP. | Pastikan log aplikasi tidak memuat nama pemain, `sid`, atau cookie. Putuskan apakah IP login admin tetap dicatat. |
+
+Soal izin eksekusi file dummy, pilih salah satu:
+- (a) tetap 755, tapi folder `data/dummy_files` di-mount `noexec` dan tidak disajikan Nginx;
+- (b) semua 644, lalu Rohit mengubah `perm` di `skenario.json` dan Fardan mengubah teks Properti.
+
+Pilihan (a) tidak mengubah layar.
+
+Untuk log anonim, sepakati apakah IP disingkat (misalnya `203.0.113.x`) atau disimpan penuh dengan masa simpan pendek.
+
+## 9. Semua tes jalan di Linux sampai 0 skipped
+
+**Label:** SUDAH ADA. Langkahnya ada di item 1. Setelah logika v2 masuk, jalankan ulang, karena item 6 dan 7 menambah tes. Target tetap `OK` tanpa `skipped=`.
+
+## 10. Bukti untuk video
+
+**Label:** BARU.
+- [ ] Terminal Linux:
+  - `uname -a`;
+  - `file --mime-type`, `ls -l`, `stat`, `sha256sum` pada satu file dummy;
+  - hasil `GET /api/inspect` untuk file yang sama.
+
+  Tunjukkan bahwa hasilnya sama.
+- [ ] `python3 -m unittest discover -s tests -v` lulus dengan 0 skipped.
+- [ ] Kalau item 7 dikerjakan: satu pencarian umur domain, dan satu link berbahaya yang **tidak** dibuka (tunjukkan dari log Nginx bahwa tidak ada request keluar ke host itu).
+- [ ] `ls -l` untuk database, backup, dan log, yang menunjukkan izin 600.

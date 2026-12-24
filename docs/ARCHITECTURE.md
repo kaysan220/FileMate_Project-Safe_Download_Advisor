@@ -57,7 +57,7 @@ Sistem terdiri dari dua bagian:
 | Backend | Python 3.10+ dan Flask 3 (application factory + blueprint) | `backend/` |
 | Penyimpanan | SQLite (`data/filemate.db`) + file JSON untuk admin | `data/` |
 | Utilitas OS | `sha256sum`, `file --mime-type`, `ls -l`, `stat` (fallback Python di non-Linux) | `backend/app/simulation/linux_utils.py` |
-| Produksi (rencana) | Nginx + Gunicorn (1 worker) + systemd, Cloudflare | [NGINX_KEAMANAN_ADMIN.md](NGINX_KEAMANAN_ADMIN.md) |
+| Produksi (rencana) | Nginx + Gunicorn (1 worker) + systemd, Cloudflare | Panduan Nginx tim (dibagikan langsung, tidak di repo) |
 | Dependensi | `Flask>=3.0,<4.0`, `gunicorn>=22.0` (non-Windows) | `backend/requirements.txt` |
 
 ---
@@ -250,8 +250,6 @@ Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `team_
 | `docs/DATA_SCHEMA.md` | Struktur `skenario.json`, tabel SQLite, state sesi, ekspor CSV. |
 | `docs/SECURITY.md` | Model ancaman, kontrol keamanan (bahan sidang DKS), celah yang diketahui. |
 | `docs/TESTING.md` | Cara menjalankan tes, uji API manual, uji keamanan, checklist user testing. |
-| `docs/NGINX_KEAMANAN_ADMIN.md` | Panduan Nginx: IP asli, `PROXY_COUNT`, `limit_req`, firewall. |
-| `docs/PANDUAN_TIM.md` | Pembagian tugas & contekan sidang per anggota. |
 | `docs/PSEUDOCODE.md` | Alur logika program dalam bentuk pseudocode. |
 
 ---
@@ -387,7 +385,7 @@ Tanda: ✅ selesai, ⬜ belum. Saat menyelesaikan pekerjaan, ubah ⬜ menjadi �
 | Hapus `tampilan/css/style.css` (CSS lama, tidak dimuat halaman mana pun) | ✅ 01/12/2026 |
 | Pakai `/api/inspect` & `/api/hash` di frontend | ⬜ |
 | Content-Security-Policy (SECURITY.md K-07) | ⬜ |
-| `deployment/nginx.conf` & `deployment/filemate.service` (panduannya sudah ada di NGINX_KEAMANAN_ADMIN.md) | ⬜ |
+| `deployment/nginx.conf` & `deployment/filemate.service` (panduannya sudah ada di panduan Nginx tim) | ⬜ |
 | Tes login dari `.env`, blokir IP, kunci global sementara, skrip `atur_password_admin.py` | ✅ |
 | `CHANGELOG.md` | ⬜ |
 
@@ -447,6 +445,6 @@ python -m unittest discover -s tests -v    # semua tes
 | Project leader, frontend, UI/UX, panduan | `page/`, `tampilan/`, `image/` | Muhammad Fardan |
 | Skenario & data dummy | `data/skenario.json`, `data/buat_dummy.py`, `backend/app/simulation/scenario.py` | Rohit Al Bukhori |
 | Backend, scoring, sanitasi, API, auth admin | `backend/app/` (kecuali `linux_utils.py`) | Kaysan Nawfal |
-| Utilitas Linux, server, Nginx, systemd | `backend/app/simulation/linux_utils.py`, `docs/NGINX_KEAMANAN_ADMIN.md` | Muhamad Yazid Firdaus |
+| Utilitas Linux, server, Nginx, systemd | `backend/app/simulation/linux_utils.py`, panduan Nginx tim | Muhamad Yazid Firdaus |
 
-Panduan tugas per anggota: [PANDUAN_TIM.md](PANDUAN_TIM.md).
+Panduan tugas per anggota, daftar tugas, panduan Nginx, dan panduan password admin dibagikan langsung ke masing-masing anggota, tidak disimpan di repo.

@@ -10,6 +10,7 @@ Dokumen terkait:
 - [TODO-backend-kaysan.md](TODO-backend-kaysan.md)
 - [TODO-data-rohit.md](TODO-data-rohit.md)
 - [TODO-server-yazid.md](TODO-server-yazid.md)
+- [TODO-frontend-fardan.md](TODO-frontend-fardan.md)
 
 ## Pembagian file
 
@@ -206,3 +207,88 @@ git push
 9. **`sprint_logic/` di `main`** berisi `hasil.csv` dan `log_pilihan.csv` dari uji 12-12-2026.
    - Namanya sudah disamarkan (`K***n`, kode `P091`), tapi formatnya beda dengan `peserta-001`.
    - Putuskan: file ini ikut versi utama, dipindah ke `docs/`, atau dihapus.
+
+---
+
+## Logika inti v2: pembagian dan urutan
+
+Logika inti v2 **bukan dibuat dari nol**. Ini pengembangan dari Sprint 1 (CLI di `sprint_logic/`) dan dari kode web yang sudah jalan. Tiap tugas diberi label:
+- **SUDAH ADA**: kodenya ada, cukup dicek, dirapikan, atau diberi tes.
+- **UBAH**: kodenya ada, tapi perlu diubah.
+- **BARU**: belum ada kodenya.
+
+Rincian per orang ada di TODO masing-masing, di bagian "Logika inti v2".
+
+### Peta kode yang sudah ada
+
+| Bagian | File | Fungsi atau konstanta | Keadaan |
+| --- | --- | --- | --- |
+| Skor pemain (web) | `backend/app/scoring/calculator.py` | `nilai()`, `kategori_risiko()`, `SKOR_AWAL`, `PENALTI_*` | Jalan. Skor minimum 0 sudah ada (`max(0, …)`). |
+| Skor pemain (CLI Sprint 1) | `sprint_logic/algoritma.py`, `sprint_logic/Logika_Python.py` | `periksa_jawaban()`, `hitung_skor()`, `kategori_risiko()`, `cari_kelemahan()` | **Hanya ada di `main`.** Di `Fardan--Frontend` cuma ada `Logika_Python.py` versi pendek (131 baris). CLI belum punya penalti petunjuk dan rule matching, dan urutan kategorinya masih SPOOFING, HASH, FATIGUE. |
+| Rule matching risiko file | `calculator.py` | `nilai_risiko_file()`, `_cek_sumber`, `_cek_jenis`, `_cek_checksum`, `_cek_konteks`, `BOBOT_ATURAN` | Jalan dan sudah dites |
+| Aturan terlemah | `backend/app/simulation/service.py` | `_temuan_skenario()`, `_aturan_terlemah()` | Jalan, dikirim di `finish` sebagai `weakest_rule` |
+| Sesi, keputusan, keluar | `service.py` | `periksa()`, `putuskan()`, `selesaikan()` | Jalan. File yang belum diputuskan dianggap dibuka. |
+| Urutan kasus dan file | `backend/app/simulation/scenario.py` | `pilih_skenario()` | Kasus tetap urut. `files[]` diacak, tapi urutan email dan kontak chat belum. |
+| Fakta Linux | `backend/app/simulation/linux_utils.py` | `jalankan_inspeksi_linux()`, `jalankan_sha256sum_linux()`, `validasi_path_aman()` | Jalan lewat `GET /api/inspect` dan `/api/hash`, tapi **belum dipakai** rule matching. Rule matching membaca `skenario.json`. |
+| Izin file dummy | `data/buat_dummy.py` | `os.chmod(… 0o755 …)` | File aplikasi sengaja 755, supaya Properti menampilkan "bisa dijalankan" |
+| Cek file di browser | `tampilan/js/inspector.js` | `bacaJenisAsli()` (13 magic bytes), `hitungSha256()`, `renderHasil()` | Jenis asli dan SHA-256 jalan. Meter risiko baru ada untuk data contoh (`CONTOH_FILE`). |
+| Cek link | `inspector.js` | `hostDariLink()`, `CONTOH_LINK` | Cuma data contoh. **Belum ada rumus atau kode skor link** di mana pun. |
+| CSV dan feedback | `backend/app/common/sanitize.py`, `tests/test_sinkron_frontend.py` | `sanitasi_teks_csv()`, `test_sanitasi_csv`, `test_feedback_kosong_ditolak_dan_bisa_dicoba_lagi` | Web sudah dijaga. `catat_log_*` di CLI `main` menulis CSV tanpa `sanitasi_teks_csv`. |
+| Pseudocode | `docs/PSEUDOCODE.md` | | Ada, tapi masih versi lama (menyebut `/image/*`) |
+
+### Pembagian
+
+| Orang | Fokus | Folder utama | Bukti untuk video |
+| --- | --- | --- | --- |
+| Kaysan | Mesin skor dan klasifikasi | `backend/app/scoring/`, `sprint_logic/`, `tests/` | Tabel aturan dan tes lulus |
+| Rohit | Data masukan rule matching dan dataset uji | `data/` | Struktur data dan dataset uji |
+| Yazid | Fakta dari Linux, umur domain, hak akses | `backend/app/simulation/linux_utils.py`, server | Terminal Linux dan tes lulus |
+| Fardan | Logika FileMate Check di browser, integrasi UI, dokumentasi algoritma, review | `tampilan/`, `page/`, `docs/` | Demo FileMate Check dan flowchart |
+
+### Urutan kerja
+
+1. **Hari pertama, semua orang.** Sepakati aturan, bobot, batas kategori, dan nama field. Hasilnya ditulis di TODO masing-masing. Yang wajib disepakati:
+   - nama field fakta file dan fakta link;
+   - format dataset uji;
+   - batas kategori skor link;
+   - di mana skor link dihitung (browser atau server).
+2. **Rohit** menyelesaikan data dan dataset uji. Sementara itu, **Kaysan** dan **Yazid** mulai dengan data contoh yang sudah ada di `skenario.json` dan `CONTOH_LINK`.
+3. **Kaysan** dan **Yazid** mengetes pakai dataset Rohit. Sementara itu, **Fardan** menyambungkan UI dan menyusun flowchart.
+4. **PR ke `main`** (langkah 5 di atas). Lalu uji ulang 3 kasus yang dulu gagal di laporan pengujian, dan tes bersama.
+
+| Kode | Kasus | Kode yang terkait sekarang | Siapa |
+| --- | --- | --- | --- |
+| B04 | Scanner | `inspector.js` (`bacaJenisAsli`, `hitungSha256`). Catatan: `hitungSha256` membaca seluruh file ke memori tanpa batas ukuran. | Fardan |
+| B06 | Feedback kosong | `test_feedback_kosong_ditolak_dan_bisa_dicoba_lagi` (server). Cek juga form di `result.js`. | Kaysan, Fardan |
+| A10 | CSV injection | `sanitasi_teks_csv()` dan `test_sanitasi_csv` (web), serta `catat_log_*` di CLI | Kaysan |
+
+Laporan pengujian aslinya tidak ada di repo. Tempel baris B04, B06, dan A10 (langkah, hasil yang diharapkan, hasil saat itu) di TODO yang bersangkutan supaya ujinya bisa diulang dengan langkah yang sama.
+
+### Siapa menunggu apa (logika inti v2)
+
+| Siapa | Menunggu apa | Dari siapa |
+| --- | --- | --- |
+| Semua | Kesepakatan hari pertama | Semua |
+| Kaysan (tes rule matching dengan data final) | Dataset uji risiko file | Rohit |
+| Kaysan (skor link) | Dataset cek link dan keputusan browser atau server | Rohit, tim |
+| Kaysan (skor keluar lebih awal) | Keputusan tim soal `leave` | Semua |
+| Yazid (umur domain di server) | Keputusan skor link dihitung di server | Tim |
+| Yazid (fakta Linux ke rule matching) | Nama field fakta yang disepakati | Kaysan, Rohit |
+| Fardan (meter risiko file sungguhan) | Bobot dan batas final, serta dataset uji file | Kaysan, Rohit |
+| Fardan (UI cek link) | Endpoint atau rumus skor link | Kaysan, Yazid |
+| Fardan (tabel jejak perubahan) | Isi proposal awal dan catatan versi 0.1.0-beta | Semua |
+| Uji ulang B04, B06, A10 | Semua PR logika v2 sudah di `main` | Semua |
+
+### Kesepakatan tambahan untuk logika inti v2
+
+1. **Di mana skor link dihitung?**
+   - Browser: link tidak dikirim ke server, tapi umur domain tidak bisa dicek tanpa layanan luar.
+   - Server: umur domain lewat RDAP bisa dicek, tapi nama domain dikirim ke server. Isinya cuma host, bukan link lengkap, dan link tidak pernah dibuka.
+2. **Batas kategori skor link.** Skor maksimalnya 13. Pakai batas yang sama dengan file (sedang ≥ 2, tinggi ≥ 4), atau batas sendiri?
+3. **Sumber "pernah dilaporkan" (bobot 4).** Daftar lokal dari dataset Rohit, atau layanan luar yang butuh API key? Layanan luar butuh izin dan menambah risiko privasi.
+4. **Izin eksekusi file dummy.** Tugas Yazid minta dummy tanpa izin eksekusi, tapi `buat_dummy.py`, `skenario.json` (`perm`), dan layar Properti di Kamar ("bisa dijalankan") sengaja memakai 755 sebagai bukti. Pilih salah satu:
+   - (a) tetap 755 di folder dummy yang tidak bisa dieksekusi, misalnya mount `noexec`, lalu dicatat sebagai pengecualian;
+   - (b) ubah semua ke 644, lalu `perm` di data dan teks UI ikut berubah.
+5. **CLI Sprint 1.** Ikut aturan web penuh (petunjuk, rule matching, urutan FATIGUE, SPOOFING, HASH), atau cukup skor dan kategori yang sama? CLI di `main` harus masuk dulu ke `Fardan--Frontend` (langkah 2a).
+6. **Pengacakan di dalam kasus.** Yang diacak urutan email, urutan kontak chat, dan `files[]`. Isi percakapan tetap urut, supaya cerita tidak rusak. Desakan yang muncul "setelah 1 email dibaca" tetap berlaku.
+7. **Aturan di browser dan server harus sama.** Bobot dan batas ditulis dua kali (Python dan JS), atau JS mengambilnya dari server? Usulan: JS tetap menghitung sendiri karena file tidak boleh diunggah, tapi diuji dengan dataset yang sama dengan Python.

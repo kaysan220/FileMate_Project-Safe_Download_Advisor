@@ -90,7 +90,7 @@ Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, sal
 | `DB_PATH` | Lokasi database (bawaan `data/filemate.db`) |
 | `SERVE_STATIC` | Isi `0` jika halaman disajikan Nginx di server produksi |
 
-Jangan pernah meng-commit file `.env`. Untuk pemasangan di server, lihat [panduan Nginx dan keamanan admin](docs/NGINX_KEAMANAN_ADMIN.md). Untuk password admin, lihat [panduan password admin](docs/PANDUAN_PASSWORD_ADMIN.md).
+Jangan pernah meng-commit file `.env`. Panduan pemasangan Nginx, keamanan admin, dan pengaturan password admin dibagikan langsung ke anggota tim, tidak disimpan di repo.
 
 ## Teknologi
 
@@ -143,9 +143,8 @@ Daftar celah keamanan yang diketahui ada di [SECURITY.md](docs/SECURITY.md).
 | [SECURITY.md](docs/SECURITY.md) | Model ancaman, kontrol keamanan, dan celah yang diketahui |
 | [TESTING.md](docs/TESTING.md) | Panduan pengujian |
 | [PSEUDOCODE.md](docs/PSEUDOCODE.md) | Alur logika program dalam bentuk pseudocode |
-| [PANDUAN_TIM.md](docs/PANDUAN_TIM.md) | Pembagian tugas dan panduan tiap anggota tim |
-| [NGINX_KEAMANAN_ADMIN.md](docs/NGINX_KEAMANAN_ADMIN.md) | Pemasangan Nginx dan keamanan login admin |
-| [PANDUAN_PASSWORD_ADMIN.md](docs/PANDUAN_PASSWORD_ADMIN.md) | Cara mengatur, mengganti, dan me-reset password admin, serta membuka blokir login |
+
+Panduan tim, daftar tugas tiap anggota, panduan Nginx, dan panduan password admin tidak disimpan di repo. Dokumen itu dibagikan langsung ke anggota yang membutuhkan.
 
 ## Tim
 
