@@ -54,6 +54,7 @@ class Config:
 
     # Lokasi data.
     SKENARIO_PATH = os.path.join(DATA_DIR, "skenario.json")
+    TEKS_UMUM_PATH = os.path.join(DATA_DIR, "teks_umum.json")
     DB_PATH = os.environ.get("DB_PATH") or os.path.join(DATA_DIR, "filemate.db")
 
     # Frontend.

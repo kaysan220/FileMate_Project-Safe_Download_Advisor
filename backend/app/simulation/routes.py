@@ -18,6 +18,11 @@ def _tangani_sesi_error(e):
 
 
 # Sesi simulasi.
+@bp.get("/simulation/texts")
+def teks_umum():
+    return sukses(service.ambil_teks_umum())
+
+
 @bp.post("/session/start")
 def mulai():
     body = ambil_json()

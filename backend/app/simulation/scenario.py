@@ -10,11 +10,16 @@ KATEGORI = ("FATIGUE", "SPOOFING", "HASH")
 # Data rahasia tidak ikut dikirim saat sesi dimulai.
 FIELD_RAHASIA_FILE = ("isMalware", "payloadStatus", "fakta")
 FIELD_RAHASIA_SKENARIO = ("hintText", "goodEnding", "badEnding", "lessonTitle", "lessonBody", "realLifeTip")
-FIELD_RAHASIA_WORKSPACE = ("filePenipu", "fileAsli", "kasusNyata")
+FIELD_RAHASIA_WORKSPACE = ("filePenipu", "fileAsli", "kasusNyata", "setelahKeputusan")
 FIELD_BUKTI_FILE = ("realName", "realExt", "fakeExt", "mime", "jenis", "magicBytes", "perm", "hash", "expectedHash")
 
 def muat_bank():
     with open(current_app.config["SKENARIO_PATH"], "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def muat_teks_umum():
+    with open(current_app.config["TEKS_UMUM_PATH"], "r", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -54,6 +59,14 @@ def jawaban_orang(sken, id_orang, pilihan=None):
                     "checked_file": w["filePenipu"] if p.get("tanya") else None,
                     "sent_file": w["fileAsli"] if p.get("kirimAsli") else None}
     return None
+
+
+def teks_setelah_keputusan(sken, file_id):
+    """Teks yang baru boleh dikirim setelah file terkait diputuskan."""
+    w = sken.get("workspace") or {}
+    if file_id != w.get("filePenipu"):
+        return None
+    return w.get("setelahKeputusan")
 
 
 def _workspace_publik(w):

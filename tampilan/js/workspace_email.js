@@ -7,7 +7,7 @@
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
      /decide             -> hanya dari tombol Buka dan Hapus
    Laporkan ke IT tidak mengirim keputusan (lihat docs/TODO-backend-kaysan.md).
-   Memakai dari common.js: escapeHTML. Dari data_tampilan_sementara.js: TAMPILAN_SEMENTARA.
+   UI label dan ikon dari data_tampilan_sementara.js; isi kasus dari skenario server.
    Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog,
    tampilkanPenutupHari, nextScenario. Dari peta.js: Peta.temuan.
    ========================================================= */
@@ -52,8 +52,8 @@ const WorkspaceEmail = (() => {
             app: 'email', aktif: null, fileAktif: null,
             cek: Object.fromEntries(kasus.files.map(f => [f.id, { sumber: false, jenis: false, tanya: false }])),
             catatan: Peta.temuan(),
-            obrolan: Object.fromEntries(T().pesan.map(n => [n, []])),
-            kontakPesan: T().pesan[0], panggilan: null,
+            obrolan: Object.fromEntries(w.pesanKantor.map(n => [n, []])),
+            kontakPesan: w.pesanKantor[0], panggilan: null,
             desakan: (w.desakan || []).map(d => ({ ...d, terkirim: false })),
             akhir: null, akibat: null, selesai: false
         };
@@ -156,7 +156,7 @@ const WorkspaceEmail = (() => {
     }
 
     function gambarKontak() {
-        return `<ul class="kz-kontak">${T().kontak.map((x, i) => `
+        return `<ul class="kz-kontak">${k.w.bukuKontak.map((x, i) => `
             <li><button type="button" data-aksi="kontak" data-id="${i}"><i aria-hidden="true"></i>
                 <span><strong>${escapeHTML(x.nama)}</strong><span>${escapeHTML(x.isi)}</span></span></button></li>`).join('')}</ul>`;
     }
@@ -172,7 +172,7 @@ const WorkspaceEmail = (() => {
         const nama = k.kontakPesan;
         const isi = k.obrolan[nama];
         return `
-            <ul class="kz-orang" aria-label="Percakapan">${T().pesan.map(n => `
+            <ul class="kz-orang" aria-label="Percakapan">${k.w.pesanKantor.map(n => `
                 <li><button type="button" data-aksi="pesan-orang" data-id="${escapeHTML(n)}" ${n === nama ? 'aria-current="true"' : ''}>${escapeHTML(n)}</button></li>`).join('')}
             </ul>
             <div class="kz-obrolan">
@@ -184,12 +184,12 @@ const WorkspaceEmail = (() => {
     function gambarTelepon() {
         const p = k.panggilan;
         if (!p) {
-            return `<ul class="kz-kontak">${T().telepon.map((x, i) => `
+            return `<ul class="kz-kontak">${k.w.telepon.map((x, i) => `
                 <li><button type="button" data-aksi="telepon" data-id="${i}"><i aria-hidden="true"></i>
                     <span><strong>${escapeHTML(x.nama)}</strong><span>ekst. ${escapeHTML(x.ekst)}</span></span>
                     <span class="kz-pil">${escapeHTML(T().teleponPanggil)}</span></button></li>`).join('')}</ul>`;
         }
-        const x = T().telepon[p.i];
+        const x = k.w.telepon[p.i];
         return `<div class="kz-telepon">
             <p class="kz-telepon-nama"><strong>${escapeHTML(x.nama)} · ekst. ${escapeHTML(x.ekst)}</strong>
                 <span>${p.tersambung ? escapeHTML(T().teleponStatus) : 'Menyambungkan...'}</span></p>
@@ -200,10 +200,10 @@ const WorkspaceEmail = (() => {
 
     function gambarAkibat() {
         return `
-            <ul class="kz-orang" aria-label="Percakapan">${T().pesan.map(n => `<li><span>${escapeHTML(n)}</span></li>`).join('')}</ul>
+            <ul class="kz-orang" aria-label="Percakapan">${k.w.pesanKantor.map(n => `<li><span>${escapeHTML(n)}</span></li>`).join('')}</ul>
             <div class="kz-obrolan">
                 <div class="kz-gel-daftar">
-                    <p class="kz-banner" role="alert">${escapeHTML(k.akibat.nama)} ${escapeHTML(T().akibat.banner)}</p>
+                    <p class="kz-banner" role="alert">${escapeHTML(k.akibat.nama)} ${escapeHTML(k.w.akibat.banner)}</p>
                     ${k.akibat.pesan.map(gelembung).join('')}
                 </div>
             </div>`;
@@ -311,8 +311,8 @@ const WorkspaceEmail = (() => {
         k.app = 'pesan';
         gambar();
         el('kzLayar').classList.add('kedip');
-        suara(`${k.akibat.nama} ${T().akibat.banner}`);
-        for (const p of T().akibat.pesan) {
+        suara(`${k.akibat.nama} ${k.w.akibat.banner}`);
+        for (const p of k.w.akibat.pesan) {
             await tunggu(1600);
             if (k.selesai) return;
             k.akibat.pesan.push({ ...p, segar: true });
@@ -328,18 +328,18 @@ const WorkspaceEmail = (() => {
     async function keRuangRapat() {
         const belum = k.kasus.files.filter(f => !f.status);
         if (belum.length) {
-            const t = TAMPILAN_SEMENTARA.keluarKasus;
+            const t = teksUmum.keluarKasus;
             if (!await tanyaDialog({ judul: t.email.judul, teks: t.email.teks, batal: t.kembali, ya: t.email.lanjut })) return;
         }
         k.selesai = true;
         nomorMain++;   // pesan dan email yang masih tertunda dibatalkan
         belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
-        aturJamHud(T().rapat.waktu);
+        aturJamHud(k.w.rapat.waktu);
         aturLatar('keluar-email');
         bunyi('keluar');
         layar().innerHTML = `<div class="kz kz-rapat">
             <img class="kz-latar-penuh" src="${ASET}kantor_wide.png" alt="Kantor, jam 10.00">
-            <p class="kz-jam" role="status">${escapeHTML(T().rapat.chip)}</p></div>`;
+            <p class="kz-jam" role="status">${escapeHTML(k.w.rapat.chip)}</p></div>`;
         await tunggu(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 2200);
         penutup(belum.length);
     }
@@ -355,17 +355,17 @@ const WorkspaceEmail = (() => {
             jenis: { found: hitung(c => c.jenis), total: files.length },
             checksum: { found: 0, total: 0 }
         };
-        let judul = a ? a.lesson_title : T().penutup.awal;
-        let teks = a ? a.lesson_body : `${jumlahBelum} ${T().penutup.belum}`;
+        let judul = a ? a.lesson_title : k.w.penutup.awal;
+        let teks = a ? a.lesson_body : `${jumlahBelum} ${T().penutupBelum}`;
         if (bahaya) {
-            judul = T().penutup.bahaya;
+            judul = k.w.penutup.bahaya;
             teks = a ? a.ending : teks;
         }
         tampilkanPenutupHari({
             wadah: layar().querySelector('.kz'),
             judul, teks, bahaya, signs,
             berita: a && a.real_case,
-            lanjut: T().penutup.lanjut
+            lanjut: k.w.penutup.lanjut
         });
     }
 
@@ -400,7 +400,7 @@ const WorkspaceEmail = (() => {
             if (s.file && !file(s.file).status && !k.cek[s.file].sumber && await periksa(s.file, 'sumber')) k.cek[s.file].sumber = true;
         },
         kontak(i) {
-            const x = T().kontak[Number(i)];
+            const x = k.w.bukuKontak[Number(i)];
             if (!x) return;
             catat(x.isi.includes('@') ? `Alamat ${x.nama} di kontak: ${x.isi}` : `${x.nama}: ${x.isi}`);
         },
@@ -424,18 +424,18 @@ const WorkspaceEmail = (() => {
             if (!s || !s.tanya) return;
             if (s.tanya.lewat === 'telepon') {
                 k.app = 'telepon';
-                const i = T().telepon.findIndex(x => x.ke.toLowerCase() === s.tanya.ke.toLowerCase());
+                const i = k.w.telepon.findIndex(x => x.ke.toLowerCase() === s.tanya.ke.toLowerCase());
                 if (i >= 0 && !k.panggilan) return aksi.telepon(i);
                 gambar();
                 return;
             }
             k.app = 'pesan';
-            k.kontakPesan = T().pesan.find(n => n.toLowerCase() === s.tanya.ke.toLowerCase()) || k.kontakPesan;
+            k.kontakPesan = k.w.pesanKantor.find(n => n.toLowerCase() === s.tanya.ke.toLowerCase()) || k.kontakPesan;
             gambar();
             fokus('.kz-saran');
         },
         async telepon(i) {
-            const x = T().telepon[Number(i)];
+            const x = k.w.telepon[Number(i)];
             if (!x) return;
             k.app = 'telepon';
             k.panggilan = { i: Number(i), isi: [], tersambung: false };
@@ -499,7 +499,7 @@ const WorkspaceEmail = (() => {
             const data = await putuskan(f.id, 'open');
             if (!data) return;
             if (data.outcome === 'malware_opened') return adeganAkibat(f);
-            const isi = T().dokumen[f.shownName] || [f.shownName];
+            const isi = f.isi;
             bukaOv(`<h3 id="kzOvJudul" class="kz-dok-judul">${escapeHTML(f.shownName)}</h3>
                 <div class="kz-dok">${isi.map(p => `<p>${escapeHTML(p)}</p>`).join('')}</div>
                 <p class="kz-ov-catatan">${escapeHTML(T().tutupKlik)}</p>`, 'dokumen');
@@ -521,8 +521,8 @@ const WorkspaceEmail = (() => {
             catat(`${f.shownName} dilaporkan ke IT`);
             gambar();
             fokus(`[data-aksi="buka"][data-id="${f.id}"]`);
-            toast(T().lapor.judul, T().lapor.teks);
-            suara(`${T().lapor.judul}. ${T().lapor.teks}`);
+            toast(k.w.balasanLapor.judul, k.w.balasanLapor.teks);
+            suara(`${k.w.balasanLapor.judul}. ${k.w.balasanLapor.teks}`);
         },
         keluar() { return keRuangRapat(); }
     };

@@ -7,7 +7,7 @@
      /inspect "hash"     -> dari Bandingkan dengan kode resmi atau Terminal, dihitung sebagai cek checksum
      /decide             -> dari Jalankan, Hapus, dan Langganan
    Langganan hanya menghapus pemasang yang diunduh dari luar situs aplikasinya.
-   Memakai dari common.js: escapeHTML. Dari data_tampilan_sementara.js: TAMPILAN_SEMENTARA.
+   UI label dan ikon dari data_tampilan_sementara.js; isi kasus dari skenario server.
    Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog, aturLatar,
    tampilkanPenutupHari. Dari peta.js: Peta.adegan, Peta.temuan.
    Gaya catatan, overlay, toast, dan adegan keluar memakai kelas .kz-* dari workspace_email.css.
@@ -78,7 +78,7 @@ const WorkspaceBrowser = (() => {
         const [x, y, w, h] = lp.kotak;
         layar().innerHTML = `
             <div class="kz rz">
-                <div class="rz-dunia">${Peta.adegan('browser')}</div>
+                <div class="rz-dunia">${Peta.adegan('browser', k.kasus)}</div>
                 <div class="kz-fokus"></div>
                 <div class="rz-dunia" aria-hidden="true"><img class="rz-laptop" src="${ASET}laptop.svg" alt=""
                     style="left:${x / 9.6}%;top:${y / 5.4}%;width:${w / 9.6}%;height:${h / 5.4}%"></div>
@@ -134,12 +134,12 @@ const WorkspaceBrowser = (() => {
     }
 
     function gambarEditor() {
-        const e = T().editor;
+        const e = k.w.editor;
         const pro = versiBerbayar();
-        const label = { terkunci: e.terkunci, diekspor: e.diekspor, pro: T().sudahLangganan }[k.ekspor];
+        const label = { terkunci: e.terkunci, diekspor: e.diekspor, pro: e.langganan }[k.ekspor];
         const promo = k.promo ? `
             <div class="rz-promo" role="dialog" aria-labelledby="rzPromoJudul">
-                <h3 id="rzPromoJudul">${escapeHTML(T().promo.judul)}</h3>
+                <h3 id="rzPromoJudul">${escapeHTML(k.w.promo.judul)}</h3>
                 <p>${escapeHTML(T().promo.teks(pro.nama, pro.harga))}</p>
                 <div class="rz-promo-aksi">${tombol('langganan', escapeHTML(T().promo.ya), 'kz-pil utama')}${tombol('nanti', escapeHTML(T().promo.nanti), 'kz-pil')}</div>
             </div>` : '';
@@ -181,12 +181,12 @@ const WorkspaceBrowser = (() => {
     function halamanBaru() {
         return `<div class="rz-cari">
             <div class="rz-cari-kotak" aria-hidden="true"><i></i></div>
-            <ul class="rz-saran">${T().saran.map((q, i) => `<li>${tombol('cari', `<span aria-hidden="true">⌕</span>${escapeHTML(q)}`, '', i)}</li>`).join('')}</ul>
+            <ul class="rz-saran">${k.w.pencarian.saran.map((q, i) => `<li>${tombol('cari', `<span aria-hidden="true">⌕</span>${escapeHTML(q)}`, '', i)}</li>`).join('')}</ul>
         </div>`;
     }
 
     function halamanHasil() {
-        const h = T().hasil, v = k.w.video;
+        const h = k.w.pencarian, v = k.w.video;
         return `<p class="rz-jumlah">${escapeHTML(h.jumlah)}</p>
             <ul class="rz-hasil">
                 <li class="dengan-gambar"><span class="rz-thumb" aria-hidden="true"><i></i></span><div>
@@ -416,7 +416,7 @@ const WorkspaceBrowser = (() => {
         el('rzLayar').classList.add('kedip');
         gambar();
         suara(T().akibat.banner(f.shownName));
-        for (const n of T().akibat.notif) {
+        for (const n of k.w.akibat.notif) {
             await tunggu(1600);
             if (k.selesai) return;
             k.akibat.notif.forEach(x => { x.segar = false; });
@@ -442,7 +442,7 @@ const WorkspaceBrowser = (() => {
     async function tutupLaptop() {
         const belum = k.kasus.files.filter(f => !f.status);
         if (belum.length) {
-            const t = TAMPILAN_SEMENTARA.keluarKasus;
+            const t = teksUmum.keluarKasus;
             if (!await tanyaDialog({ judul: t.browser.judul, teks: t.browser.teks, batal: t.kembali, ya: t.browser.lanjut })) return;
         }
         k.selesai = true;
@@ -451,7 +451,7 @@ const WorkspaceBrowser = (() => {
         aturLatar('keluar-browser');
         bunyi('keluar');
         layar().innerHTML = `<div class="kz kz-rapat rz-lampu-mati">
-            ${Peta.adegan('browser')}
+            ${Peta.adegan('browser', k.kasus)}
             <div class="rz-gelap" aria-hidden="true"></div>
             <p class="kz-jam rz-lampu" role="status">${escapeHTML(T().lampu)}</p></div>`;
         await tunggu(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 2200);
@@ -469,17 +469,17 @@ const WorkspaceBrowser = (() => {
             jenis: { found: hitung(c => c.jenis), total: files.length },
             checksum: { found: hitung(c => c.kode), total: files.length }
         };
-        let judul = a ? a.lesson_title : T().penutup.awal;
-        let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${T().penutup.belum}` : '');
+        let judul = a ? a.lesson_title : k.w.penutup.awal;
+        let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${T().penutupBelum}` : '');
         if (bahaya) {
-            judul = T().penutup.bahaya;
+            judul = k.w.penutup.bahaya;
             teks = a ? a.ending : `${T().akibat.banner(files.find(f => f.status === 'INFECTED').shownName)}.`;
         }
         tampilkanPenutupHari({
             wadah: layar().querySelector('.kz'),
             judul, teks, bahaya, signs,
             berita: a && a.real_case,
-            lanjut: T().penutup.lanjut
+            lanjut: k.w.penutup.lanjut
         });
     }
 
@@ -512,10 +512,10 @@ const WorkspaceBrowser = (() => {
             k.langganan = true;
             k.promo = false;
             gambar();
-            toast(T().langganan);
+            toast(k.w.langganan);
         },
         cari(i) {
-            const q = T().saran[Number(i)];
+            const q = k.w.pencarian.saran[Number(i)];
             if (q) pindahHalaman('hasil', { q });
         },
         'buka-hasil'(id) {
@@ -562,7 +562,7 @@ const WorkspaceBrowser = (() => {
             if (data.outcome === 'malware_opened') { adeganAkibat(f); return; }   // tidak ditunggu
             k.gratisTerpasang = true;
             fokus('.rz-file-daftar button, [data-aksi="app"][data-id="download"]');
-            toast(T().terpasang.judul, T().terpasang.teks);
+            toast(k.w.terpasang.judul, k.w.terpasang.teks);
         },
         async properti(id) {
             const f = file(id);

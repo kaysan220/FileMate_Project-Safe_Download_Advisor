@@ -10,11 +10,12 @@
      POST /api/session/<sid>/hint       -> teks hint (penalti dihitung server)
      POST /api/session/<sid>/finish     -> skor akhir (dibaca result.js)
    Browser hanya menampilkan hasil dari server.
-   Teks layar S0, prolog, dan dialog: TAMPILAN_SEMENTARA (data_tampilan_sementara.js).
+   Teks umum dimuat dari endpoint baca-saja sebelum simulasi ditampilkan.
    ========================================================= */
 
 let sessionId = null;
 let sessionScenarios = {};
+let teksUmum = null;
 let activeStage = 1;
 let currentScore = 100;
 let secondsElapsed = 0;
@@ -101,7 +102,7 @@ const gerakDikurangi = () => matchMedia('(prefers-reduced-motion: reduce)').matc
 function aturHud(tempat) {
     aturJamHud(tempat.waktu);
     document.getElementById('hudTempat').textContent = tempat.nama;
-    document.getElementById('hudHari').innerHTML = TAMPILAN_SEMENTARA.hari.map((h, i) =>
+    document.getElementById('hudHari').innerHTML = teksUmum.hari.map((h, i) =>
         `<li${i === tempat.bagian ? ' aria-current="step"' : ''}>${escapeHTML(h)}</li>`).join('');
 }
 
@@ -148,7 +149,7 @@ function tanyaDialog({ judul, teks, batal, ya }) {
 }
 
 async function bukaKeluarSimulasi() {
-    const k = TAMPILAN_SEMENTARA.keluarSimulasi;
+    const k = teksUmum.keluarSimulasi;
     if (await tanyaDialog({ judul: k.judul, teks: k.teks, batal: k.batal, ya: k.keluar })) {
         cancelActiveSession();
         proceedNavigation('index.html');
@@ -159,7 +160,7 @@ async function bukaKeluarSimulasi() {
 // S0: NAMA PANGGILAN
 // =========================================================
 function tampilkanLayarNama() {
-    const t = TAMPILAN_SEMENTARA.nama;
+    const t = teksUmum.nama;
     const isi = (id, teks) => { document.getElementById(id).textContent = teks; };
     isi('namaJudul', t.judul);
     isi('namaTeks', t.teks);
@@ -216,7 +217,7 @@ function suaraNyala() {
 }
 function aturTombolSuara() {
     const nyala = suaraNyala();
-    const t = TAMPILAN_SEMENTARA.suara;
+    const t = teksUmum.suara;
     document.querySelectorAll('[data-suara]').forEach(b => {
         b.setAttribute('aria-pressed', String(nyala));
         const teks = b.querySelector('.suara-teks');
@@ -236,7 +237,7 @@ async function confirmStartAgentSession() {
     const rawVal = (inp ? inp.value.trim() : '').replace(/[<>"'&]/g, '');
     // Nama wajib diisi & minimal mengandung 1 huruf (bukan hanya angka/simbol)
     if (!/\p{L}/u.test(rawVal)) {
-        if (err) err.textContent = TAMPILAN_SEMENTARA.nama.kosong;
+        if (err) err.textContent = teksUmum.nama.kosong;
         if (inp) inp.focus();
         return;
     }
@@ -255,7 +256,7 @@ async function confirmStartAgentSession() {
     gameRequestBusy = false;
 
     if (!hasil.ok || !hasil.body.data) {
-        if (btn) { btn.disabled = false; btn.textContent = TAMPILAN_SEMENTARA.nama.tombol; }
+        if (btn) { btn.disabled = false; btn.textContent = teksUmum.nama.tombol; }
         // 409 = nomor peserta sudah mencapai 999 -> popup, admin harus reset jumlah peserta
         if (hasil.status === 409) {
             showParticipantLimitPopup(hasil.body.message);
@@ -306,7 +307,7 @@ function bunyiBerhenti(nama) { if (window.Suara) window.Suara.berhenti(nama); }
 
 function adeganProlog(a) {
     const aset = '../tampilan/aset/peta/';
-    const klik = a.lanjut === 'klik' ? `<span class="prolog-klik" aria-hidden="true">${escapeHTML(TAMPILAN_SEMENTARA.prologKlik)}</span>` : '';
+    const klik = a.lanjut === 'klik' ? `<span class="prolog-klik" aria-hidden="true">${escapeHTML(teksUmum.prologKlik)}</span>` : '';
     // Teks utuh untuk pembaca layar; huruf yang belum diketik tetap memakan tempat supaya kotak tidak melebar-lebar
     const isiNarasi = a.ketik === false
         ? `<span>${escapeHTML(a.narasi || '')}</span>`
@@ -359,7 +360,7 @@ function adeganProlog(a) {
 }
 
 function mulaiProlog(selesai) {
-    const t = TAMPILAN_SEMENTARA;
+    const t = teksUmum;
     const adegan = t.prolog;
     const layarProlog = document.getElementById('layarProlog');
     const wadah = document.getElementById('prologAdegan');
@@ -473,7 +474,7 @@ function mulaiProlog(selesai) {
 // M0: MINTA HP DIPUTAR
 // =========================================================
 function initLayarPutar() {
-    const t = TAMPILAN_SEMENTARA.putar;
+    const t = teksUmum.putar;
     document.getElementById('putarJudul').textContent = t.judul;
     document.getElementById('putarTeks').textContent = t.teks;
     const tombol = document.getElementById('tombolPutar');
@@ -487,8 +488,7 @@ async function confirmRestartSimulation(targetUrl = 'play.html') {
         proceedNavigation(targetUrl);
         return;
     }
-    const t = TAMPILAN_SEMENTARA;
-    const k = targetUrl === 'play.html' ? t.mulaiUlang : t.keluarSimulasi;
+    const k = targetUrl === 'play.html' ? teksUmum.mulaiUlang : teksUmum.keluarSimulasi;
     if (await tanyaDialog({ judul: k.judul, teks: k.teks, batal: k.batal, ya: k.keluar })) {
         proceedNavigation(targetUrl);
     }
@@ -548,15 +548,14 @@ function switchScenario(num) {
 
 /** Layar antara saat bagian hari berganti; tempat baru disiapkan di belakangnya saat layar tertutup penuh. */
 function transisiHari(dari, ke, ganti) {
-    const t = TAMPILAN_SEMENTARA;
-    const tujuan = t.tempat[ke.workspace.jenis];
+    const tujuan = TAMPILAN_SEMENTARA.tempat[ke.workspace.jenis];
     const el = document.createElement('div');
     el.className = 'transisi-hari';
-    el.dataset.dari = t.tempat[dari.workspace.jenis].bagian;
+    el.dataset.dari = TAMPILAN_SEMENTARA.tempat[dari.workspace.jenis].bagian;
     el.dataset.ke = tujuan.bagian;
     el.setAttribute('role', 'status');
     el.innerHTML = `<div class="th-langit"></div>
-        <p class="th-judul">${escapeHTML(t.hari[tujuan.bagian])}</p><p class="th-waktu">${escapeHTML(tujuan.waktu.split(', ').pop())} · ${escapeHTML(tujuan.nama)}</p>`;
+        <p class="th-judul">${escapeHTML(teksUmum.hari[tujuan.bagian])}</p><p class="th-waktu">${escapeHTML(ke.workspace.waktu.split(', ').pop())} · ${escapeHTML(ke.workspace.tempat.nama)}</p>`;
     document.getElementById('sim').append(el);
     const tengah = gerakDikurangi() ? 0 : 700;
     setTimeout(ganti, tengah);
@@ -667,7 +666,7 @@ function nextScenario() {
             clearInterval(sessionTimerInterval);
             sessionFinished = true;
             isNavigatingIntentionally = true;
-            const t = TAMPILAN_SEMENTARA.selesai;
+            const t = teksUmum.selesai;
             const el = document.createElement('div');
             el.className = 'hari-selesai';
             el.setAttribute('role', 'status');
@@ -679,6 +678,25 @@ function nextScenario() {
     }
 }
 
+async function muatTeksUmum() {
+    const sim = document.getElementById('sim');
+    const status = document.getElementById('simLoading');
+    try {
+        const response = await fetch('/api/simulation/texts', { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = await response.json();
+        if (body.status !== 'ok' || !body.data) throw new Error('Respons teks umum tidak valid.');
+        teksUmum = body.data;
+        status.hidden = true;
+        sim.hidden = false;
+        initSandboxSession();
+    } catch (error) {
+        console.error('Teks simulasi gagal dimuat.', error);
+        status.setAttribute('role', 'alert');
+        status.textContent = 'Teks simulasi gagal dimuat. Periksa server, lalu muat ulang halaman.';
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-    initSandboxSession();
+    if (document.getElementById('sim')) muatTeksUmum();
 });

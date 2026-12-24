@@ -49,6 +49,7 @@ karena frontend membacanya apa adanya.
 |--------|------|----------------------------|------|------------------|
 | GET    | `/api/dashboard-stats` | `leaderboard/routes.py` | – | `dashboard.js` |
 | GET    | `/api/leaderboard?limit=<n>` | `leaderboard/routes.py` | – | `leaderboard.js` |
+| GET    | `/api/simulation/texts` | `simulation/routes.py` | – | `game.js` |
 | POST   | `/api/session/start` | `simulation/routes.py` | – | `game.js` |
 | POST   | `/api/session/<sid>/inspect` | `simulation/routes.py` | sid | `game.js` |
 | POST   | `/api/session/<sid>/ask` | `simulation/routes.py` | sid | `workspace_chat.js`, `workspace_email.js` |
@@ -124,6 +125,23 @@ Array kosong → frontend menampilkan "Belum ada skor".
 Skor dihitung server; kunci jawaban tidak pernah dikirim sebelum pemain memutuskan.
 Logika di `backend/app/simulation/service.py`. State sesi disimpan di memori: TTL 1 jam, maks 500 sesi aktif.
 
+### 4.0 `GET /api/simulation/texts`
+
+Mengirim teks umum UI dari `data/teks_umum.json` sebelum layar nama ditampilkan.
+Endpoint ini baca-saja dan tidak membuat sesi.
+
+**Respons `200`**
+```json
+{
+  "status": "ok",
+  "data": {
+    "nama": { "...": "..." },
+    "prolog": [ "..." ],
+    "keluarKasus": { "...": "..." }
+  }
+}
+```
+
 ### 4.1 `POST /api/session/start`
 Body boleh kosong; `{ "username": "..." }` opsional.
 Sesi memesan nomor peserta **terkecil yang masih kosong** (`participant_code`: `peserta-001` … `peserta-999`)
@@ -160,7 +178,9 @@ yang menghapus semua skor dan mengembalikan nomor peserta ke `peserta-001`).
 ```
 Field yang **dihapus** dari versi publik: `isMalware`, `payloadStatus` (file); `hintText`,
 `goodEnding`, `badEnding`, `lessonTitle`, `lessonBody`, `realLifeTip` (skenario).
-Kasus `workspace`: bukti file, balasan orang yang ditanya, asal unduhan, `filePenipu`, `fileAsli`, dan `kasusNyata` juga dihapus.
+Kasus `workspace`: bukti file, balasan orang yang ditanya, asal unduhan, `filePenipu`, `fileAsli`,
+`kasusNyata`, dan `setelahKeputusan` juga dihapus. Isi umum UI datang terpisah dari
+`GET /api/simulation/texts`; `files[].isi` tetap publik, termasuk untuk file jebakan.
 **Error:** `503` jika sesi aktif mencapai 500.
 
 ### 4.2 `POST /api/session/<sid>/inspect`
@@ -202,6 +222,8 @@ Keputusan untuk file yang belum pernah di-`/inspect` dihitung sebagai keputusan 
 ```
 Jika `scenario_done: true`, ditambah `ending_type` (`good`/`bad`), `ending`, `lesson_title`,
 `lesson_body`, `real_life_tip`, `signs` (lihat 4.5), dan `real_case` (`{teks, sumber, url}` atau `null`).
+Untuk file terkait yang sudah diputuskan, respons juga dapat memuat `after_decision` dari
+`workspace.setelahKeputusan`; teks itu tidak ada pada respons `/start`.
 
 | `outcome` | Arti |
 |-----------|------|

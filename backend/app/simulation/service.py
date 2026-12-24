@@ -204,6 +204,10 @@ def mulai_sesi(username=""):
     }
 
 
+def ambil_teks_umum():
+    return scenario_mod.muat_teks_umum()
+
+
 def periksa(sid, file_id, alat):
     """Mencatat bahwa file diperiksa. Bukti X-Ray hanya dikirim untuk file yang diperiksa,
     jadi kunci jawaban tidak pernah terkirim sekaligus di awal sesi."""
@@ -297,6 +301,9 @@ def putuskan(sid, file_id, aksi):
         "current_score": skor,
         "scenario_done": skenario_selesai,
     }
+    setelah_keputusan = scenario_mod.teks_setelah_keputusan(sken, file_id)
+    if setelah_keputusan:
+        hasil["after_decision"] = setelah_keputusan
     if pembahasan:
         hasil.update(pembahasan)
     return hasil

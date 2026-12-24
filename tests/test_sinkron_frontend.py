@@ -31,6 +31,7 @@ from backend.app.scoring.calculator import kategori_risiko, kategori_risiko_file
 from backend.app.simulation import linux_utils, service  # noqa: E402
 
 SKENARIO_JSON = os.path.join(ROOT, "data", "skenario.json")
+TEKS_UMUM_JSON = os.path.join(ROOT, "data", "teks_umum.json")
 TEAM_DATA_JS = os.path.join(ROOT, "tampilan", "js", "team_data.js")
 DUMMY_DIR = os.path.join(ROOT, "data", "dummy_files")
 
@@ -272,7 +273,10 @@ class TesKontrakFrontend(_DasarServer):
             self.assertTrue({"id", "type", "title", "story", "path", "hintAuthor", "files"} <= set(s))
             for f in s["files"]:
                 if "workspace" in s:   # bukti file baru dikirim setelah pemain mengecek
-                    self.assertEqual(set(f), {"id", "shownName", "size"})
+                    expected = {"id", "shownName", "size"}
+                    if s["workspace"]["jenis"] == "email":
+                        expected.add("isi")
+                    self.assertEqual(set(f), expected)
                     continue
                 self.assertTrue({"id", "shownName", "realName", "fakeExt", "realExt", "mime",
                                  "magicBytes", "perm", "size", "hash", "expectedHash"} <= set(f))
@@ -303,8 +307,42 @@ class TesKontrakFrontend(_DasarServer):
         for kunci in ("filePenipu", "fileAsli", "kasusNyata", "kirimAsli", "balas", "jawab"):
             self.assertNotIn(f'"{kunci}"', kiriman)
         self.assertNotIn("penipu", kiriman)
+        self.assertNotIn("setelahKeputusan", kiriman)
+        after_decision = ws["chat_undangan_01"]["setelahKeputusan"]
+        for teks in (after_decision["rinaMakasih"], *after_decision["rinaPeringatan"]):
+            self.assertNotIn(json.dumps(teks, ensure_ascii=False), kiriman)
         unduhan = next(s for s in json.loads(kiriman) if s["type"] == "HASH")["workspace"]["unduhan"]
         self.assertTrue(all(set(u) == {"file"} for u in unduhan))
+
+    def test_teks_umum_dimuat_dari_file_terpisah(self):
+        with open(TEKS_UMUM_JSON, encoding="utf-8") as f:
+            teks = json.load(f)
+        r = self.client.get("/api/simulation/texts")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["data"], teks)
+
+    def test_isi_dokumen_kantor_dikirim_untuk_semua_file(self):
+        with open(SKENARIO_JSON, encoding="utf-8") as f:
+            bank = json.load(f)
+        skenario = next(s for s in bank["FATIGUE"] if s["id"] == "email_kantor_01")
+        expected = {f["id"]: f["isi"] for f in skenario["files"]}
+        self.assertEqual(len(expected), 5)
+        data = self.mulai_sesi()
+        publik = next(s for s in data["scenarios"] if s["id"] == "email_kantor_01")
+        actual = {f["id"]: f["isi"] for f in publik["files"]}
+        self.assertEqual(actual, expected)
+
+    def test_teks_setelah_keputusan_hanya_dikirim_setelah_file_terkait_diputuskan(self):
+        with open(SKENARIO_JSON, encoding="utf-8") as f:
+            bank = json.load(f)
+        skenario = next(s for s in bank["SPOOFING"] if s["id"] == "chat_undangan_01")
+        teks = skenario["workspace"]["setelahKeputusan"]
+        sid = self.mulai_sesi()["session_id"]
+
+        tidak_terkait = self.sesi(sid, "decide", {"file_id": "cu1_f2", "action": "open"}).get_json()["data"]
+        self.assertNotIn("after_decision", tidak_terkait)
+        terkait = self.sesi(sid, "decide", {"file_id": "cu1_f1", "action": "delete"}).get_json()["data"]
+        self.assertEqual(terkait["after_decision"], teks)
 
     def test_tanya_orang_dicatat_sebagai_sumber(self):
         sid = self.mulai_sesi()["session_id"]
@@ -873,6 +911,12 @@ class TesDataSinkron(unittest.TestCase):
             for s in daftar:
                 rahasia.update(s[k] for k in ("hintText", "goodEnding", "badEnding", "lessonBody") if s.get(k))
                 rahasia.update(f["payloadStatus"] for f in s["files"] if f.get("payloadStatus"))
+                setelah = (s.get("workspace") or {}).get("setelahKeputusan") or {}
+                rahasia.update(
+                    teks for isi in setelah.values()
+                    for teks in (isi if isinstance(isi, list) else [isi])
+                    if isinstance(teks, str)
+                )
         folder = [os.path.join(ROOT, "tampilan", "js"), os.path.join(ROOT, "page")]
         for path in [os.path.join(d, n) for d in folder for n in os.listdir(d) if n.endswith((".js", ".html"))]:
             with open(path, encoding="utf-8") as f:
