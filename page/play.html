@@ -1,118 +1,113 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script>try{var t=localStorage.getItem('filemate_theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
     <title>Lab Simulasi — FileMate</title>
-    <link rel="stylesheet" href="../tampilan/css/base.css?v=6">
-    <link rel="stylesheet" href="../tampilan/css/components.css?v=6">
-    <link rel="stylesheet" href="../tampilan/css/pages.css?v=6">
+    <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
+    <link rel="stylesheet" href="../tampilan/css/base.css?v=14">
+    <link rel="stylesheet" href="../tampilan/css/components.css?v=16">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=35">
+    <link rel="stylesheet" href="../tampilan/css/workspace_chat.css?v=12">
+    <link rel="stylesheet" href="../tampilan/css/workspace_email.css?v=13">
+    <link rel="stylesheet" href="../tampilan/css/workspace_browser.css?v=5">
+    <link rel="stylesheet" href="../tampilan/css/peta.css?v=17">
 </head>
-<body>
+<body class="halaman-sim">
 
-    <nav class="navbar">
-        <a href="dashboard.html" class="filemate-logo" aria-label="FileMate — Safe Download Advisor">
-            <img src="../image/filemate_dark.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-dark">
-            <img src="../image/filemate-light.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-light">
-        </a>
-        <div class="nav-actions">
-            <a href="index.html" class="btn btn-ghost btn-sm">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                Scanner Beranda
-            </a>
-            <a href="guide.html" class="btn btn-ghost btn-sm">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                Panduan
-            </a>
-            <button class="btn btn-ghost btn-sm" onclick="openTeamCredits()">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                Tim Satgas
-            </button>
-            <button class="btn btn-ghost btn-sm" id="themeToggle" onclick="toggleTheme()">Light</button>
+    <main class="sim" id="sim" data-layar="nama" data-latar="polos">
+        <div class="sim-latar" aria-hidden="true"></div>
+
+        <header class="sim-hud" id="simHud">
+            <p class="hud-tempat"><span id="wsWaktu"></span><span id="hudTempat"></span></p>
+            <ol class="hud-hari" id="hudHari" aria-label="Bagian hari"></ol>
+            <div class="hud-kanan">
+                <span class="sr-only" id="wsKasus"></span>
+                <strong class="sr-only" id="wsSkor" aria-live="polite">Skor 100</strong>
+                <button type="button" class="hud-tombol" id="tombolPetunjuk" onclick="showHint()">Petunjuk <span class="hud-kecil">(−5)</span></button>
+                <button type="button" class="hud-tombol hud-suara" data-suara aria-pressed="true" aria-label="Suara" title="Suara"><svg class="ikon-suara" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor"/><path class="gelombang" d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path class="silang" d="M10.5 6l4 4M14.5 6l-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+                <button type="button" class="hud-tombol" id="tombolKeluar" onclick="bukaKeluarSimulasi()">Keluar</button>
+            </div>
+        </header>
+
+        <div class="panggung" id="panggung">
+
+            <section class="layar-nama" id="layarNama" aria-labelledby="namaJudul">
+                <button type="button" class="nama-suara" data-suara aria-pressed="true"><svg class="ikon-suara" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor"/><path class="gelombang" d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path class="silang" d="M10.5 6l4 4M14.5 6l-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span class="suara-teks">Suara nyala</span></button>
+                <form class="kartu-nama" id="formNama" novalidate>
+                    <h1 id="namaJudul"></h1>
+                    <p class="nama-teks" id="namaTeks"></p>
+                    <label for="startAgentInput" id="namaLabel"></label>
+                    <input type="text" id="startAgentInput" maxlength="18" autocomplete="off" spellcheck="false" aria-describedby="namaPetunjuk startAgentError">
+                    <p class="nama-petunjuk" id="namaPetunjuk"></p>
+                    <dl class="nama-pratinjau">
+                        <div><dt id="namaDisimpan"></dt><dd id="liveMaskedPreview">—</dd></div>
+                        <div><dt id="namaPeringkat"></dt><dd id="nextParticipantCode">—</dd></div>
+                    </dl>
+                    <p class="nama-catatan" id="namaCatatan"></p>
+                    <p class="nama-galat" id="startAgentError" role="alert"></p>
+                    <div class="nama-aksi">
+                        <a href="index.html" class="btn btn-ghost" id="namaKembali" onclick="isNavigatingIntentionally = true;"></a>
+                        <button type="submit" class="btn btn-primary" id="btnStartAgent"></button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="layar-prolog" id="layarProlog" aria-label="Prolog" aria-live="polite" tabindex="-1">
+                <div class="prolog-adegan" id="prologAdegan"></div>
+                <ol class="prolog-titik" id="prologTitik" aria-hidden="true"></ol>
+                <button type="button" class="tombol-lewati" id="tombolLewati"></button>
+            </section>
+
+            <section id="workspacePanel" aria-label="Simulasi">
+                <div class="peta" id="wsPeta"></div>
+                <div class="ws-layar" id="wsLayar"></div>
+                <div class="ws-suara" id="wsSuara" aria-live="polite"></div>
+            </section>
+
         </div>
-    </nav>
 
-    <main class="container">
-        
-        <div class="panel" style="padding: 14px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-            <div style="display: flex; gap: 24px; align-items: center; flex-wrap: wrap;">
-                <div>
-                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">AGEN BERTUGAS</span>
-                    <strong id="agentNameIndicator" class="mono" style="color: var(--safe);">MENUNGGU...</strong>
+        <div class="sim-dialog-latar" id="dialogKeluar" hidden>
+            <div class="sim-dialog" role="alertdialog" aria-modal="true" aria-labelledby="keluarJudul" aria-describedby="keluarTeks">
+                <h2 id="keluarJudul"></h2>
+                <p id="keluarTeks"></p>
+                <div class="sim-dialog-aksi">
+                    <button type="button" class="btn btn-ghost" data-pilih="batal"></button>
+                    <button type="button" class="btn btn-primary" data-pilih="ya"></button>
                 </div>
-                <div>
-                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">TAHAP SIMULASI</span>
-                    <strong id="stageIndicator" style="color: var(--accent);">Kasus 1 dari 3</strong>
-                </div>
-                <div>
-                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">SKOR KETELITIAN</span>
-                    <strong id="scoreIndicator" class="mono">100 Pts</strong>
-                </div>
-                <div>
-                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">WAKTU</span>
-                    <strong id="timerIndicator" class="mono">00:00</strong>
-                </div>
-            </div>
-            <div>
-                <button class="btn btn-ghost btn-sm" onclick="showHint()">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
-                    Butuh Petunjuk Analis? (-5 Pts)
-                </button>
-            </div>
-        </div>
-
-        <div class="panel" id="sandboxPanel">
-            <h2 id="caseTitle" style="font-size: 1.35rem;"></h2>
-            <p id="caseStory" style="color: var(--text-secondary); font-size: 0.92rem; margin-top: 6px;"></p>
-
-            <div id="officialHashBox" style="display: none; margin-top: 14px; padding: 12px 16px; background: var(--bg-subtle); border-left: 3px solid var(--accent); border-radius: 6px;">
-                <span style="font-size: 0.8rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-                    Checksum SHA-256 Resmi dari Website Developer:
-                </span>
-                <div id="officialHashValue" class="mono" style="font-size: 0.84rem; margin-top: 4px; word-break: break-all; font-weight: 600;"></div>
-            </div>
-
-            <div class="explorer-frame">
-                <div class="explorer-header">
-                    <span class="mono" id="folderPath" style="display: inline-flex; align-items: center; gap: 6px;"></span>
-                    <span>Periksa dengan <strong>X-Ray / SHA-256</strong> lalu pilih <strong>Buka File</strong> atau <strong>Hapus File</strong></span>
-                </div>
-                <div id="fileRowsContainer"></div>
-            </div>
-
-            <div class="feedback-drawer" id="feedbackDrawer"></div>
-
-            <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center;">
-                <span id="progressStatus" style="font-size: 0.85rem; color: var(--text-muted);"></span>
-                <button class="btn btn-primary" id="btnNextStage" onclick="nextScenario()">
-                    Lanjut ke Kasus Berikutnya &rarr;
-                </button>
             </div>
         </div>
 
+        <section class="layar-putar" id="layarPutar" aria-labelledby="putarJudul">
+            <svg class="ikon-putar" width="96" height="96" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+                <rect x="30" y="14" width="36" height="64" rx="7" stroke="currentColor" stroke-width="3" opacity="0.35"/>
+                <rect x="16" y="30" width="64" height="36" rx="7" stroke="currentColor" stroke-width="3"/>
+            </svg>
+            <h1 id="putarJudul"></h1>
+            <p id="putarTeks"></p>
+            <button type="button" class="btn btn-primary" id="tombolPutar"></button>
+        </section>
     </main>
 
     <div class="modal-backdrop" id="modalBackdrop">
-        <div class="modal-card" id="modalCard">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
-                <h3 id="modalTitle" style="font-size: 1.05rem;"></h3>
-                <button class="btn btn-ghost btn-sm" id="modalCloseBtn" onclick="closeModal()">✕</button>
+        <div class="modal-card" id="modalCard" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-kepala">
+                <h3 id="modalTitle"></h3>
+                <button type="button" class="tombol-tutup" id="modalCloseBtn" onclick="closeModal()" aria-label="Tutup"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <div id="modalContent"></div>
         </div>
     </div>
 
-    <footer class="site-footer">
-        Dikembangkan oleh <strong>Tim Satgas Salah Download - Polibatam</strong> &bull; 
-        <a href="javascript:void(0)" onclick="openTeamCredits()" style="color: var(--accent); text-decoration: none; font-weight: 600;">Lihat Profil Tim Pengembang</a>
-    </footer>
-
-    <script src="../tampilan/js/team_data.js?v=1"></script>
     <script src="../tampilan/js/api.js?v=9"></script>
-    <script src="../tampilan/js/common.js?v=12"></script>
-    <script src="../tampilan/js/forensic_desk.js?v=1"></script>
-    <script src="../tampilan/js/game.js?v=13"></script>
-    <script src="../tampilan/js/admin.js?v=15"></script>
+    <script src="../tampilan/js/common.js?v=18"></script>
+    <script src="../tampilan/js/data_tampilan_sementara.js?v=9"></script>
+    <script src="../tampilan/js/suara.js?v=1"></script>
+    <script src="../tampilan/js/peta.js?v=7"></script>
+    <script src="../tampilan/js/workspace_chat.js?v=12"></script>
+    <script src="../tampilan/js/workspace_email.js?v=9"></script>
+    <script src="../tampilan/js/workspace_browser.js?v=8"></script>
+    <script src="../tampilan/js/game.js?v=31"></script>
 </body>
 </html>

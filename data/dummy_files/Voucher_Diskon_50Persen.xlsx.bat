@@ -1,1 +1,0 @@
-Simulasi File Teks/Script Pelatihan FileMate - Voucher_Diskon_50Persen.xlsx.bat

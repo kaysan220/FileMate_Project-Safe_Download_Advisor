@@ -1,4 +1,12 @@
-/* Tampilkan hasil dan kirim skor serta feedback. */
+/* =========================================================
+   RESULT.JS — Hasil Akhir dari Server & Simpan Skor (frame Figma 8 Hasil)
+
+   Semua data hasil berasal dari server (dihitung saat /finish di game.js):
+     GET  /api/session/<sid>/result    -> skor, kategori, ringkasan kasus, riwayat
+     POST /api/session/<sid>/save      {username} -> simpan 1x ke leaderboard
+     POST /api/session/<sid>/feedback  {message}  -> masukan 1x per sesi
+   Browser hanya menyimpan ID sesi (filemate_session_id) & nama panggilan.
+   ========================================================= */
 
 let resultSessionId = null;
 let currentMaskedUser = 'A****M';   // nama pseudo yang tersimpan di database
@@ -17,43 +25,119 @@ function namaPapanPeringkat() {
     return currentParticipantCode || currentMaskedUser;
 }
 
-function setSaveStatusText(html, warna) {
+function setSaveStatusText(teks) {
     const el = document.getElementById('saveStatusText');
-    if (el) {
-        el.innerHTML = html;
-        if (warna) el.style.color = warna;
-    }
+    if (el) el.textContent = teks;
+}
+
+function tampilkanTercatat() {
+    const el = document.getElementById('saveStatusText');
+    if (el) el.innerHTML = `Tercatat sebagai ${escapeHTML(namaPapanPeringkat())} · <a href="index.html#peringkat">Lihat di papan peringkat</a>`;
 }
 
 function showResultUnavailable(pesan) {
     document.getElementById('displayScore').textContent = '– / 100';
-    document.getElementById('riskCategoryBadge').innerHTML = '';
-    document.getElementById('diagnosisText').textContent = pesan;
-    document.getElementById('historyReviewList').innerHTML =
-        `<span style="font-size: 0.82rem; color: var(--text-muted);">Belum ada riwayat simulasi. Klik <strong>Main Lagi</strong> untuk memulai sesi baru.</span>`;
-    setSaveStatusText('Belum ada skor yang bisa disimpan.', 'var(--text-muted)');
+    const info = document.getElementById('hasilPesan');
+    info.textContent = pesan;
+    info.hidden = false;
+    setSaveStatusText('Belum ada skor yang bisa disimpan.');
     const btn = document.getElementById('btnOpenFeedback');
-    if (btn) btn.style.display = 'none';
+    if (btn) btn.hidden = true;
 }
 
 async function saveScoreToLeaderboard() {
     const hasil = await apiKirimJSON(`/api/session/${encodeURIComponent(resultSessionId)}/save`, {
         username: currentRawUser
     });
-    // 409 berarti skor sudah tersimpan.
+    // 409 = sesi ini sudah pernah disimpan (mis. halaman di-refresh) -> tetap dianggap tersimpan
     if (hasil.ok || hasil.status === 409) {
         scoreSaveStatus = 'saved';
         if (hasil.ok && hasil.body.data) {
             currentMaskedUser = hasil.body.data.masked_name || currentMaskedUser;
             currentParticipantCode = hasil.body.data.participant_code || currentParticipantCode;
         }
-        setSaveStatusText(`Skor <span class="mono">${escapeHTML(namaPapanPeringkat())}</span> Telah Tercatat di Papan Peringkat!`);
+        tampilkanTercatat();
         return;
     }
     scoreSaveStatus = 'failed';
     const pesan = hasil.body.message || `Skor gagal disimpan ke server (HTTP ${hasil.status}).`;
-    setSaveStatusText(`Skor belum tersimpan: ${escapeHTML(pesan)}`, 'var(--danger)');
-    showToastNotification(`<strong style="color: var(--danger);">${escapeHTML(pesan)}</strong>`);
+    setSaveStatusText(`Skor belum tersimpan: ${pesan}`);
+    showToastNotification(`<strong class="toast-judul bahaya">${escapeHTML(pesan)}</strong>`);
+}
+
+// kategori_risiko dari server tetap RENDAH/SEDANG/TINGGI; hanya labelnya yang mengikuti Figma
+const LABEL_HASIL = {
+    RENDAH: ['Baik', 'baik'],
+    SEDANG: ['Perlu latihan', 'latihan'],
+    TINGGI: ['Rawan', 'rawan']
+};
+
+// [kebiasaan, cara melatihnya, bagian Panduan]
+const KEBIASAAN = {
+    sumber: ['Cek dulu siapa pengirimnya', 'Lihat alamat atau nomor lengkapnya. Kalau ragu, tanya orangnya lewat jalur lain.', '#sumber'],
+    jenis: ['Lihat dulu jenis filenya', 'Buka properti file. Undangan dan tagihan seharusnya dokumen, bukan aplikasi.', '#jenis-file'],
+    checksum: ['Cocokkan dulu kode filenya', 'Sebelum memasang aplikasi, bandingkan kodenya dengan yang ada di situs resmi.', '#checksum'],
+    impulsif: ['Periksa dulu sebelum memutuskan', 'Lihat pengirim atau properti setiap file, termasuk yang kelihatannya aman.', '']
+};
+
+const NAMA_KASUS = { FATIGUE: 'Email kantor', SPOOFING: 'Chat undangan', HASH: 'Tutorial aplikasi' };
+
+// CONTOH — menunggu backend item #5. Dihapus, dibuka, dan belum diputuskan sudah dihitung dari data server.
+const CONTOH_DILAPORKAN = { FATIGUE: 1, SPOOFING: 1, HASH: 0 };
+
+function formatWaktu(r) {
+    const detik = Number(r.seconds);
+    if (!Number.isFinite(detik)) return `Waktu ${r.time}`;
+    const menit = Math.floor(detik / 60);
+    return `Waktu ${menit ? `${menit} mnt ` : ''}${detik % 60} dtk`;
+}
+
+function isiKebiasaan(r) {
+    const tanpaCek = Number((r.mistakes || {}).IMPULSIVE) || 0;
+    const k = KEBIASAAN[r.weakest_rule] || (tanpaCek ? KEBIASAAN.impulsif : null);
+    if (!k) return '<p class="hasil-latih-judul">Kamu ngecek semua tanda.</p><a class="btn btn-latih" href="guide.html">Buka Panduan</a>';
+    const catatan = tanpaCek ? ` ${tanpaCek} file kamu putuskan tanpa diperiksa.` : '';
+    return `<p class="hasil-latih-judul">${k[0]}</p><p class="hasil-latih-teks">${k[1]}${catatan}</p>
+        <a class="btn btn-latih" href="guide.html${k[2]}">Pelajari di Panduan</a>`;
+}
+
+function selTanda(s) {
+    const { found, total } = s || { found: 0, total: 0 };
+    if (!total) return '<td class="tidak-berlaku">Tidak berlaku</td>';
+    const kelas = found === total ? 'penuh' : found ? 'sebagian' : 'kosong';
+    return `<td class="${kelas}">${Number(found)} dari ${Number(total)}</td>`;
+}
+
+function barisTanda(s) {
+    return `<tr><th scope="row">${escapeHTML(NAMA_KASUS[s.type] || s.title)}</th>${Object.keys(NAMA_TANDA)
+        .map(nama => selTanda(s.signs[nama])).join('')}</tr>`;
+}
+
+function hitunganKasus(s, daftar) {
+    const dihapus = daftar.filter(h => h.userAction !== 'Dibuka').length;
+    const dibuka = daftar.length - dihapus;
+    // history hanya berisi file yang diputuskan, jadi sisanya belum diputuskan
+    const belum = Math.max(0, (Number(s.files_total) || daftar.length) - daftar.length);
+    const contoh = s.type in CONTOH_DILAPORKAN
+        ? ` <span class="hasil-contoh">· ${Number(CONTOH_DILAPORKAN[s.type])} dilaporkan (contoh, menunggu data server)</span>` : '';
+    return `<p class="hasil-hitung">${dihapus} dihapus · ${dibuka} dibuka · ${belum} belum diputuskan${contoh}</p>`;
+}
+
+function rincianKasus(s, i, history) {
+    const daftar = history.filter(h => h.stage === i + 1);
+    return `<h3>${escapeHTML(NAMA_KASUS[s.type] || s.title)}</h3>
+        ${hitunganKasus(s, daftar)}
+        <ul class="hasil-daftar">${daftar.map(barisFile).join('')}</ul>`;
+}
+
+function barisFile(h) {
+    const akibat = h.userAction === 'Dibuka'
+        ? (h.correct ? 'Dibuka, filenya aman' : 'Dibuka, ternyata jebakan (−15)')
+        : (h.correct ? 'Dihapus, memang jebakan' : 'Dihapus, padahal aman (−5)');
+    return `<li>
+        <strong><i class="titik ${h.correct ? 'benar' : 'salah'}" aria-hidden="true"></i>${escapeHTML(h.file)}</strong>
+        <span class="hasil-putusan">${akibat}</span>
+    </li>`;
 }
 
 async function initResultPage() {
@@ -67,7 +151,6 @@ async function initResultPage() {
         return;
     }
 
-    scoreEl.textContent = '… / 100';
     const hasil = await apiFetchJSON(`/api/session/${encodeURIComponent(resultSessionId)}/result`);
     const r = hasil && hasil.data;
     if (!r) {
@@ -81,80 +164,76 @@ async function initResultPage() {
     currentParticipantCode = r.participant_code || '';
 
     scoreEl.textContent = `${finalSessionScore} / 100`;
-    const kategori = r.risk_category;
-    const badgeColor = kategori === 'TINGGI' ? 'var(--danger)' : (kategori === 'SEDANG' ? 'var(--warning)' : 'var(--safe)');
-    document.getElementById('riskCategoryBadge').innerHTML =
-        `Kategori Risiko Perilaku: <strong style="color: ${badgeColor};">${escapeHTML(kategori)}</strong>` +
-        `<span style="color: var(--text-muted); font-size: 0.82rem;"> · Waktu ${escapeHTML(r.time)}</span>`;
+    const [nama, kelas] = LABEL_HASIL[r.risk_category] || [r.risk_category, ''];
+    const label = document.getElementById('riskCategoryBadge');
+    label.textContent = `Kebiasaan amanmu: ${nama}`;
+    label.className = `hasil-label ${kelas}`;
+    label.hidden = false;
+    document.getElementById('hasilWaktu').textContent = formatWaktu(r);
+    if (feedbackAlreadySent) tandaiMasukanTerkirim();
 
-    const mistakes = r.mistakes || {};
-    let diag = "Luar biasa! Kamu selalu memeriksa struktur ekstensi, magic bytes, dan checksum SHA-256 sebelum membuka file.";
-    if (mistakes.SPOOFING > 0) {
-        diag = "Kamu masih rentan terkecoh oleh penyamaran ekstensi ganda atau file gambar (.jpg) yang memiliki header program eksekusi.";
-    } else if (mistakes.HASH > 0) {
-        diag = "Kamu kurang teliti mencocokkan nilai integritas SHA-256 dengan checksum resmi developer.";
-    } else if (mistakes.FATIGUE > 0) {
-        diag = "Kamu mengalami penurunan ketelitian (Awareness Fatigue) saat memeriksa banyak file sekaligus.";
-    }
-    document.getElementById('diagnosisText').textContent = diag;
-
-    const historyLog = Array.isArray(r.history) ? r.history : [];
-    const histContainer = document.getElementById('historyReviewList');
-    if (historyLog.length === 0) {
-        histContainer.innerHTML = `<span style="font-size: 0.82rem; color: var(--text-muted);">Belum ada riwayat simulasi.</span>`;
+    // Server versi lama belum mengirim data tanda
+    const lengkap = r.weakest_rule !== undefined && r.scenarios.every(s => s.signs);
+    if (lengkap) {
+        document.getElementById('weakestRule').innerHTML = isiKebiasaan(r);
+        document.querySelector('#tabelTanda tbody').innerHTML = r.scenarios.map(barisTanda).join('');
+        document.getElementById('historyReviewList').innerHTML = r.scenarios.map((s, i) => rincianKasus(s, i, r.history)).join('');
+        ['hasilTerlemah', 'hasilKasus', 'hasilRincian'].forEach(id => { document.getElementById(id).hidden = false; });
     } else {
-        histContainer.innerHTML = historyLog.map(h => `
-            <div style="display: flex; justify-content: space-between; padding: 8px 12px; background: var(--bg-subtle); border-radius: 6px; font-size: 0.82rem;">
-                <span class="mono">Kasus ${Number(h.stage) || 0}: <strong>${escapeHTML(h.file)}</strong></span>
-                <span style="color: ${h.correct ? 'var(--safe)' : 'var(--danger)'}; font-weight: 600;">${escapeHTML(h.note)}</span>
-            </div>
-        `).join('');
+        const info = document.getElementById('hasilPesan');
+        info.textContent = 'Rincian tanda belum tersedia untuk sesi ini. Nyalakan ulang server simulasi, lalu main lagi.';
+        info.hidden = false;
     }
 
     if (r.saved) {
         scoreSaveStatus = 'saved';
-        setSaveStatusText(`Skor <span class="mono">${escapeHTML(namaPapanPeringkat())}</span> Telah Tercatat di Papan Peringkat!`);
+        tampilkanTercatat();
     } else {
-        setSaveStatusText('Menyimpan skor ke Papan Peringkat...');
+        setSaveStatusText('Menyimpan skor ke papan peringkat...');
         await saveScoreToLeaderboard();
     }
 }
 
+function tandaiMasukanTerkirim() {
+    feedbackAlreadySent = true;
+    const btn = document.getElementById('btnOpenFeedback');
+    if (!btn) return;
+    btn.textContent = 'Masukan terkirim';
+    btn.disabled = true;
+}
+
 function openFeedbackModalManual() {
-    if (feedbackAlreadySent) {
-        showToastNotification(`<strong style="color: var(--safe);">Terima kasih! Masukanmu untuk sesi ini sudah kami terima.</strong>`);
-        return;
-    }
-    document.getElementById('modalTitle').innerHTML = `
-        <span style="display:inline-flex;align-items:center;gap:8px;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            Bantu Kami Lebih Baik! (${escapeHTML(namaPapanPeringkat())})
-        </span>
-    `;
+    if (feedbackAlreadySent) return;
+    document.getElementById('modalTitle').textContent = 'Beri masukan';
     const statusSkor = scoreSaveStatus === 'saved'
-        ? `Skormu (<strong>${finalSessionScore} Pts</strong>) sudah tercatat di Papan Peringkat!`
+        ? `Skormu (${finalSessionScore}) sudah tercatat.`
         : (scoreSaveStatus === 'failed'
-            ? `Skormu (<strong>${finalSessionScore} Pts</strong>) belum berhasil tersimpan di server.`
-            : `Skormu (<strong>${finalSessionScore} Pts</strong>) sedang disimpan ke Papan Peringkat.`);
+            ? `Skormu (${finalSessionScore}) belum berhasil tersimpan di server.`
+            : `Skormu (${finalSessionScore}) sedang disimpan.`);
     document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 12px;">
-            ${statusSkor} Boleh berikan <strong>saran atau masukanmu</strong> mengenai simulasi FileMate ini?
-        </p>
-        <textarea id="userFeedbackInput" rows="4" maxlength="${FEEDBACK_MAKS_KARAKTER}" placeholder="Tulis saran atau masukanmu di sini (misal: tampilannya mudah dipahami, atau tambahkan variasi soal lain)..." oninput="updateFeedbackCounter()" aria-describedby="feedbackCharCounter" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-family: inherit; font-size: 0.88rem; resize: vertical;"></textarea>
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-top: 6px;">
-            <div id="feedbackErrorMsg" style="color: var(--danger); font-size: 0.78rem; min-height: 18px; font-weight: 500;"></div>
-            <div id="feedbackCharCounter" class="mono" aria-live="polite" style="font-size: 0.76rem; color: var(--text-muted); white-space: nowrap;"></div>
+        <p class="masukan-teks" id="masukanTeks">${statusSkor} Boleh kasih saran atau masukan soal simulasi ini?</p>
+        <label class="sr-only" for="userFeedbackInput">Saran atau masukan</label>
+        <textarea id="userFeedbackInput" class="masukan-kolom" rows="5" maxlength="${FEEDBACK_MAKS_KARAKTER}" placeholder="Misalnya: tampilannya enak, tapi videonya bisa dipercepat..." oninput="updateFeedbackCounter()" aria-describedby="masukanTeks feedbackCharCounter"></textarea>
+        <div class="masukan-bawah">
+            <p id="feedbackErrorMsg" class="masukan-galat" role="alert"></p>
+            <p id="feedbackCharCounter" class="masukan-hitung" aria-live="polite"></p>
         </div>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px;">
-            <button class="btn btn-ghost btn-sm" onclick="closeModal()">Tutup</button>
-            <button class="btn btn-primary btn-sm" onclick="submitUserFeedback()">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                Kirim Masukan &amp; Ke Beranda
-            </button>
+        <div class="masukan-aksi">
+            <button type="button" class="btn btn-ghost" onclick="tutupMasukan()">Tutup</button>
+            <button type="button" class="btn btn-primary" id="btnKirimMasukan" onclick="submitUserFeedback()" disabled>Kirim</button>
         </div>
     `;
     document.getElementById('modalBackdrop').classList.add('open');
     updateFeedbackCounter();
+    document.getElementById('userFeedbackInput').focus();
+}
+
+function tutupMasukan() {
+    closeModal();
+    const btn = document.getElementById('btnOpenFeedback');
+    // Tombol masukan sudah mati setelah terkirim, jadi fokus pindah ke Main lagi
+    const tujuan = btn && !btn.disabled ? btn : document.getElementById('btnMainLagi');
+    if (tujuan) tujuan.focus();
 }
 
 // Penghitung karakter masukan: "120 / 300 · sisa 180 karakter"
@@ -165,31 +244,28 @@ function updateFeedbackCounter() {
     const terpakai = input.value.length;
     const sisa = Math.max(0, FEEDBACK_MAKS_KARAKTER - terpakai);
     counter.textContent = `${terpakai} / ${FEEDBACK_MAKS_KARAKTER} · sisa ${sisa} karakter`;
-    counter.style.color = sisa === 0
-        ? 'var(--danger)'
-        : (sisa <= 30 ? 'var(--warning)' : 'var(--text-muted)');
+    counter.dataset.batas = sisa === 0 ? 'habis' : (sisa <= 30 ? 'hampir' : '');
+    const kirim = document.getElementById('btnKirimMasukan');
+    if (kirim) kirim.disabled = !input.value.trim();
 }
 
 async function submitUserFeedback() {
-    const rawMsg = document.getElementById('userFeedbackInput').value.trim();
-    const cleanMsg = rawMsg.replace(/[<>]/g, '');
-    if (!cleanMsg) {
-        window.location.href = 'index.html';
-        return;
-    }
+    const cleanMsg = document.getElementById('userFeedbackInput').value.trim().replace(/[<>]/g, '');
+    if (!cleanMsg) return;
 
     const tombol = document.querySelectorAll('#modalContent button');
     tombol.forEach(b => { b.disabled = true; });
-    // Inisial dan skor berasal dari server.
+    // Inisial & skor diambil server dari sesi; browser hanya mengirim isi pesan
     const hasil = await apiKirimJSON(`/api/session/${encodeURIComponent(resultSessionId)}/feedback`, {
         message: cleanMsg
     });
     if (hasil.ok || hasil.status === 409) {
-        feedbackAlreadySent = true;
-        window.location.href = 'index.html';
+        tandaiMasukanTerkirim();
+        tutupMasukan();
+        showToastNotification(`<strong class="toast-judul aman">Terima kasih, masukanmu terkirim.</strong>`);
         return;
     }
-    // Pertahankan modal agar masukan dapat dicoba lagi.
+    // Gagal: modal tetap terbuka agar masukan tidak hilang & bisa dicoba lagi
     tombol.forEach(b => { b.disabled = false; });
     const err = document.getElementById('feedbackErrorMsg');
     if (err) err.textContent = hasil.body.message || `Masukan gagal dikirim (HTTP ${hasil.status}).`;

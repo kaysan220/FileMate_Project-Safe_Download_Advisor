@@ -1,4 +1,10 @@
-/* Utilitas bersama seluruh halaman. */
+/* =========================================================
+   COMMON.JS — Dipakai SEMUA halaman
+   - escapeHTML (wajib sebelum memasukkan data ke DOM)
+   - Tema terang/gelap, konfirmasi keluar dari play.html, toast
+   - Modal profil tim (data dari team_data.js) & closeModal
+   Kode khusus halaman ada di guide.js, inspector.js, leaderboard.js, game.js.
+   ========================================================= */
 
 function escapeHTML(str) {
     return String(str || '')
@@ -9,57 +15,59 @@ function escapeHTML(str) {
         .replace(/'/g, '&#039;');
 }
 
-function getThemeButtonHTML(theme) {
-    if (theme === 'dark') {
-        return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg> Light`;
+const THEME_KEY = 'filemate_theme';
+const SUN_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+function getSavedTheme() {
+    try {
+        const t = localStorage.getItem(THEME_KEY);
+        return t === 'light' || t === 'dark' ? t : null;
+    } catch (e) {
+        return null;
     }
-    return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Dark`;
+}
+
+function getSystemTheme() {
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = document.getElementById('themeToggle');
+    if (!btn) return;
+    const dark = theme === 'dark';
+    btn.innerHTML = `${dark ? MOON_ICON : SUN_ICON}<span>${dark ? 'Gelap' : 'Terang'}</span>`;
+    btn.setAttribute('aria-label', `Tema ${dark ? 'gelap' : 'terang'}. Ganti ke tema ${dark ? 'terang' : 'gelap'}`);
 }
 
 function initTheme() {
-    const saved = localStorage.getItem('filemate_theme') || 'dark';
-    document.documentElement.setAttribute('data-theme', saved);
-    const btn = document.getElementById('themeToggle');
-    if (btn) btn.innerHTML = getThemeButtonHTML(saved);
+    applyTheme(getSavedTheme() || getSystemTheme());
+    if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+            if (!getSavedTheme()) applyTheme(getSystemTheme());
+        });
+    }
 }
 
 function toggleTheme() {
-    const current = document.documentElement.getAttribute('data-theme');
-    const next = current === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('filemate_theme', next);
-    const btn = document.getElementById('themeToggle');
-    if (btn) btn.innerHTML = getThemeButtonHTML(next);
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* mode privat */ }
 }
 
-function ensureDashboardNavButton() {
-    const navActions = document.querySelector('.nav-actions');
-    if (!navActions) return;
-
-    const currentPath = window.location.pathname.toLowerCase();
-    const isDashboard = currentPath.endsWith('dashboard.html');
-    const hasDashLink = Array.from(navActions.querySelectorAll('a')).some(a =>
-        (a.getAttribute('href') || '').includes('dashboard.html')
-    );
-
-    if (!isDashboard && !hasDashLink) {
-        const dashBtn = document.createElement('a');
-        dashBtn.href = 'dashboard.html';
-        dashBtn.className = 'btn btn-ghost btn-sm';
-        dashBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Dashboard`;
-
-        if (currentPath.endsWith('play.html')) {
-            dashBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                if (typeof confirmRestartSimulation === 'function') {
-                    confirmRestartSimulation('dashboard.html');
-                } else {
-                    window.location.href = 'dashboard.html';
-                }
-            });
-        }
-        navActions.insertBefore(dashBtn, navActions.firstChild);
-    }
+// Keluar dari play.html lewat navbar harus dikonfirmasi dulu, supaya sesi tidak hilang tanpa sengaja
+function guardNavbarOnPlay() {
+    if (!window.location.pathname.toLowerCase().endsWith('play.html')) return;
+    document.querySelectorAll('.navbar a[href]').forEach(a => {
+        const href = a.getAttribute('href');
+        if (href === 'play.html') return;
+        a.addEventListener('click', (e) => {
+            if (typeof confirmRestartSimulation !== 'function') return;
+            e.preventDefault();
+            confirmRestartSimulation(href);
+        });
+    });
 }
 
 let toastTimer = null;
@@ -79,59 +87,82 @@ function showToastNotification(htmlMessage) {
     }, 4000);
 }
 
+const WARNA_PERAN = ['accent', 'safe', 'warning', 'ungu'];
+let pembukaModal = null;
+
 function openTeamCredits() {
     const backdrop = document.getElementById('modalBackdrop');
     if (!backdrop || typeof SATGAS_TEAM === 'undefined') return;
 
+    pembukaModal = document.activeElement;
+    document.getElementById('modalCard').classList.add('modal-tim');
     document.getElementById('modalTitle').innerHTML = `
-        <span style="display:inline-flex;align-items:center;gap:8px;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            Profil Tim Pengembang — Satgas Salah Download
+        <span class="judul-tim">
+            <img src="../tampilan/aset/logo/logo-transparency.png" alt="" width="34" height="40">
+            <span>Tim Satgas Salah Download
+                <small>Kelompok 6 · Mini PBL Rekayasa Keamanan Siber, Politeknik Negeri Batam</small>
+            </span>
         </span>
     `;
-    let cardsHtml = '';
-    SATGAS_TEAM.forEach(m => {
+    const cardsHtml = SATGAS_TEAM.map(m => {
         const cleanIg = (m.instagram || '').replace('@', '');
-        cardsHtml += `
+        const warna = WARNA_PERAN.includes(m.warna) ? m.warna : 'accent';
+        return `
             <div class="member-card">
-                <span class="role-badge">${escapeHTML(m.badge)}</span>
-                <strong style="display: block; font-size: 0.96rem;">${escapeHTML(m.name)}</strong>
-                <a href="https://instagram.com/${encodeURIComponent(cleanIg)}" target="_blank" rel="noopener noreferrer" class="mono" style="font-size: 0.78rem; color: var(--accent); text-decoration: none; display: inline-block; margin-top: 2px;">
-                    Instagram: ${escapeHTML(m.instagram)} &nearr;
-                </a>
-                <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px;">${escapeHTML(m.specialty)}</p>
+                <strong>${escapeHTML(m.name)}</strong>
+                <span class="peran ${warna}">${escapeHTML(m.badge)}</span>
+                <a class="ig-pill" href="https://instagram.com/${encodeURIComponent(cleanIg)}" target="_blank" rel="noopener noreferrer">Instagram ${escapeHTML(m.instagram)}<span class="sr-only"> (tab baru)</span></a>
+                <p>${escapeHTML(m.specialty)}</p>
             </div>
         `;
-    });
+    }).join('');
 
     document.getElementById('modalContent').innerHTML = `
-        <p style="font-size: 0.88rem; color: var(--text-secondary);">
-            Aplikasi <strong>FileMate (Safe Download Advisor)</strong> dirancang oleh <strong>Kelompok 6</strong> sebagai Mini PBL Program Studi Rekayasa Keamanan Siber Politeknik Negeri Batam.
-        </p>
+        <p class="tim-intro">FileMate (Safe Download Advisor) dirancang dan dibangun oleh empat anggota berikut.</p>
         <div class="team-grid">${cardsHtml}</div>
+        <p class="catatan-tim">Dibuat untuk tugas kuliah. Semua skenario dan data di FileMate adalah dummy.</p>
     `;
     backdrop.classList.add('open');
+    const tutup = backdrop.querySelector('.tombol-tutup');
+    if (tutup) tutup.focus();
 }
 
 function closeModal() {
     const backdrop = document.getElementById('modalBackdrop');
     if (!backdrop) return;
     backdrop.classList.remove('open');
-    // Kosongkan password admin yang tersembunyi.
-    backdrop.querySelectorAll('.pin-input-clean').forEach(el => { el.value = ''; });
+    const card = document.getElementById('modalCard');
+    if (card) card.classList.remove('modal-tim');
+    if (pembukaModal && document.contains(pembukaModal)) pembukaModal.focus();
+    pembukaModal = null;
 }
 
-// Esc menutup modal sama seperti tombol ✕. Modal yang sengaja menyembunyikan ✕ (wajib dijawab) tidak ikut tertutup.
+// Esc hanya menutup modal yang tombol tutupnya tampil; modal wajib di play.html menyembunyikannya
 document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     const backdrop = document.getElementById('modalBackdrop');
-    if (!backdrop || !backdrop.classList.contains('open')) return;
-    const closeBtn = document.getElementById('modalCloseBtn');
-    if (closeBtn && closeBtn.style.display === 'none') return;
-    closeModal();
+    const tutup = backdrop && backdrop.querySelector('.tombol-tutup');
+    if (backdrop && backdrop.classList.contains('open') && tutup && tutup.offsetParent !== null) closeModal();
 });
 
+// Tanda per aturan dari server, dipakai penutup kasus dan halaman hasil
+const NAMA_TANDA = { sumber: 'Sumber', jenis: 'Jenis file', checksum: 'Kode file' };
+
+// Bagian besar bertanda data-muncul tampil sekali saat pertama kali digulir ke layar
+function initMunculGulir() {
+    const daftar = document.querySelectorAll('[data-muncul]');
+    if (!daftar.length || !('IntersectionObserver' in window)
+        || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const pengamat = new IntersectionObserver(entri => entri.forEach(e => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('scroll-reveal-visible');
+        pengamat.unobserve(e.target);
+    }), { rootMargin: '0px 0px -10% 0px' });
+    daftar.forEach(el => { el.classList.add('scroll-reveal-init'); pengamat.observe(el); });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    initMunculGulir();
     initTheme();
-    ensureDashboardNavButton();
+    guardNavbarOnPlay();
 });

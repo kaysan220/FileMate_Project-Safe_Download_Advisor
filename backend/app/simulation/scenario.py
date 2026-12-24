@@ -5,12 +5,13 @@ import random
 
 from flask import current_app
 
-KATEGORI = ("SPOOFING", "HASH", "FATIGUE")
 
-# Data rahasia skenario hanya dikirim melalui endpoint decide dan hint.
-FIELD_RAHASIA_FILE = ("isMalware", "payloadStatus")
+KATEGORI = ("FATIGUE", "SPOOFING", "HASH")
+# Data rahasia tidak ikut dikirim saat sesi dimulai.
+FIELD_RAHASIA_FILE = ("isMalware", "payloadStatus", "fakta")
 FIELD_RAHASIA_SKENARIO = ("hintText", "goodEnding", "badEnding", "lessonTitle", "lessonBody", "realLifeTip")
-
+FIELD_RAHASIA_WORKSPACE = ("filePenipu", "fileAsli", "kasusNyata")
+FIELD_BUKTI_FILE = ("realName", "realExt", "fakeExt", "mime", "jenis", "magicBytes", "perm", "hash", "expectedHash")
 
 def muat_bank():
     with open(current_app.config["SKENARIO_PATH"], "r", encoding="utf-8") as f:
@@ -18,24 +19,68 @@ def muat_bank():
 
 
 def pilih_skenario():
-    """Mengembalikan list 3 skenario (deep copy) yang sudah diacak."""
+    """1 skenario acak per kategori (deep copy), urutannya mengikuti KATEGORI."""
     bank = muat_bank()
     terpilih = [copy.deepcopy(random.choice(bank[k])) for k in KATEGORI if bank.get(k)]
-    random.shuffle(terpilih)
     for sken in terpilih:
         random.shuffle(sken["files"])
     return terpilih
 
 
+def bukti_file(file):
+    """Fakta tentang 1 file, tanpa vonis aman atau berbahaya."""
+    return {
+        "real_name": file.get("realName", ""),
+        "file_type": file.get("jenis", ""),
+        "size": file.get("size", ""),
+        "mime": file.get("mime", ""),
+        "magic_bytes": file.get("magicBytes", ""),
+        "permission": file.get("perm", ""),
+        "sha256": file.get("hash", ""),
+    }
+
+
+def jawaban_orang(sken, id_orang, pilihan=None):
+    """Balasan orang yang ditanya di workspace email atau chat; None kalau tidak ada."""
+    w = sken.get("workspace") or {}
+    for surat in w.get("email", []):
+        if surat["id"] == id_orang and surat.get("tanya"):
+            return {"question": surat["tanya"]["pesan"], "replies": [surat["tanya"]["jawab"]],
+                    "checked_file": surat["file"], "sent_file": None}
+    for kontak in w.get("kontak", []):
+        if kontak["id"] == id_orang and type(pilihan) is int and 0 <= pilihan < len(kontak["pilihan"]):
+            p = kontak["pilihan"][pilihan]
+            return {"question": p["teks"], "replies": p["balas"],
+                    "checked_file": w["filePenipu"] if p.get("tanya") else None,
+                    "sent_file": w["fileAsli"] if p.get("kirimAsli") else None}
+    return None
+
+
+def _workspace_publik(w):
+    publik = {k: v for k, v in w.items() if k not in FIELD_RAHASIA_WORKSPACE}
+    if "kontak" in w:
+        publik["kontak"] = [{**x, "pilihan": [{"teks": p["teks"]} for p in x["pilihan"]]} for x in w["kontak"]]
+    if "email" in w:
+        publik["email"] = [
+            {**s, "tanya": {k: s["tanya"][k] for k in ("ke", "lewat")}} if s.get("tanya") else s
+            for s in w["email"]
+        ]
+    if "unduhan" in w:
+        publik["unduhan"] = [{"file": u["file"]} for u in w["unduhan"]]
+    return publik
+
+
 def versi_publik(sken):
     """Menghapus kunci jawaban agar tidak bisa dicontek lewat DevTools."""
     publik = {k: v for k, v in sken.items() if k not in FIELD_RAHASIA_SKENARIO}
+    disembunyikan = FIELD_RAHASIA_FILE + (FIELD_BUKTI_FILE if sken.get("workspace") else ())
     publik["files"] = [
-        {k: v for k, v in f.items() if k not in FIELD_RAHASIA_FILE}
+        {k: v for k, v in f.items() if k not in disembunyikan}
         for f in sken.get("files", [])
     ]
+    if sken.get("workspace"):
+        publik["workspace"] = _workspace_publik(sken["workspace"])
     return publik
-
 
 def ringkasan_bank():
     kategori = {}

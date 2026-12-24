@@ -1,6 +1,14 @@
-/* Interaksi dan panduan sistem operasi. */
+/* =========================================================
+   GUIDE.JS — Khusus page/guide.html
+   - Tab OS (switchGuideOS) & salin perintah (copyGuideCommand), dipanggil dari HTML
+   - Navigasi per bagian: satu bagian tampil, sisanya hidden="until-found"
+   - Command builder: argumen perintah mengikuti nama file pengguna
+   Butuh: common.js (escapeHTML, showToastNotification)
+   ========================================================= */
 
-// Tab sistem operasi dan perintah.
+// =========================================================
+// 3. MULTI-OS TAB SWITCHER, COMMAND GENERATOR, & GUIDE ANIMATIONS (guide.html)
+// =========================================================
 let currentCustomGuideFile = '';
 
 function triggerGuideArgFlash() {
@@ -13,17 +21,24 @@ function triggerGuideArgFlash() {
 
 function switchGuideOS(osKey) {
     document.querySelectorAll('.os-tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-os') === osKey);
+        const aktif = btn.getAttribute('data-os') === osKey;
+        btn.classList.toggle('active', aktif);
+        btn.setAttribute('aria-pressed', aktif);
     });
     document.querySelectorAll('.os-pane').forEach(pane => {
         pane.classList.toggle('active', pane.getAttribute('data-os-pane') === osKey);
     });
-    // Sembunyikan instruksi terminal pada tab iOS.
+    // Tab iOS tanpa terminal: teks bersama bertanda .hide-on-ios disembunyikan lewat CSS
     document.body.setAttribute('data-guide-os', osKey);
     triggerGuideArgFlash();
 }
 
-// Fitur iOS.
+// =========================================================
+// TAB iOS (iPhone): pintasan SHA-256, checklist, & wizard darurat
+// =========================================================
+// Isi dengan link iCloud pintasan "Cek SHA-256" (https://www.icloud.com/shortcuts/...)
+// setelah pintasannya dibuat & dibagikan dari iPhone. Selama kosong, tombol
+// membuka petunjuk merakit pintasan sendiri.
 const IOS_SHORTCUT_URL = '';
 const IOS_CHECKLIST_KEY = 'filemate_ios_checklist';
 let iosWizardStep = 1;
@@ -41,8 +56,8 @@ function iosTambahPintasan() {
         rakit.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     showToastNotification(`
-        <strong style="color: var(--accent); display: block; margin-bottom: 2px;">Link pintasan belum tersedia</strong>
-        <span style="color: var(--text-secondary);">Rakit sendiri lewat aplikasi Pintasan: Pilih File &rsaquo; Buat Hash (SHA256) &rsaquo; Tampilkan Hasil.</span>
+        <strong class="toast-judul">Link pintasan belum tersedia</strong>
+        <span class="toast-teks">Rakit sendiri lewat aplikasi Pintasan: Pilih File &rsaquo; Buat Hash (SHA256) &rsaquo; Tampilkan Hasil.</span>
     `);
 }
 
@@ -63,7 +78,7 @@ function iosChecklistUpdate() {
     if (fill) fill.style.width = `${(selesai / items.length) * 100}%`;
     if (teks) teks.textContent = `${selesai}/${items.length} selesai`;
     if (pesan) pesan.classList.toggle('show', selesai === items.length);
-    try { localStorage.setItem(IOS_CHECKLIST_KEY, JSON.stringify(status)); } catch (e) { /* Storage tidak tersedia. */ }
+    try { localStorage.setItem(IOS_CHECKLIST_KEY, JSON.stringify(status)); } catch (e) { /* mode privat */ }
 }
 
 function iosChecklistMuat() {
@@ -137,25 +152,25 @@ function copyGuideCommand(cmdText, targetFileExample) {
 
     if (currentCustomGuideFile && targetFileExample) {
         showToastNotification(`
-            <strong style="color: var(--safe); display: block; margin-bottom: 2px;">Perintah Kustom Disalin ke Clipboard</strong>
-            <span style="color: var(--text-secondary);">Menggunakan target file: <code class="mono" style="color: var(--text-primary);">${escapeHTML(currentCustomGuideFile)}</code></span>
+            <strong class="toast-judul aman">Perintah kustom disalin ke clipboard</strong>
+            <span class="toast-teks">Menggunakan target file: <code class="mono">${escapeHTML(currentCustomGuideFile)}</code></span>
         `);
     } else if (targetFileExample) {
         showToastNotification(`
-            <strong style="color: var(--accent); display: block; margin-bottom: 2px;">Perintah disalin ke clipboard</strong>
-            <span style="color: var(--text-secondary);">Ganti argumen <code class="mono" style="color: var(--text-primary);">${escapeHTML(targetFileExample)}</code> atau gunakan <strong>Command Builder</strong> di bagian atas halaman.</span>
+            <strong class="toast-judul">Perintah disalin ke clipboard</strong>
+            <span class="toast-teks">Ganti argumen <code class="mono">${escapeHTML(targetFileExample)}</code> atau isi nama berkasmu di awal bagian teknis.</span>
         `);
     } else {
         showToastNotification(`
-            <strong style="color: var(--accent); display: block; margin-bottom: 2px;">Perintah disalin ke clipboard</strong>
-            <span style="color: var(--text-secondary);">Siap dijalankan pada terminal di direktori target.</span>
+            <strong class="toast-judul">Perintah disalin ke clipboard</strong>
+            <span class="toast-teks">Siap dijalankan pada terminal di direktori target.</span>
         `);
     }
 }
 
 function initGuideCommandGenerator() {
-    const firstGuideCard = document.querySelector('.guide-card');
-    if (!firstGuideCard || document.getElementById('realCaseCmdGenerator')) return;
+    const slot = document.getElementById('slotGenerator');
+    if (!slot || document.getElementById('realCaseCmdGenerator')) return;
 
     document.querySelectorAll('.cmd-arg').forEach(el => {
         el.setAttribute('data-orig-arg', el.textContent);
@@ -165,30 +180,24 @@ function initGuideCommandGenerator() {
     banner.id = 'realCaseCmdGenerator';
     banner.className = 'cmd-generator-banner';
     banner.innerHTML = `
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-            <span class="mono" style="font-size: 0.74rem; font-weight: 700; color: var(--accent); text-transform: uppercase;">
-                REAL-CASE CLI BUILDER // GENERATOR ARGUMEN TERMINAL OTOMATIS
-            </span>
-            <span class="mono" style="font-size: 0.72rem; color: var(--safe);">WINDOWS &bull; MACOS &bull; LINUX &bull; ANDROID &bull; IOS</span>
-        </div>
-        <h3 style="font-size: 1.08rem; margin-top: 4px;">Sesuaikan Seluruh Perintah Terminal dengan Nama File Aslimu</h3>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px;">
+        <h3>Sesuaikan seluruh perintah terminal dengan nama file aslimu</h3>
+        <p>
             Pilih berkas dari perangkatmu atau ketik namanya di bawah ini. Seluruh sintaks perintah <strong>Windows PowerShell/CMD</strong>, <strong>macOS</strong>, <strong>Linux</strong>, dan <strong>Android (Termux)</strong> di halaman ini akan otomatis mengikat nama berkas tersebut!
         </p>
         <div class="cmd-gen-controls">
-            <input type="text" id="customGuideFileName" class="cmd-gen-input" placeholder="Ketik nama berkas target (misal: Kontrak Kerja 2026.pdf)..." oninput="applyCustomGuideFileName(this.value)">
+            <input type="text" id="customGuideFileName" class="cmd-gen-input" aria-label="Nama berkas target" placeholder="Ketik nama berkas target (misal: Kontrak Kerja 2026.pdf)..." oninput="applyCustomGuideFileName(this.value)">
             <input type="file" id="customGuideFilePicker" style="display: none;" onchange="if(this.files[0]) { document.getElementById('customGuideFileName').value = this.files[0].name; applyCustomGuideFileName(this.files[0].name); }">
-            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('customGuideFilePicker').click()">
-                Pilih Berkas Lokal
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('customGuideFilePicker').click()">
+                Pilih berkas lokal
             </button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('customGuideFileName').value=''; applyCustomGuideFileName('');">
-                Reset Argumen
+                Reset argumen
             </button>
         </div>
-        <div id="customGuideStatus" class="mono" style="margin-top: 8px; font-size: 0.78rem; color: var(--safe); display: none;"></div>
+        <div id="customGuideStatus" role="status" style="display: none;"></div>
     `;
 
-    firstGuideCard.parentNode.insertBefore(banner, firstGuideCard);
+    slot.appendChild(banner);
 }
 
 function applyCustomGuideFileName(rawName) {
@@ -199,7 +208,6 @@ function applyCustomGuideFileName(rawName) {
         const orig = el.getAttribute('data-orig-arg') || '';
         if (!currentCustomGuideFile) {
             el.textContent = orig;
-            el.style.color = '';
             return;
         }
         if (/^\d+$/.test(orig.trim())) return;
@@ -208,7 +216,7 @@ function applyCustomGuideFileName(rawName) {
             ? `"${currentCustomGuideFile}"`
             : currentCustomGuideFile;
 
-        // Pertahankan format argumen sha256sum -c.
+        // Argumen "<hash SHA-256>  <nama file>" (validasi sha256sum -c): ganti nama filenya saja
         if (/^[0-9a-f]{64}  /.test(orig)) {
             el.textContent = orig.slice(0, 66) + currentCustomGuideFile;
         } else if (orig.startsWith('.\\')) {
@@ -218,7 +226,6 @@ function applyCustomGuideFileName(rawName) {
         } else {
             el.textContent = quoted;
         }
-        el.style.color = 'var(--safe)';
     });
 
     triggerGuideArgFlash();
@@ -226,59 +233,116 @@ function applyCustomGuideFileName(rawName) {
     if (statusEl) {
         if (currentCustomGuideFile) {
             statusEl.style.display = 'block';
-            statusEl.innerHTML = `[TARGET LOCKED]: Seluruh perintah Windows, macOS, Linux, & Android kini diarahkan ke "${escapeHTML(currentCustomGuideFile)}"`;
+            statusEl.innerHTML = `Seluruh perintah Windows, macOS, Linux, & Android kini diarahkan ke "${escapeHTML(currentCustomGuideFile)}"`;
         } else {
             statusEl.style.display = 'none';
         }
     }
 }
 
-function initGuidePageAnimations() {
-    if (!document.querySelector('.guide-card')) return;
+// =========================================================
+// NAVIGASI BAGIAN PANDUAN
+// =========================================================
+const BAGIAN_AWAL = 'mulai';
 
-    const guideBlocks = document.querySelectorAll(
-        'main.container > div:first-child, #globalOsBar, #realCaseCmdGenerator, .guide-card'
-    );
-    guideBlocks.forEach((el, idx) => {
-        el.classList.add('scroll-reveal-init');
-        if (idx < 4) {
-            el.style.transitionDelay = `${idx * 75}ms`;
-        }
+function bagianDariHash() {
+    let id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { id = ''; }
+    const target = id ? document.getElementById(id) : null;
+    const bagian = target ? target.closest('.bagian-panduan') : null;
+    return { bagian: bagian ? bagian.id : BAGIAN_AWAL, target: bagian ? target : null };
+}
+
+function tampilkanBagian(id) {
+    const tata = document.getElementById('panduanTata');
+    if (!tata) return;
+    const semua = tata.classList.contains('tampil-semua');
+    const gerak = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('.bagian-panduan').forEach(b => {
+        if (semua || b.id === id) {
+            const baru = b.hasAttribute('hidden');
+            b.removeAttribute('hidden');
+            if (baru && !semua && gerak) b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+        } else b.setAttribute('hidden', 'until-found');
     });
+    document.querySelectorAll('.isi-panduan a[data-bagian]').forEach(a => {
+        if (a.dataset.bagian === id) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+    });
+    tata.dataset.bagian = id;
+    // Bagian awal tidak berisi perintah per OS, jadi pemilihnya disembunyikan
+    const barOs = document.getElementById('globalOsBar');
+    if (barOs) barOs.hidden = id === BAGIAN_AWAL && !semua;
+    geserChipAktif();
+}
 
-    const cardObs = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('scroll-reveal-visible');
-                cardObs.unobserve(entry.target);
-            }
-        });
-    }, { threshold: 0.1, rootMargin: '0px 0px -24px 0px' });
+// Di HP daftar isi jadi baris chip yang digeser; chip aktif harus kelihatan
+function geserChipAktif() {
+    const nav = document.querySelector('.isi-panduan');
+    const aktif = nav && nav.querySelector('a[aria-current]');
+    if (!aktif || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft += aktif.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16;
+}
 
-    document.querySelectorAll('.scroll-reveal-init').forEach(el => cardObs.observe(el));
+function gulirKe(el) {
+    if (!el) return;
+    const halus = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: halus ? 'smooth' : 'auto', block: 'start' });
+}
 
-    const magicTable = document.querySelector('.magic-table');
-    if (magicTable) {
-        const rows = magicTable.querySelectorAll('tbody tr');
-        rows.forEach((r, idx) => {
-            r.classList.add('magic-row-init');
-            r.style.transitionDelay = `${idx * 65}ms`;
-        });
+function pindahKeBagian(id) {
+    if (location.hash !== `#${id}`) history.pushState(null, '', `#${id}`);
+    tampilkanBagian(id);
+    const tata = document.getElementById('panduanTata');
+    const semua = tata && tata.classList.contains('tampil-semua');
+    gulirKe(semua ? document.getElementById(id) : document.querySelector('.isi-bagian'));
+    const judul = document.getElementById(`judul-${id}`);
+    if (judul) judul.focus({ preventScroll: true });
+}
 
-        const tableObs = new IntersectionObserver((entries) => {
-            if (entries[0].isIntersecting) {
-                rows.forEach(r => r.classList.add('magic-row-visible'));
-                tableObs.disconnect();
-            }
-        }, { threshold: 0.2 });
+function sinkronDariHash() {
+    const { bagian, target } = bagianDariHash();
+    tampilkanBagian(bagian);
+    if (target) gulirKe(target);
+}
 
-        tableObs.observe(magicTable);
+function aturTampilSemua(ya) {
+    const tata = document.getElementById('panduanTata');
+    const tombol = document.getElementById('tombolSemuaBagian');
+    if (!tata || !tombol) return;
+    tata.classList.toggle('tampil-semua', ya);
+    tombol.setAttribute('aria-pressed', String(ya));
+    tampilkanBagian(tata.dataset.bagian || BAGIAN_AWAL);
+}
+
+function initNavigasiPanduan() {
+    if (!document.getElementById('panduanTata')) return;
+    document.addEventListener('click', e => {
+        const link = e.target.closest('a[data-bagian]');
+        if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        pindahKeBagian(link.dataset.bagian);
+    });
+    window.addEventListener('popstate', sinkronDariHash);
+    window.addEventListener('hashchange', sinkronDariHash);
+    // Ctrl+F menemukan teks di bagian tersembunyi: browser membuka bagiannya, kita samakan daftar isi
+    document.addEventListener('beforematch', e => {
+        const bagian = e.target.closest('.bagian-panduan');
+        if (!bagian) return;
+        history.replaceState(null, '', `#${bagian.id}`);
+        tampilkanBagian(bagian.id);
+    });
+    const tombol = document.getElementById('tombolSemuaBagian');
+    if (tombol) {
+        tombol.hidden = false;
+        tombol.addEventListener('click', () => aturTampilSemua(tombol.getAttribute('aria-pressed') !== 'true'));
     }
+    sinkronDariHash();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    initNavigasiPanduan();
     initGuideCommandGenerator();
-    initGuidePageAnimations();
     iosChecklistMuat();
     iosWizardTampilkan();
 });

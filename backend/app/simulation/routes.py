@@ -42,6 +42,17 @@ def periksa(sid):
     return sukses(service.periksa(sid, body.get("file_id"), body.get("tool")))
 
 
+@bp.post("/session/<sid>/ask")
+def tanya(sid):
+    body = ambil_json()
+    return sukses(service.tanya(sid, body.get("scenario_id"), body.get("person_id"), body.get("choice")))
+
+
+@bp.post("/session/<sid>/preview")
+def coba_buka(sid):
+    return sukses(service.coba_buka(sid, ambil_json().get("file_id")))
+
+
 @bp.post("/session/<sid>/decide")
 def putuskan(sid):
     body = ambil_json()

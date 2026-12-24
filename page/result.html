@@ -1,112 +1,88 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Evaluasi Akhir — FileMate</title>
-    <link rel="stylesheet" href="../tampilan/css/base.css?v=6">
-    <link rel="stylesheet" href="../tampilan/css/components.css?v=6">
-    <link rel="stylesheet" href="../tampilan/css/pages.css?v=6">
+    <script>try{var t=localStorage.getItem('filemate_theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+    <title>Hasil simulasi — FileMate</title>
+    <link rel="icon" type="image/png" href="../tampilan/aset/logo/logo-transparency.png">
+    <link rel="stylesheet" href="../tampilan/css/base.css?v=14">
+    <link rel="stylesheet" href="../tampilan/css/components.css?v=16">
+    <link rel="stylesheet" href="../tampilan/css/pages.css?v=35">
 </head>
 <body>
 
-    <nav class="navbar">
-        <a href="dashboard.html" class="filemate-logo" aria-label="FileMate — Safe Download Advisor">
-            <img src="../image/filemate_dark.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-dark">
-            <img src="../image/filemate-light.png" alt="FileMate — Safe Download Advisor" class="logo-img logo-img-light">
+    <nav class="navbar" aria-label="Navigasi utama">
+        <a href="index.html" class="filemate-logo" aria-label="FileMate, Safe Download Advisor. Ke beranda">
+            <img src="../tampilan/aset/logo/logo-transparency.png" alt="" class="logo-img" width="149" height="178">
+            <span class="logo-teks" aria-hidden="true"><span class="logo-nama">File<span>Mate</span></span><span class="logo-sub">Safe Download Advisor</span></span>
         </a>
         <div class="nav-actions">
-            <a href="index.html" class="btn btn-ghost btn-sm">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                Scanner Beranda
-            </a>
-            <a href="guide.html" class="btn btn-ghost btn-sm">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                Panduan
-            </a>
-            <button class="btn btn-ghost btn-sm" onclick="openTeamCredits()">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                Tim Satgas
-            </button>
-            <button class="btn btn-ghost btn-sm" id="themeToggle" onclick="toggleTheme()">Light</button>
+            <a href="index.html" class="nav-link">Beranda</a>
+            <a href="play.html" class="nav-link">Lab Simulasi</a>
+            <a href="guide.html" class="nav-link">Panduan</a>
+            <button type="button" class="nav-link" onclick="openTeamCredits()">Tim Satgas</button>
+            <button type="button" class="tombol-tema" id="themeToggle" onclick="toggleTheme()">Terang</button>
         </div>
     </nav>
 
-    <main class="container" style="max-width: 780px;">
-        <div class="panel" style="text-align: center;">
-            <span style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Laporan Evaluasi Sesi Simulasi</span>
-            <h1 id="displayScore" class="mono" style="font-size: 3.2rem; color: var(--accent); margin: 8px 0;">100 / 100</h1>
-            <div id="riskCategoryBadge" style="margin-bottom: 18px; font-size: 0.95rem;"></div>
+    <main class="container hasil">
+        <h1>Hasil simulasimu</h1>
+        <p id="hasilPesan" hidden></p>
 
-            <!-- Status penyimpanan skor -->
-            <div style="background: var(--safe-soft); border: 1px solid var(--safe); padding: 14px 18px; border-radius: 10px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; text-align: left;">
-                <div>
-                    <div style="font-size: 0.86rem; font-weight: 700; color: var(--safe); display: flex; align-items: center; gap: 6px;">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span id="saveStatusText">Memuat hasil dari server...</span>
-                    </div>
-                    <span style="font-size: 0.78rem; color: var(--text-secondary);">Bantu Tim Satgas mengembangkan aplikasi ini dengan memberikan masukan singkatmu.</span>
-                </div>
-                <button type="button" id="btnOpenFeedback" class="btn btn-primary btn-sm" onclick="openFeedbackModalManual()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                    Beri Saran &amp; Masukan
-                </button>
-            </div>
+        <div class="hasil-grid">
+            <section class="hasil-kartu hasil-utama" aria-label="Skor">
+                <p class="hasil-skor" id="displayScore">… / 100</p>
+                <p class="hasil-label" id="riskCategoryBadge" hidden></p>
+                <p class="hasil-waktu" id="hasilWaktu"></p>
+                <p class="hasil-simpan" id="saveStatusText" role="status">Memuat hasil dari server...</p>
+            </section>
 
-            <!-- Diagnosis -->
-            <div style="text-align: left; background: var(--bg-subtle); padding: 18px; border-radius: 10px; border: 1px solid var(--border-color); margin-bottom: 18px;">
-                <h3 style="font-size: 0.96rem; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                    Diagnosis Ketelitianmu:
-                </h3>
-                <p id="diagnosisText" style="font-size: 0.88rem; color: var(--text-secondary);"></p>
-            </div>
+            <section class="hasil-kartu hasil-latih" id="hasilTerlemah" aria-labelledby="judulLatih" hidden>
+                <h2 id="judulLatih">Kebiasaan yang perlu dilatih</h2>
+                <div id="weakestRule"></div>
+            </section>
 
-            <!-- Riwayat tindakan -->
-            <div style="text-align: left; margin-bottom: 22px;">
-                <h3 style="font-size: 0.95rem; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
-                    Rincian Keputusanmu pada Sesi Ini:
-                </h3>
-                <div id="historyReviewList" style="display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto;"></div>
-            </div>
+            <section class="hasil-kartu hasil-tanda" id="hasilKasus" aria-labelledby="judulTabel" hidden>
+                <h2 id="judulTabel">Tanda yang kamu cek</h2>
+                <table class="tabel-tanda" id="tabelTanda" aria-labelledby="judulTabel">
+                    <thead><tr><th scope="col"><span class="sr-only">Kasus</span></th><th scope="col">Sumber</th><th scope="col">Jenis file</th><th scope="col">Kode file</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <p class="hasil-ket">Tidak berlaku: bukan tanda di kasus itu.</p>
+            </section>
 
-            <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
-                <a href="index.html" class="btn btn-primary">
-                    &larr; Lihat Papan Peringkat di Beranda
-                </a>
-                <button type="button" class="btn btn-ghost" onclick="confirmRestartSimulation('play.html')">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                    Main Lagi (Soal Diacak)
-                </button>
-                <a href="guide.html" class="btn btn-ghost">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                    Pelajari Panduan CLI &rarr;
-                </a>
-            </div>
+            <details class="hasil-kartu hasil-rincian" id="hasilRincian" open hidden>
+                <summary>Rincian keputusan</summary>
+                <div id="historyReviewList"></div>
+            </details>
+        </div>
+
+        <div class="hasil-aksi">
+            <button type="button" id="btnOpenFeedback" class="btn btn-ghost" onclick="openFeedbackModalManual()">Beri masukan</button>
+            <button type="button" id="btnMainLagi" class="btn btn-primary" onclick="confirmRestartSimulation('play.html')">Main lagi</button>
         </div>
     </main>
 
-    <!-- Modal credits dan feedback -->
+    <!-- MODAL CREDITS & FEEDBACK -->
     <div class="modal-backdrop" id="modalBackdrop">
-        <div class="modal-card" id="modalCard">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
-                <h3 id="modalTitle" style="font-size: 1.05rem;"></h3>
-                <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button>
+        <div class="modal-card" id="modalCard" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-kepala">
+                <h3 id="modalTitle"></h3>
+                <button type="button" class="tombol-tutup" onclick="closeModal()" aria-label="Tutup"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <div id="modalContent"></div>
         </div>
     </div>
 
     <footer class="site-footer">
-        Dikembangkan oleh <strong>Tim Satgas Salah Download - Polibatam</strong> &bull; 
-        <a href="javascript:void(0)" onclick="openTeamCredits()" style="color: var(--accent); text-decoration: none; font-weight: 600;">Lihat Profil Tim Pengembang</a>
+        <span>Dikembangkan oleh Tim Satgas Salah Download · Polibatam</span>
+        <button type="button" class="link-tim" onclick="openTeamCredits()">Lihat profil tim</button>
     </footer>
 
-    <script src="../tampilan/js/team_data.js?v=1"></script>
+    <script src="../tampilan/js/team_data.js?v=2"></script>
     <script src="../tampilan/js/api.js?v=9"></script>
-    <script src="../tampilan/js/common.js?v=12"></script>
-    <script src="../tampilan/js/result.js?v=11"></script>
-    <script src="../tampilan/js/admin.js?v=15"></script>
+    <script src="../tampilan/js/common.js?v=18"></script>
+    <script src="../tampilan/js/result.js?v=17"></script>
 </body>
 </html>

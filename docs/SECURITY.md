@@ -178,7 +178,7 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 | K-02 | **Tinggi** | Ditutup | `tampilan/js/scenario_data.js` (kini `team_data.js`) pernah memuat `SCENARIO_BANK` lengkap dengan kunci jawaban. | Sudah: `SCENARIO_BANK` dihapus dari browser; `game.js` memakai `/api/session/*` (S-01). |
 | K-03 | **Tinggi** | Ditutup | `/api/submit-score` & `/api/submit-feedback` pernah menerima skor dari browser. | Sudah: kedua endpoint dihapus; skor hanya lewat `/api/session/<sid>/save` (S-02). |
 | K-04 | Sedang | Ditutup | `payloadStatus` membocorkan jawaban. | Sekarang hanya dikirim lewat `/inspect` (X-Ray, per file) dan `/decide`. |
-| K-05 | Sedang | Ditutup | Di balik Nginx, `remote_addr` selalu IP proxy. | Sudah: ProxyFix + `PROXY_COUNT` (`__init__.py`), panduan di `NGINX_KEAMANAN_ADMIN.md`. |
+| K-05 | Sedang | Ditutup | Di balik Nginx, `remote_addr` selalu IP proxy. | Sudah: ProxyFix + `PROXY_COUNT` (`__init__.py`), langkah server ada di panduan Nginx tim (dibagikan langsung, tidak di repo). |
 | K-06 | Sedang | Ditutup | Leaderboard & feedback pernah disalin ke `localStorage`. | Sudah: frontend hanya memakai server; `api.js` membersihkan key lama. |
 | K-07 | Rendah | Terbuka | Belum ada Content-Security-Policy. | Tambahkan CSP setelah inline script/style dipindah ke file. |
 | K-08 | Rendah | Diterima | Sesi simulasi & batas kiriman disimpan di memori → hilang saat restart, tidak bisa >1 worker. | Gunicorn `-w 1 --threads N`. |
@@ -194,7 +194,7 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - [ ] `ADMIN_PASSWORD_HASH` diisi lewat `python backend/atur_password_admin.py` (min. 8 karakter) dan `.env` yang sama disalin ke setiap server
 - [ ] Password admin dibuat ulang di server (segera setelah server jalan, sebelum link disebar)
 - [ ] `COOKIE_SECURE=1` dan situs memakai HTTPS
-- [ ] `PROXY_COUNT` sesuai jumlah proxy tepercaya (lihat `NGINX_KEAMANAN_ADMIN.md`)
+- [ ] `PROXY_COUNT` sesuai jumlah proxy tepercaya (lihat panduan Nginx tim)
 - [ ] `SUBMIT_BATAS_PER_IP` disesuaikan untuk sesi user testing (K-09)
 - [ ] `SERVE_STATIC=0` bila Nginx yang menyajikan frontend
 - [ ] `FLASK_DEBUG` tidak diset
