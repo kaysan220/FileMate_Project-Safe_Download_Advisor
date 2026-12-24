@@ -1,6 +1,28 @@
 # TODO backend untuk Kaysan
 
-UI Simulasi sekarang mengikuti Figma (fileKey `CnaIBPrpURLRXQOYuRdkZV`, catatan kode di frame 55:608). Backend belum diubah sama sekali. Di bawah ini daftar data yang masih kurang, dengan contoh request dan response.
+UI Simulasi sekarang mengikuti Figma (fileKey `CnaIBPrpURLRXQOYuRdkZV`, catatan kode di frame 55:608). Di bawah ini daftar data yang masih kurang, dengan contoh request dan response.
+
+**Status backend:**
+- Backend sempat diubah di awal redesign (commit `2ca26d6` sampai `3011183`, 20–22 Desember 2026): aturan risiko file, `ask`, `preview`, dan kunci jawaban pindah ke server. Rinciannya ada di [RANGKUMAN-PERUBAHAN.md](RANGKUMAN-PERUBAHAN.md) bagian 7.
+- Sejak `3011183` sampai akhir fase UI (commit `7e32e8f`), backend tidak diubah lagi. Semua item di bawah belum dikerjakan.
+
+**Dokumen terkait:**
+- Teks dan data skenario dikerjakan bareng Rohit: [TODO-data-rohit.md](TODO-data-rohit.md) (terutama item 1, yang berisi usulan nama field).
+- Alur PR dan siapa menunggu apa: [ALUR-INTEGRASI.md](ALUR-INTEGRASI.md).
+- Kebutuhan server: [TODO-server-yazid.md](TODO-server-yazid.md).
+- Sebelum PR redesign, `main` perlu disatukan dulu ke `Fardan--Frontend`, karena commit "Merapikan code" (19-12-2026) menyentuh file backend yang sama (ALUR-INTEGRASI langkah 2a). Konflik di `backend/app/simulation/` dan `calculator.py` sebaiknya diselesaikan bareng Fardan.
+
+Urutan pengerjaan yang disarankan:
+
+| Item | Isi | Mengubah skor? | Prioritas |
+| --- | --- | --- | --- |
+| 12 | Error 500 saat mulai sesi tidak tercatat di log | Tidak | Tinggi |
+| 1 | Aksi `report` | Tidak | Tinggi |
+| 3, 4 | `filemate` dan `real_name` di pembahasan kasus | Tidak | Sedang |
+| 5 | `counts` di `/result` | Tidak | Sedang |
+| 2 | `leave` untuk keluar lebih awal | Ya, perlu persetujuan tim | Sedang |
+| 7, 8, 10 | Teks dan data ke `skenario.json` (bersama Rohit) | Tidak | Rendah |
+| 9 | Hapus `dashboard-stats` | Tidak | Rendah |
 
 - Semua respons tetap memakai pembungkus yang sudah ada: `{"status": "ok", "data": {...}}`. Di contoh di bawah, cuma isi `data` yang ditulis.
 - `sid` = id sesi dari `POST /api/session/start`.
@@ -154,7 +176,7 @@ GET /api/session/<sid>/result
 
 **Layar:** 8 Hasil.
 
-## 6. Label hasil (tanpa perubahan backend)
+## 6. Label hasil dan papan peringkat (tanpa perubahan backend)
 
 `risk_category` di `/result` tetap seperti sekarang. UI yang menerjemahkan labelnya:
 
@@ -166,15 +188,20 @@ GET /api/session/<sid>/result
 
 Sudah dipakai di UI (`LABEL_HASIL` di `result.js`): label tampil sebagai "Kebiasaan amanmu: Baik", "Perlu latihan", atau "Rawan".
 
-**Layar:** 8 Hasil.
+Label yang sama sekarang juga dipakai di papan peringkat Beranda. Kolomnya bernama "Kebiasaan aman", dan terjemahannya ada di `LABEL_RISIKO` di `leaderboard.js`.
+
+`leaderboard.js` masih punya cadangan: kalau `risk` kosong, kategori ditebak dari skor (>80 Baik, >50 Perlu latihan, sisanya Rawan). `/api/leaderboard` sudah selalu mengirim `risk`, jadi cadangan ini bisa dihapus kalau kolom `kategori_risiko` dipastikan tidak pernah kosong.
+
+**Layar:** 8 Hasil, papan peringkat di Beranda.
 
 ## 7. Teks sementara yang nanti pindah ke `data/skenario.json`
 
 Semua teks Figma yang belum ada di `skenario.json` sementara dikumpulkan di `tampilan/js/data_tampilan_sementara.js`. File itu diberi tanda "SEMENTARA — pindah ke skenario.json". Isinya:
-- layar nama;
-- prolog P1–P5;
-- peta: nama tempat, jam, tugas, gelembung benda;
-- dialog keluar;
+- layar nama dan teks tombol suara;
+- prolog P1–P6: kamar, alarm dengan Tunda/Matikan, jadwal, jembatan jam 06.50→08.10, notifikasi;
+- peta: nama tempat, jam, tugas, gelembung benda, petunjuk awal;
+- dialog keluar kasus, keluar simulasi, dan mulai ulang;
+- layar "putar HP";
 - aplikasi kantor: kontak, pesan, telepon, isi dokumen, balasan IT, pesan akibat;
 - teks penutup kasus.
 
@@ -194,6 +221,22 @@ Isi dokumen harus ada untuk semua file, termasuk jebakan. Kalau cuma file aman y
 
 **Dikerjakan setelah UI disetujui.** Ini ikut menyangkut Rohit, karena dia yang pegang skenario.
 
+**Diperbarui mengikuti usulan di [TODO-data-rohit.md](TODO-data-rohit.md) item 1.** Contoh di atas cuma gambaran awal. Usulan yang dipakai sekarang:
+- Isi kasus masuk ke field baru di `workspace`: `tempat` (dengan `benda[].id`), `bukuKontak`, `pesanKantor`, `telepon`, `balasanLapor`, `akibat`, `penutup`, dan field per kasus lainnya.
+- Isi dokumen pindah ke tiap file sebagai `isi`, dengan key ID file, bukan lagi `shownName`. Field ini publik, jadi kelima file Kantor wajib punya `isi`.
+- Teks yang baru boleh muncul setelah keputusan masuk ke `workspace.setelahKeputusan`. Contohnya `rinaPeringatan` dan `rinaMakasih` di Halte. Yang perlu dikerjakan:
+  - tambahkan `setelahKeputusan` ke `FIELD_RAHASIA_WORKSPACE`;
+  - kirim isinya di respons `decide` (dan `leave`, item 2) untuk file yang terkait.
+
+  Sekarang `rinaPeringatan` sudah ada di browser sejak halaman dimuat, jadi sebenarnya membocorkan jawaban.
+- Teks umum (layar nama, prolog, dialog) diusulkan masuk key `umum` di level atas `skenario.json`. Dua tempat akan error, karena keduanya menganggap semua key adalah daftar skenario:
+  - `ringkasan_bank()`, yang memakai `bank.items()`;
+  - `test_sinkron_frontend.py` di baris sekitar 270 dan 316, yang memakai `bank.values()`.
+
+  Keduanya perlu dibatasi ke key di `KATEGORI`. Pilihan lainnya file terpisah `data/teks_umum.json`. Ini keputusan tim.
+- `umum` perlu dikirim ke browser, misalnya ikut di respons `start` atau lewat endpoint baca-saja. Bentuknya disepakati dengan Fardan.
+- Nama field final ditulis Rohit di dokumennya setelah disepakati. Item ini mengikuti dokumen itu.
+
 ## 8. Jam yang belum cocok dengan Figma
 
 | Kasus | `workspace.waktu` sekarang | Figma |
@@ -209,6 +252,7 @@ Karena ini, jam di HUD berubah begitu kasus Kamar dibuka.
 ## 9. Endpoint yang tidak dipakai lagi
 
 - `GET /api/dashboard-stats`: `dashboard.js` sudah dihapus, dan `dashboard.html` cuma redirect ke beranda. Kalau endpoint ini dihapus, tes `test_dashboard_stats_sesuai_dashboard_js` juga perlu dihapus.
+- `STATIC_DIRS` di `config.py` masih memuat `"image"`, padahal folder `image/` sudah pindah ke `tampilan/aset/logo/`. Tidak berbahaya, tapi bisa dirapikan. Dicatat juga di [TODO-server-yazid.md](TODO-server-yazid.md) item 3.
 
 ## 10. Data Kamar yang belum cocok dengan Figma (untuk Rohit)
 
@@ -218,7 +262,7 @@ Karena ini, jam di HUD berubah begitu kasus Kamar dibuka.
 | Harga EditVideo Pro | Rp99.000 per tahun | Rp99 rb/bulan |
 | Jam | Sabtu, 21.30 | Senin, 22.40 (lihat item 8) |
 
-UI menampilkan apa adanya dari `skenario.json`, jadi cukup diganti di data.
+UI menampilkan apa adanya dari `skenario.json`, jadi cukup diganti di data. Item ini juga tercatat di [TODO-data-rohit.md](TODO-data-rohit.md) item 7.
 
 Catatan lain di Kamar, tanpa perubahan backend:
 - "Langganan" (pop-up editor dan kartu Pro di situs) memakai `decide` `delete` untuk pemasang Pro yang diunduh dari luar situs resmi, sesuai catatan di item 1. Tidak ada form pembayaran. File gratis tetap diputuskan pemain.
@@ -242,3 +286,25 @@ Bagian UI berikut sengaja memakai jalan pintas supaya alurnya bisa dimainkan sek
 | Teks tampilan Figma disimpan di browser | `data_tampilan_sementara.js` | `workspace` di `skenario.json` (item 7) |
 
 Cari penanda "CONTOH — menunggu backend item #" di `tampilan/js/` untuk menemukan semua data contoh.
+
+## 12. Error 500 saat mulai sesi tidak tercatat di log
+
+**Yang terjadi:** saat uji UI, `POST /api/session/start` beberapa kali membalas 500 "Terjadi kesalahan di server." setelah puluhan sesi uji berturut-turut di server yang sama. Setelah server dijalankan ulang, error itu tidak muncul lagi, walaupun semua uji diulang dengan urutan yang sama.
+
+**Masalahnya:** `server.log` (stdout dan stderr dari `python backend/wsgi.py`) tidak berisi traceback, jadi penyebabnya belum diketahui. Yang sudah dipastikan dari kode:
+- Batas `MAKS_SESI_AKTIF` (500) membalas 503, bukan 500. Jadi kemungkinan bukan dari situ.
+- Handler `errorhandler(500)` di `app/__init__.py` memanggil `app.logger.exception`, tapi hasilnya tidak terlihat di log.
+
+**Usulan:**
+1. Pastikan error server benar-benar tertulis ke log saat debug mati, misalnya dengan `logging.basicConfig` di `wsgi.py` atau handler file di `create_app`.
+2. Coba ulangi dengan puluhan sesi `start` → `finish` berturut-turut tanpa restart.
+
+**Layar:** layar nama (tombol "Mulai hari" menampilkan pesan error dari server).
+
+## 13. Dari fase UX polish: sudah memakai endpoint yang ada
+
+Tidak ada endpoint baru yang dibutuhkan untuk bagian ini. Dicatat supaya tidak ikut diubah:
+- **Layar nama:** pratinjau nomor peserta memakai `GET /api/session/next-participant`.
+- **Halaman hasil:** baris "Tercatat sebagai peserta-0xx" memakai `participant_code` dari `/result` dan `/save`. Tombol "Masukan terkirim" memakai `feedback_sent` dari `/result`.
+- **Proses FileMate Check** (status langkah dan progress bar) murni di browser. File tidak dikirim ke server.
+- **Suara simulasi** murni di browser (`suara.js`). File suaranya nanti ditaruh di `tampilan/aset/suara/` dan dicatat di `CREDITS.md`.
