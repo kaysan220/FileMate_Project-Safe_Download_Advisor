@@ -10,7 +10,7 @@ KATEGORI = ("FATIGUE", "SPOOFING", "HASH")
 # Data rahasia tidak ikut dikirim saat sesi dimulai.
 FIELD_RAHASIA_FILE = ("isMalware", "payloadStatus", "fakta")
 FIELD_RAHASIA_SKENARIO = ("hintText", "goodEnding", "badEnding", "lessonTitle", "lessonBody", "realLifeTip")
-FIELD_RAHASIA_WORKSPACE = ("filePenipu", "fileAsli", "kasusNyata")
+FIELD_RAHASIA_WORKSPACE = ("filePenipu", "fileAsli", "kasusNyata", "setelahKeputusan")
 FIELD_BUKTI_FILE = ("realName", "realExt", "fakeExt", "mime", "jenis", "magicBytes", "perm", "hash", "expectedHash")
 
 def muat_bank():
