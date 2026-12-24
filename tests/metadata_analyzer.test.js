@@ -306,7 +306,7 @@ test('integrates bounded SHA-256, metadata, and threat results into the file sca
     assert.equal(elements.vtLookupBtn.attributes['aria-disabled'], undefined);
     assert.equal(elements.vtReputationLookupBtn.disabled, false);
     assert.equal(elements.copyHashBtn.disabled, false);
-    assert.match(elements.liveRiskAssessment.children[0].children[0].textContent, /Penilaian risiko: UNKNOWN/);
+    assert.equal(elements.liveRiskAssessment.children[0].children[0].textContent, 'UNKNOWN');
 
     let resolveStaleHeader;
     const staleScan = scanContext.handleLiveFile({

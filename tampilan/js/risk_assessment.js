@@ -261,12 +261,26 @@ function assessFileRisk(localInput = {}, externalReputation = null) {
         analysisStatus = 'partial';
     }
 
+    // Browser mode never verifies Authenticode trust, so a present certificate table is incomplete coverage.
+    const signatureUnverified = analyzerResults.some(result => result
+        && result.certificate
+        && result.certificate.status === 'present_unverified');
+    if (signatureUnverified && analysisStatus === 'completed') {
+        analysisStatus = 'partial';
+    }
+
     const reputation = riskNormalizeReputation(externalReputation);
     const localScore = riskScoreFindings(collected.findings);
     const reasons = [];
     const localMeetsThreshold = localScore.score >= RISK_ASSESSMENT_LIMITS.suspiciousScoreThreshold;
     const maliciousCount = reputation.counts ? reputation.counts.malicious : 0;
     const suspiciousCount = reputation.counts ? reputation.counts.suspicious : 0;
+    const reputationEngineCount = reputation.counts
+        ? reputation.counts.harmless + reputation.counts.undetected
+        : 0;
+    const reputationClean = reputation.status === 'available'
+        && reputation.verdict === 'no_detections'
+        && reputationEngineCount > 0;
     let category = 'unknown';
 
     if (reputation.status === 'available' && maliciousCount >= 5) {
@@ -287,7 +301,7 @@ function assessFileRisk(localInput = {}, externalReputation = null) {
         });
     } else if (localMeetsThreshold) {
         category = 'suspicious';
-    } else if (collected.findings.length || analysisStatus !== 'completed') {
+    } else if (collected.findings.length || analysisStatus !== 'completed' || !reputationClean) {
         category = 'unknown';
     } else {
         category = 'safe';
@@ -306,7 +320,9 @@ function assessFileRisk(localInput = {}, externalReputation = null) {
         riskAppendReason(reasons, {
             code: 'virustotal_no_detections',
             source: 'virustotal',
-            message: 'Laporan VirusTotal tidak menunjukkan deteksi malicious atau suspicious; ini bukan bukti file aman dan tidak menghapus temuan lokal.'
+            message: reputationEngineCount > 0
+                ? `Laporan VirusTotal tidak menunjukkan deteksi malicious atau suspicious dari ${reputationEngineCount} engine yang memberikan hasil; ini hanya salah satu bukti, bukan jaminan file aman, dan tidak menghapus temuan lokal.`
+                : 'Laporan VirusTotal tidak menunjukkan deteksi, tetapi tidak ada engine yang memberikan hasil; hasil ini belum menjadi bukti keamanan.'
         });
     } else if (['not_found', 'unavailable', 'error', 'pending'].includes(reputation.status)) {
         riskAppendReason(reasons, {
@@ -320,11 +336,25 @@ function assessFileRisk(localInput = {}, externalReputation = null) {
         });
     }
 
+    if (signatureUnverified) {
+        riskAppendReason(reasons, {
+            code: 'digital_signature_unverified',
+            source: 'coverage',
+            message: 'Certificate Table ditemukan, tetapi tanda tangan digital belum diverifikasi; keberadaan tabel sertifikat bukan bukti tanda tangan valid.'
+        });
+    }
+
     if (category === 'safe') {
         riskAppendReason(reasons, {
-            code: 'local_checks_completed_without_indicators',
-            source: 'local',
-            message: 'Pemeriksaan indikator lokal yang didukung selesai tanpa temuan; ini bukan bukti keamanan mutlak.'
+            code: 'local_and_reputation_clean',
+            source: 'coverage',
+            message: `Analisis lokal selesai tanpa temuan dan VirusTotal tidak menunjukkan deteksi dari ${reputationEngineCount} engine; ini mengurangi risiko, tetapi bukan jaminan mutlak.`
+        });
+    } else if (category === 'unknown' && analysisStatus === 'completed' && !collected.findings.length) {
+        riskAppendReason(reasons, {
+            code: 'local_clean_without_reputation',
+            source: 'coverage',
+            message: 'Analisis lokal selesai tanpa temuan, tetapi struktur PE yang valid atau metadata tidak membuktikan file aman. Diperlukan reputasi VirusTotal dengan 0 deteksi dari minimal satu engine.'
         });
     } else if (category === 'unknown' && analysisStatus !== 'completed' && !collected.findings.length) {
         riskAppendReason(reasons, {

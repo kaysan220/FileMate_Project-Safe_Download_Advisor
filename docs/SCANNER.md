@@ -27,11 +27,22 @@ Format lain atau struktur yang tidak valid dapat menghasilkan `unknown`, `partia
 
 ## Hasil scanner dan penilaian risiko
 
-Hasil UI memisahkan:
+Tampilan utama hanya menampilkan tiga bagian: **Reputasi VirusTotal**, **Analisis Lokal**, dan
+**Penilaian Akhir**. Label yang ditampilkan: `safe` sebagai `SAFE/LOW RISK`, `suspicious` sebagai
+`SUSPICIOUS`, `malicious` sebagai `DANGEROUS`, dan `unknown` sebagai `UNKNOWN`; status analisis
+lokal `completed`, `partial`, `unsupported`, atau `error` ditampilkan sebagai `COMPLETED`,
+`PARTIAL`, `UNSUPPORTED`, atau `ERROR`. Saat file masih dibaca, Analisis Lokal menampilkan
+“Sedang diperiksa”. Data teknis berikut tetap tersedia di bagian **Detail Teknis Pemeriksaan** yang
+dapat dibuka dan ditutup:
 
-- **Identifikasi:** `detected_type` berasal dari signature yang dikenali; `extensionMatch`
+- **Identifikasi file dan hash:** `detected_type` berasal dari signature yang dikenali; `extensionMatch`
   membedakan `match`, `compatible`, `mismatch`, dan `unknown`. Signature yang cocok dengan
   ekstensi tidak membuktikan isi file aman atau valid sepenuhnya.
+- **Struktur PE dan section:** header, section, anomali struktur, dan error parser PE.
+- **Import table dan library:** status import, jumlah library dan symbol, serta contoh symbol per library.
+- **Digital signature dan status verifikasinya.**
+- **Static indicators:** temuan dari analyzer statis, beserta finding, alasan, evidence, severity, dan confidence.
+- **Detail hasil VirusTotal:** status, verdict, jumlah engine per kategori, kode error, waktu cek, dan tautan laporan.
 - **Analyzer lokal:** status `completed`, `partial`, `unsupported`, atau `error`, beserta finding,
   alasan, evidence, severity, dan confidence.
 - **SHA-256:** dihitung dari byte file pilihan pengguna dengan implementasi SHA-256 streaming di browser (dibaca per chunk 1 MiB; tidak memerlukan Web Crypto).
@@ -41,8 +52,14 @@ Hasil UI memisahkan:
 - **Reputasi VirusTotal:** status terpisah (`not_requested`, `pending`, `available`, `not_found`,
   `unavailable`, atau `error`) dan hanya diminta setelah tindakan eksplisit pengguna.
 - **Keputusan risiko:** `safe`, `suspicious`, `malicious`, atau `unknown`, dengan alasan yang dapat
-  ditinjau. `safe` berarti tidak ada indikasi dalam cakupan pemeriksaan yang selesai, bukan
-  “terbukti aman”. Cakupan terbatas dan hasil tidak diketahui tidak dinaikkan menjadi `safe`.
+  ditinjau. `safe` (SAFE/LOW RISK) hanya diberikan jika analisis lokal `completed` tanpa temuan,
+  tidak ada Certificate Table yang belum diverifikasi, dan VirusTotal melaporkan 0 `malicious` dan
+  0 `suspicious` dengan minimal satu engine yang memberikan hasil. Struktur PE yang valid, VirusTotal
+  0/0 tanpa engine, atau keberadaan Certificate Table tidak membuktikan file aman. `malicious`
+  (DANGEROUS) diprioritaskan saat VirusTotal melaporkan minimal 5 deteksi malicious, walaupun cakupan
+  lokal belum lengkap. Cakupan lokal yang belum lengkap atau reputasi yang tidak tersedia menghasilkan
+  `unknown`, kecuali bukti lain sudah cukup untuk `suspicious` atau `malicious`. Alasan lengkap
+  penilaian juga ditampilkan di bagian ini.
 
 Analyzer menggunakan pembacaan dengan batas waktu dan batas byte per format. SHA-256 browser
 dibatasi **2 GiB**. Hash dihitung per chunk 1 MiB sehingga seluruh file tidak perlu dimuat sekaligus ke memori, tetapi tetap dibaca sampai selesai. Batas ini hanya berlaku untuk hash; analyzer tetap mengikuti batasnya masing-masing.

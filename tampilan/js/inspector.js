@@ -5,6 +5,7 @@ let lastScannedFileHashStatus = 'not_run';
 let lastScannedFileHashMessage = 'Pilih berkas untuk menghitung hash.';
 let currentRiskAnalyzers = [];
 let currentRiskAnalysisStatus = 'unsupported';
+let currentLocalAnalysisPending = false;
 let currentVirusTotalReputation = null;
 let currentRiskAssessment = null;
 let currentFileScanGeneration = 0;
@@ -331,6 +332,7 @@ async function inspectorHandleFileReadFailure(file, code, status, message, gener
     if (generation !== currentFileScanGeneration) return null;
     renderSha256Result(sha256Result);
     currentRiskAnalyzers = [];
+    currentLocalAnalysisPending = false;
     currentRiskAnalysisStatus = 'error';
     const riskAssessment = refreshLiveRiskAssessment();
     inspectorSetScanStatus(
@@ -866,6 +868,24 @@ function renderIdentificationResult(identification) {
     verdictEl.appendChild(box);
 }
 
+function createPECard() {
+    const card = document.createElement('div');
+    card.style.padding = '14px 16px';
+    card.style.borderRadius = '10px';
+    card.style.border = '1px solid var(--border-color)';
+    card.style.background = 'var(--bg-subtle)';
+    return card;
+}
+
+function appendPELine(card, text, tagName = 'p') {
+    const line = document.createElement(tagName);
+    line.textContent = text;
+    line.style.fontSize = '0.82rem';
+    line.style.color = 'var(--text-secondary)';
+    line.style.marginTop = '6px';
+    card.appendChild(line);
+}
+
 function renderPEAnalysis(analysis) {
     const panel = document.getElementById('livePEAnalysis');
     if (!panel) return;
@@ -873,11 +893,7 @@ function renderPEAnalysis(analysis) {
     panel.style.display = 'block';
     while (panel.firstChild) panel.removeChild(panel.firstChild);
 
-    const card = document.createElement('div');
-    card.style.padding = '14px 16px';
-    card.style.borderRadius = '10px';
-    card.style.border = '1px solid var(--border-color)';
-    card.style.background = 'var(--bg-subtle)';
+    const card = createPECard();
 
     const heading = document.createElement('strong');
     heading.textContent = `Analisis struktur PE — ${analysis.status.toUpperCase()}`;
@@ -885,14 +901,7 @@ function renderPEAnalysis(analysis) {
     heading.style.color = 'var(--accent)';
     card.appendChild(heading);
 
-    const appendLine = (text, tagName = 'p') => {
-        const line = document.createElement(tagName);
-        line.textContent = text;
-        line.style.fontSize = '0.82rem';
-        line.style.color = 'var(--text-secondary)';
-        line.style.marginTop = '6px';
-        card.appendChild(line);
-    };
+    const appendLine = (text, tagName) => appendPELine(card, text, tagName);
 
     appendLine('Pemeriksaan struktur dan import ini bukan verdict malware.');
     appendLine(`Status PE: ${analysis.peStatus}; byte dibaca: ${analysis.bytesRead}/${analysis.fileSizeBytes}.`);
@@ -917,17 +926,6 @@ function renderPEAnalysis(analysis) {
         }
     }
 
-    appendLine(
-        `Import Table: ${analysis.imports.status}; ${analysis.imports.libraries.length} library; ${analysis.imports.symbolCount} symbol.`
-    );
-    analysis.imports.libraries.slice(0, 10).forEach(library => {
-        const examples = library.symbols.length ? ` — ${library.symbols.slice(0, 5).join(', ')}` : '';
-        appendLine(`${library.name} (${library.symbolCount} symbol)${examples}`, 'div');
-    });
-    if (analysis.imports.libraries.length > 10) {
-        appendLine(`${analysis.imports.libraries.length - 10} library lain disembunyikan.`);
-    }
-
     if (analysis.anomalies.length) {
         appendLine(`Anomali struktur (${analysis.anomalies.length}) — tidak otomatis berarti malware:`, 'strong');
         analysis.anomalies.slice(0, 10).forEach(anomaly => {
@@ -939,6 +937,29 @@ function renderPEAnalysis(analysis) {
     }
 
     analysis.errors.forEach(error => appendLine(`${error.code}: ${error.message}`));
+    panel.appendChild(card);
+    renderPEImports(analysis);
+}
+
+function renderPEImports(analysis) {
+    const panel = document.getElementById('livePEImports');
+    if (!panel) return;
+
+    panel.style.display = 'block';
+    while (panel.firstChild) panel.removeChild(panel.firstChild);
+
+    const card = createPECard();
+    appendPELine(
+        card,
+        `Import Table: ${analysis.imports.status}; ${analysis.imports.libraries.length} library; ${analysis.imports.symbolCount} symbol.`
+    );
+    analysis.imports.libraries.slice(0, 10).forEach(library => {
+        const examples = library.symbols.length ? ` — ${library.symbols.slice(0, 5).join(', ')}` : '';
+        appendPELine(card, `${library.name} (${library.symbolCount} symbol)${examples}`, 'div');
+    });
+    if (analysis.imports.libraries.length > 10) {
+        appendPELine(card, `${analysis.imports.libraries.length - 10} library lain disembunyikan.`);
+    }
     panel.appendChild(card);
 }
 
@@ -1191,6 +1212,132 @@ function inspectorDescribeEvidence(evidence) {
         .join('; ') || 'Bukti terstruktur tersedia.';
 }
 
+const RISK_CATEGORY_LABELS = Object.freeze({
+    safe: 'SAFE/LOW RISK',
+    suspicious: 'SUSPICIOUS',
+    malicious: 'DANGEROUS',
+    unknown: 'UNKNOWN'
+});
+
+const LOCAL_ANALYSIS_LABELS = Object.freeze({
+    completed: 'COMPLETED',
+    partial: 'PARTIAL',
+    unsupported: 'UNSUPPORTED',
+    error: 'ERROR'
+});
+
+const LOCAL_ANALYSIS_EXPLANATIONS = Object.freeze({
+    completed: 'Semua pemeriksaan lokal yang tersedia untuk jenis file ini sudah selesai.',
+    partial: 'Sebagian pemeriksaan lokal selesai, tetapi ada bagian yang tidak dapat diperiksa sepenuhnya. Hasilnya belum lengkap.',
+    unsupported: 'Jenis file ini belum didukung pemeriksaan lokal, sehingga isi file tidak dapat dianalisis.',
+    error: 'Pemeriksaan lokal mengalami kesalahan, sehingga hasilnya tidak dapat diandalkan.'
+});
+
+const VIRUSTOTAL_STATUS_LABELS = Object.freeze({
+    not_requested: 'Belum dicek',
+    pending: 'Sedang dicek',
+    available: 'Tersedia',
+    not_found: 'Tidak ditemukan',
+    unavailable: 'Tidak tersedia',
+    error: 'Error'
+});
+
+const VIRUSTOTAL_VERDICT_LABELS = Object.freeze({
+    malicious: 'Malicious',
+    suspicious: 'Suspicious',
+    no_detections: 'Tidak ada deteksi',
+    unknown: 'Belum diketahui'
+});
+
+function inspectorRenderLines(container, lines) {
+    while (container.firstChild) container.removeChild(container.firstChild);
+    lines.forEach(text => {
+        const line = document.createElement('p');
+        line.textContent = text;
+        line.style.fontSize = '0.84rem';
+        line.style.color = 'var(--text-secondary)';
+        line.style.margin = '4px 0';
+        container.appendChild(line);
+    });
+}
+
+function renderVirusTotalSummary(reputation) {
+    const container = document.getElementById('vtReputationSummary');
+    if (!container || !reputation) return;
+    const counts = reputation.counts;
+    const detections = counts ? counts.malicious + counts.suspicious : '—';
+    const engines = counts
+        ? counts.harmless + counts.malicious + counts.suspicious + counts.undetected
+        : '—';
+    inspectorRenderLines(container, [
+        `Status: ${VIRUSTOTAL_STATUS_LABELS[reputation.status] || reputation.status}`,
+        `Jumlah deteksi: ${detections}`,
+        `Engine yang memberikan hasil: ${engines}`
+    ]);
+}
+
+function renderVirusTotalDetails(reputation) {
+    const container = document.getElementById('vtReputationDetails');
+    if (!container || !reputation) return;
+    const lines = [
+        `Status: ${VIRUSTOTAL_STATUS_LABELS[reputation.status] || reputation.status}`,
+        `Verdict: ${VIRUSTOTAL_VERDICT_LABELS[reputation.verdict] || reputation.verdict}`
+    ];
+    const counts = reputation.counts;
+    if (counts) {
+        lines.push(
+            `Malicious: ${counts.malicious}`,
+            `Suspicious: ${counts.suspicious}`,
+            `Harmless: ${counts.harmless}`,
+            `Undetected: ${counts.undetected}`
+        );
+    }
+    if (reputation.errorCode) lines.push(`Kode error: ${reputation.errorCode}`);
+    if (reputation.checkedAt) lines.push(`Waktu cek: ${reputation.checkedAt}`);
+    if (reputation.reportUrl) lines.push(`Laporan VirusTotal: ${reputation.reportUrl}`);
+    inspectorRenderLines(container, lines);
+}
+
+function renderLocalAnalysisSummary(local) {
+    const container = document.getElementById('localAnalysisSummary');
+    if (!container || !local) return;
+    if (currentLocalAnalysisPending) {
+        inspectorRenderLines(container, ['Status: Sedang diperiksa', 'Pemeriksaan lokal sedang berjalan.']);
+        return;
+    }
+    inspectorRenderLines(container, [
+        `Status: ${LOCAL_ANALYSIS_LABELS[local.status] || local.status}`,
+        LOCAL_ANALYSIS_EXPLANATIONS[local.status] || 'Status pemeriksaan lokal tidak dikenali.'
+    ]);
+}
+
+function inspectorBuildFinalReason(assessment) {
+    const { decision, local, reputation } = assessment;
+    const counts = reputation.counts;
+    const detections = counts ? counts.malicious + counts.suspicious : 0;
+    if (decision.category === 'malicious') {
+        return `${counts ? counts.malicious : 0} engine VirusTotal menandai file ini sebagai malicious, memenuhi ambang konsensus deteksi.`;
+    }
+    if (decision.category === 'suspicious') {
+        return detections > 0
+            ? `${detections} engine VirusTotal menandai file ini, tetapi jumlahnya belum memenuhi ambang berbahaya.`
+            : 'Indikator pada pemeriksaan lokal mencapai ambang, sehingga perlu ditinjau lebih lanjut.';
+    }
+    if (decision.category === 'safe') {
+        return 'Pemeriksaan lokal selesai tanpa temuan dan VirusTotal tidak menunjukkan deteksi. Ini mengurangi risiko, tetapi bukan jaminan mutlak bahwa file aman.';
+    }
+    if (currentLocalAnalysisPending) {
+        return 'Pemeriksaan lokal belum selesai, sehingga belum ada kesimpulan.';
+    }
+    if (local.status !== 'completed') {
+        return 'Pemeriksaan lokal belum lengkap, sehingga bukti belum cukup untuk menyatakan file aman atau berbahaya.';
+    }
+    if (!local.findings.length) {
+        return 'Pemeriksaan lokal selesai tanpa temuan, tetapi belum ada bukti keamanan yang cukup dari VirusTotal (0 deteksi dari minimal satu engine).';
+    }
+    return 'Ada temuan lokal di bawah ambang, sehingga bukti belum cukup untuk menyatakan file aman atau berbahaya.';
+}
+
 function renderRiskAssessment(assessment) {
     const panel = document.getElementById('liveRiskAssessment');
     if (!panel || !assessment || !assessment.decision) return;
@@ -1214,20 +1361,11 @@ function renderRiskAssessment(assessment) {
     card.style.background = 'var(--bg-subtle)';
 
     const heading = document.createElement('strong');
-    heading.textContent = `Penilaian risiko: ${String(category).toUpperCase()}`;
+    heading.textContent = RISK_CATEGORY_LABELS[category] || String(category).toUpperCase();
     heading.style.display = 'block';
     heading.style.color = `var(--${tone})`;
     heading.style.fontSize = '0.95rem';
     card.appendChild(heading);
-
-    const appendLine = (text, tagName = 'p') => {
-        const line = document.createElement(tagName);
-        line.textContent = text;
-        line.style.fontSize = '0.82rem';
-        line.style.color = 'var(--text-secondary)';
-        line.style.marginTop = '6px';
-        card.appendChild(line);
-    };
 
     if (category === 'suspicious' || category === 'malicious') {
         const warning = document.createElement('p');
@@ -1245,35 +1383,31 @@ function renderRiskAssessment(assessment) {
         card.appendChild(warning);
     }
 
-    appendLine(
-        `Analisis lokal: ${assessment.local.status}; ${assessment.local.findings.length} temuan; bobot bukti independen ${assessment.local.evidenceScore}.`
-    );
-    if (category === 'safe') {
-        appendLine('Tidak ditemukan indikasi dalam cakupan pemeriksaan yang selesai; ini bukan bukti file aman secara mutlak.');
-    } else if (category === 'unknown') {
-        appendLine('Bukti atau cakupan belum cukup untuk menyimpulkan file aman maupun berbahaya.');
-    } else if (category === 'suspicious') {
-        appendLine('Ada indikator yang perlu ditinjau; jangan menganggap deteksi tunggal sebagai bukti pasti malware.');
-    } else if (category === 'malicious') {
-        appendLine('Laporan VirusTotal memenuhi ambang konsensus deteksi; hindari membuka atau menjalankan file.');
-    }
+    const reason = document.createElement('p');
+    reason.textContent = inspectorBuildFinalReason(assessment);
+    reason.style.fontSize = '0.84rem';
+    reason.style.color = 'var(--text-secondary)';
+    reason.style.marginTop = '8px';
+    card.appendChild(reason);
+    panel.appendChild(card);
+}
 
-    const reputation = assessment.reputation;
-    let reputationSummary = `Reputasi VirusTotal: ${reputation.status}.`;
-    if (reputation.counts) {
-        reputationSummary += ` Deteksi malicious ${reputation.counts.malicious}, suspicious ${reputation.counts.suspicious}, harmless ${reputation.counts.harmless}, undetected ${reputation.counts.undetected}.`;
-    }
-    appendLine(reputationSummary);
-
-    assessment.decision.reasons.forEach(reason => {
+function renderRiskReasonDetails(assessment) {
+    const container = document.getElementById('liveRiskReasons');
+    if (!container || !assessment) return;
+    const { decision, local } = assessment;
+    const lines = [
+        `Analisis lokal: ${local.status}; ${local.findings.length} temuan; bobot bukti independen ${local.evidenceScore}.`
+    ];
+    decision.reasons.forEach(reason => {
         const source = reason.source === 'virustotal'
             ? 'VirusTotal'
             : reason.source === 'local'
                 ? 'Lokal'
                 : 'Cakupan';
-        appendLine(`${source}: ${reason.message}`);
+        lines.push(`${source}: ${reason.message}`);
     });
-    panel.appendChild(card);
+    inspectorRenderLines(container, lines);
 }
 
 function refreshLiveRiskAssessment() {
@@ -1284,7 +1418,11 @@ function refreshLiveRiskAssessment() {
         },
         currentVirusTotalReputation
     );
+    renderVirusTotalSummary(currentRiskAssessment.reputation);
+    renderVirusTotalDetails(currentRiskAssessment.reputation);
+    renderLocalAnalysisSummary(currentRiskAssessment.local);
     renderRiskAssessment(currentRiskAssessment);
+    renderRiskReasonDetails(currentRiskAssessment);
     return currentRiskAssessment;
 }
 
@@ -1390,7 +1528,10 @@ function inspectorStartFileScan(file) {
 }
 
 function inspectorHandleUnexpectedScanError(file, error) {
-    if (currentRiskAnalyzers.length && currentRiskAnalysisStatus === 'error') {
+    currentLocalAnalysisPending = false;
+    if (!currentRiskAnalyzers.length) {
+        currentRiskAnalysisStatus = 'error';
+    } else if (currentRiskAnalysisStatus === 'error') {
         currentRiskAnalysisStatus = 'partial';
     }
     refreshLiveRiskAssessment();
@@ -1469,6 +1610,7 @@ async function handleLiveFile(file, generation = ++currentFileScanGeneration) {
 
     currentRiskAnalyzers = [];
     currentRiskAnalysisStatus = 'partial';
+    currentLocalAnalysisPending = true;
     currentVirusTotalReputation = null;
     refreshLiveRiskAssessment();
     lastScannedFileHash = '';
@@ -1507,6 +1649,7 @@ async function handleLiveFile(file, generation = ++currentFileScanGeneration) {
         while (pePanel.firstChild) pePanel.removeChild(pePanel.firstChild);
     }
     [
+        'livePEImports',
         'liveDigitalSignatureAnalysis',
         'liveExtendedFormatAnalysis',
         'liveMetadataAnalysis',
@@ -1623,6 +1766,7 @@ async function handleLiveFile(file, generation = ++currentFileScanGeneration) {
         staticThreatAnalysis
     ].filter(Boolean);
     currentRiskAnalysisStatus = inspectorResolveAnalysisStatus(currentRiskAnalyzers);
+    currentLocalAnalysisPending = false;
     const riskAssessment = refreshLiveRiskAssessment();
 
     const sha256Result = await calculateFileSha256(file);

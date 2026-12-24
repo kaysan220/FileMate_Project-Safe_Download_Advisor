@@ -49,7 +49,7 @@ function makeReputation(counts, overrides = {}) {
     };
 }
 
-test('only completed checks without local or external indicators are safe, never proven safe', () => {
+test('completed local checks without reputation evidence are unknown, never safe', () => {
     const result = assessFileRisk({
         analysisStatus: 'completed',
         analyzers: [],
@@ -57,9 +57,56 @@ test('only completed checks without local or external indicators are safe, never
     });
 
     assert.equal(result.local.status, 'completed');
-    assert.equal(result.decision.category, 'safe');
+    assert.equal(result.decision.category, 'unknown');
     assert.equal(result.reputation.status, 'not_requested');
-    assert.ok(result.decision.reasons.some(reason => /bukan bukti keamanan mutlak/.test(reason.message)));
+    assert.ok(result.decision.reasons.some(reason => reason.code === 'local_clean_without_reputation'));
+});
+
+test('SAFE requires a clean VirusTotal report backed by at least one engine result', () => {
+    const localInput = {
+        analysisStatus: 'completed',
+        analyzers: [{ analyzerId: 'pe', status: 'completed', findings: [] }]
+    };
+    const clean = assessFileRisk(localInput, makeReputation({ harmless: 60, undetected: 10 }));
+    const noEngines = assessFileRisk(localInput, makeReputation({}));
+
+    assert.equal(clean.decision.category, 'safe');
+    assert.ok(clean.decision.reasons.some(reason => reason.code === 'local_and_reputation_clean'));
+    assert.equal(noEngines.reputation.verdict, 'no_detections');
+    assert.equal(noEngines.decision.category, 'unknown');
+    assert.ok(noEngines.decision.reasons.some(reason => /tidak ada engine/.test(reason.message)));
+});
+
+test('a present certificate table without verified signature keeps coverage partial and never SAFE', () => {
+    const cleanReputation = makeReputation({ harmless: 60, undetected: 10 });
+    const unverified = assessFileRisk({
+        analyzers: [
+            { analyzerId: 'pe', status: 'completed', findings: [] },
+            {
+                analyzerId: 'digital-signature',
+                status: 'completed',
+                certificate: { status: 'present_unverified' },
+                findings: []
+            }
+        ]
+    }, cleanReputation);
+    const absent = assessFileRisk({
+        analyzers: [
+            { analyzerId: 'pe', status: 'completed', findings: [] },
+            {
+                analyzerId: 'digital-signature',
+                status: 'completed',
+                certificate: { status: 'absent' },
+                findings: []
+            }
+        ]
+    }, cleanReputation);
+
+    assert.equal(unverified.local.status, 'partial');
+    assert.equal(unverified.decision.category, 'unknown');
+    assert.ok(unverified.decision.reasons.some(reason => reason.code === 'digital_signature_unverified'));
+    assert.equal(absent.local.status, 'completed');
+    assert.equal(absent.decision.category, 'safe');
 });
 
 test('incomplete coverage stays unknown, even if VirusTotal reports no detections', () => {
@@ -189,7 +236,7 @@ test('malformed provider data stays unavailable while malformed local findings r
     });
 
     assert.equal(invalidReputation.reputation.status, 'unavailable');
-    assert.equal(invalidReputation.decision.category, 'safe');
+    assert.equal(invalidReputation.decision.category, 'unknown');
     assert.equal(invalidFinding.local.status, 'partial');
     assert.equal(invalidFinding.decision.category, 'unknown');
 });

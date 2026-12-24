@@ -44,7 +44,7 @@ const testDocument = {
 const context = vm.createContext({ document: testDocument });
 vm.runInContext(riskAssessmentSource, context, { filename: 'risk_assessment.js' });
 vm.runInContext(
-    `${inspectorSource}\nglobalThis.__testApi = { identifyFileSignature, inspectorResolveAnalysisStatus, inspectorEvaluateManualHash, calculateFileSha256, INSPECTOR_HASH_LIMITS, renderIdentificationResult, renderRiskAssessment, renderStaticThreatAnalysis };`,
+    `${inspectorSource}\nglobalThis.__testApi = { identifyFileSignature, inspectorResolveAnalysisStatus, inspectorEvaluateManualHash, calculateFileSha256, INSPECTOR_HASH_LIMITS, renderIdentificationResult, renderPEAnalysis, renderRiskAssessment, renderRiskReasonDetails, renderVirusTotalSummary, renderVirusTotalDetails, renderLocalAnalysisSummary, renderStaticThreatAnalysis };`,
     context,
     { filename: 'inspector.js' }
 );
@@ -261,6 +261,8 @@ test('describes an executable format without presenting it as proof of danger', 
 
 test('renders risk category with separate local evidence and external reputation explanations', () => {
     testElements.liveRiskAssessment = testDocument.createElement('div');
+    testElements.liveRiskReasons = testDocument.createElement('div');
+    testElements.vtReputationSummary = testDocument.createElement('div');
     const assessment = context.assessFileRisk({
         analysisStatus: 'completed',
         analyzers: [{
@@ -286,19 +288,98 @@ test('renders risk category with separate local evidence and external reputation
     });
 
     context.__testApi.renderRiskAssessment(assessment);
-    const renderedText = [
-        ...testElements.liveRiskAssessment.children.flatMap(card => [
-            card.textContent,
-            ...card.children.map(child => child.textContent)
-        ])
-    ].join(' ');
+    context.__testApi.renderVirusTotalSummary(assessment.reputation);
+    context.__testApi.renderRiskReasonDetails(assessment);
 
-    assert.match(renderedText, /Penilaian risiko: SUSPICIOUS/);
-    assert.match(renderedText, /Lokal: Kombinasi API proses jarak jauh ditemukan/);
-    assert.match(renderedText, /Reputasi VirusTotal: unavailable/);
+    const headingText = testElements.liveRiskAssessment.children[0].children[0].textContent;
+    assert.equal(headingText, 'SUSPICIOUS');
+    const vtText = testElements.vtReputationSummary.children.map(child => child.textContent).join(' ');
+    assert.match(vtText, /Status: Tidak tersedia/);
+    assert.match(vtText, /Jumlah deteksi: —/);
+    const reasonText = testElements.liveRiskReasons.children.map(child => child.textContent).join(' ');
+    assert.match(reasonText, /Lokal: Kombinasi API proses jarak jauh ditemukan/);
+    assert.doesNotMatch(reasonText, /Reputasi VirusTotal/);
     const warning = testElements.liveRiskAssessment.children[0].children
         .find(child => child.attributes && child.attributes.role === 'alert');
     assert.match(warning.textContent, /Jangan buka atau jalankan file dahulu/);
+});
+
+test('shows pending local analysis instead of a premature PARTIAL label', () => {
+    testElements.localAnalysisSummary = testDocument.createElement('div');
+    testElements.vtReputationSummary = testDocument.createElement('div');
+    const summaryText = () => testElements.localAnalysisSummary.children.map(child => child.textContent).join(' ');
+
+    context.__testApi.renderVirusTotalSummary({
+        status: 'available',
+        counts: { malicious: 3, suspicious: 1, harmless: 40, undetected: 20 }
+    });
+    assert.match(testElements.vtReputationSummary.children.map(child => child.textContent).join(' '), /Jumlah deteksi: 4/);
+    assert.match(testElements.vtReputationSummary.children.map(child => child.textContent).join(' '), /Engine yang memberikan hasil: 64/);
+
+    vm.runInContext('currentLocalAnalysisPending = true', context);
+    context.__testApi.renderLocalAnalysisSummary({ status: 'partial' });
+    assert.match(summaryText(), /Status: Sedang diperiksa/);
+    assert.doesNotMatch(summaryText(), /PARTIAL/);
+
+    vm.runInContext('currentLocalAnalysisPending = false', context);
+    context.__testApi.renderLocalAnalysisSummary({ status: 'partial' });
+    assert.match(summaryText(), /Status: PARTIAL/);
+});
+
+test('renders VirusTotal detail lines for available and unavailable reputation', () => {
+    testElements.vtReputationDetails = testDocument.createElement('div');
+    const detailLines = () => testElements.vtReputationDetails.children.map(child => child.textContent);
+
+    context.__testApi.renderVirusTotalDetails({
+        status: 'available',
+        verdict: 'suspicious',
+        counts: { malicious: 0, suspicious: 2, harmless: 60, undetected: 10 },
+        checkedAt: '2024-01-01T00:00:00.000Z',
+        reportUrl: 'https://www.virustotal.com/gui/file/abc'
+    });
+    assert.ok(detailLines().includes('Verdict: Suspicious'));
+    assert.ok(detailLines().includes('Suspicious: 2'));
+    assert.ok(detailLines().includes('Undetected: 10'));
+    assert.ok(detailLines().includes('Laporan VirusTotal: https://www.virustotal.com/gui/file/abc'));
+
+    context.__testApi.renderVirusTotalDetails({
+        status: 'unavailable',
+        verdict: 'unknown',
+        counts: null,
+        errorCode: 'upstream_timeout'
+    });
+    assert.ok(detailLines().includes('Verdict: Belum diketahui'));
+    assert.ok(detailLines().includes('Kode error: upstream_timeout'));
+    assert.equal(detailLines().some(line => line.startsWith('Malicious:')), false);
+});
+
+test('renders PE import table in its own container outside the structure card', () => {
+    testElements.livePEAnalysis = testDocument.createElement('div');
+    testElements.livePEImports = testDocument.createElement('div');
+    const collectText = node => [node.textContent, ...node.children.flatMap(collectText)].join(' ');
+
+    context.__testApi.renderPEAnalysis({
+        status: 'completed',
+        peStatus: 'valid',
+        bytesRead: 1024,
+        fileSizeBytes: 1024,
+        headers: { coff: null, optional: null },
+        sections: [],
+        anomalies: [],
+        errors: [],
+        imports: {
+            status: 'completed',
+            symbolCount: 2,
+            libraries: [{ name: 'KERNEL32.dll', symbolCount: 2, symbols: ['CreateFileW', 'ReadFile'] }]
+        }
+    });
+
+    const structureText = collectText(testElements.livePEAnalysis);
+    const importText = collectText(testElements.livePEImports);
+    assert.match(structureText, /Analisis struktur PE — COMPLETED/);
+    assert.doesNotMatch(structureText, /Import Table/);
+    assert.match(importText, /Import Table: completed; 1 library; 2 symbol\./);
+    assert.match(importText, /KERNEL32\.dll \(2 symbol\) — CreateFileW, ReadFile/);
 });
 
 test('renders analyzer evidence fields without losing format-specific details', () => {
