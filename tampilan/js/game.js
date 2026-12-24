@@ -284,7 +284,7 @@ function showParticipantLimitPopup(pesan) {
     document.getElementById('modalTitle').textContent = 'Kuota peserta penuh';
     document.getElementById('modalContent').innerHTML = `
         <p class="modal-teks teks-bahaya">${escapeHTML(pesan || 'Peserta sudah maksimal 999, harap reset jumlah peserta.')}</p>
-        <p class="modal-teks">Hubungi admin untuk menekan <strong>Reset Leaderboard</strong> di Menu Satgas. Reset ini menghapus semua skor di database dan mengembalikan nomor peserta dari nol (peserta-001). Setelah itu, coba mulai simulasi lagi.</p>
+        <p class="modal-teks">Minta admin mengosongkan papan peringkat dari halaman maintainer. Langkah ini menghapus semua skor di database dan mengembalikan nomor peserta dari nol (peserta-001). Setelah itu, coba mulai simulasi lagi.</p>
         <div class="modal-aksi">
             <button type="button" class="btn btn-ghost btn-sm" onclick="proceedNavigation('index.html')">Ke beranda</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="closeModal(); tampilkanLayarNama();">Coba lagi</button>

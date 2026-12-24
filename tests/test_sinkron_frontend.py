@@ -17,7 +17,7 @@
 #     GET  /api/session/<sid>/result        (result.js)
 #     POST /api/session/<sid>/save          (result.js) {username}
 #     POST /api/session/<sid>/feedback      (result.js) {message}
-#     /api/admin/*                          (admin.js, menu Satgas)
+#     /api/admin/*                          (admin/admin.js, halaman maintainer)
 # /api/submit-score & /api/submit-feedback (skor dari browser) sudah DIHAPUS —
 # dites bahwa keduanya menjawab 404.
 #

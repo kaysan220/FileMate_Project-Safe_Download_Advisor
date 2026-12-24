@@ -133,8 +133,6 @@ function closeModal() {
     backdrop.classList.remove('open');
     const card = document.getElementById('modalCard');
     if (card) card.classList.remove('modal-tim');
-    // Password menu Satgas tidak boleh tertinggal di kolom tersembunyi (lihat admin.js)
-    backdrop.querySelectorAll('.pin-input-clean').forEach(el => { el.value = ''; });
     if (pembukaModal && document.contains(pembukaModal)) pembukaModal.focus();
     pembukaModal = null;
 }
