@@ -441,3 +441,240 @@ Tes baru yang diusulkan:
 - [ ] Tabel aturan: bobot, batas kategori, dan contoh satu file per kategori. Bisa diambil dari [TODO-data-rohit.md](TODO-data-rohit.md) item 3.
 - [ ] Rekaman terminal `python -m unittest discover -s tests -v` yang lulus.
 - [ ] Satu contoh `nilai_risiko_file()` dan `nilai_risiko_link()` dijalankan langsung, dengan output-nya.
+
+# FileMate Check 3 tahap dan halaman admin
+
+UI dua fitur ini sudah jadi dan memakai data contoh. Konsepnya ada di `docs/FILEMATE-CHECK-V2.md`, layarnya di Figma (halaman "Beranda & Scanner" frame C1–C3d, L4, E1, dan halaman "Admin" frame AD0–AD5). Item di bawah melanjutkan nomor sebelumnya.
+
+| Item | Isi | Label | Mengubah skor atau database? |
+| --- | --- | --- | --- |
+| 20 | Tahap 2: cek reputasi file dan link | BARU | Tidak |
+| 21 | Tahap 3: pindai mendalam dan sandbox link | BARU | Tidak |
+| 22 | Penggabungan kategori dan kelayakan tahap 3 | BARU | Tidak (bukan skor pemain) |
+| 23 | `GET /api/admin/ringkasan` | BARU | Tidak |
+| 24 | Log admin dengan filter dan halaman | BARU | Ya, tabel log baru |
+| 25 | Papan peringkat admin dan hapus satu entri | BARU | Tidak |
+| 26 | Mode demo, reset demo, riwayat aksi admin | BARU | Ya, kolom penanda demo dan tabel riwayat |
+| 27 | Token CSRF untuk endpoint admin | BARU | Tidak |
+| 28 | Sesi 30 menit dan cookie | SUDAH ADA, tinggal dites | Tidak |
+| 29 | Sanitasi CSV dan penyajian halaman admin di `ADMIN_PATH` | Sebagian SUDAH ADA | Tidak |
+
+Perubahan database di item 24 dan 26 baru dikerjakan setelah disetujui tim.
+
+**Titik pertemuan dengan UI:**
+- Semua panggilan tahap 2 dan 3 lewat satu fungsi `cekLanjut(jenis, data, contoh)` di `tampilan/js/api.js`. Alamatnya sudah ditulis di `ENDPOINT_CEK`. Begitu endpoint ada, cukup ganti isi `cekLanjut()` supaya memanggil `fetch`. Bentuk `data` yang diharapkan UI ada di contoh respons di bawah dan di `CONTOH_FILE` / `CONTOH_LINK` di `tampilan/js/inspector.js`.
+- Halaman admin ada di folder `admin/` (bukan `page/` atau `tampilan/`). Data contohnya ditandai `CONTOH — menunggu backend` di `admin/admin.js`.
+
+## 20. Tahap 2: cek reputasi file dan link
+
+**Kebutuhan:** setelah tahap 1, pengunjung bisa mengirim **kode SHA-256 saja** (file) atau **host dan path tanpa query string** (link) untuk dicocokkan dengan basis data reputasi. Isi file tidak pernah dikirim di tahap ini.
+
+**Endpoint file:** `POST /api/cek/reputasi-file`
+
+```json
+// request
+{"sha256": "3a7c1e94b0d25f6a8c3e7b19d4f06a2e5c8b71d3f9a04e6b2c5d8e17a3b49f12"}
+
+// data respons
+{
+  "terdeteksi": true,
+  "dikenalResmi": false,
+  "sumber": [
+    {"nama": "MalwareBazaar (abuse.ch)", "hasil": "Dikenal: file uji EICAR", "status": "bahaya"},
+    {"nama": "VirusTotal", "hasil": "61 dari 66 mesin menandai", "status": "bahaya"},
+    {"nama": "CIRCL hashlookup", "hasil": "Tidak dikenal sebagai file resmi", "status": "belum"}
+  ]
+}
+```
+
+**Endpoint link:** `POST /api/cek/reputasi-link`
+
+```json
+// request (query string dan #... sudah dibuang di browser)
+{"host": "mitranlaga.example", "path": "/bayar-tagihan"}
+
+// data respons
+{
+  "dilaporkan": true,
+  "umurHari": 3,
+  "umurKet": "Didaftarkan 21 Desember 2026",
+  "sumber": [
+    {"nama": "Daftar phishing (OpenPhish, URLhaus) di server FileMate", "hasil": "Tercatat sebagai phishing", "status": "bahaya"},
+    {"nama": "Google Safe Browsing (potongan hash URL)", "hasil": "Ditandai situs penipuan", "status": "bahaya"},
+    {"nama": "Umur domain (RDAP)", "hasil": "Terdaftar 3 hari lalu", "status": "bahaya"}
+  ]
+}
+```
+
+- `status` per baris hanya `bahaya`, `aman`, atau `belum`. "Tidak dikenal" selalu `belum`, bukan `aman`.
+- `umurHari` `null` kalau RDAP tidak memberi data. UI lalu menampilkan "nggak tersedia" dan aturan umur domain tidak dihitung.
+- Validasi masukan: `sha256` tepat 64 karakter hex huruf kecil; `host` lolos pemeriksaan nama domain (huruf, angka, `-`, `.`, maks 253 karakter), `path` maks 512 karakter dan tanpa `?` atau `#`.
+- **Jangan menyimpan** hash, host, atau path di database maupun log. Cukup hitung jumlah pemakaian per tahap untuk item 23.
+- Pemanggilan ke layanan luar lewat proxy dari Yazid (TODO Yazid item 12), dengan batas waktu. Kalau layanan tidak tersedia, jawab `503` dengan `{"status": "error", "message": "...", "kendala": "reputasi"}`. UI menampilkan pesan E1 dan hasil tahap 1 tetap berlaku.
+- **Keputusan tim:** `terdeteksi` untuk VirusTotal mulai dari berapa mesin? Usulan: **minimal 3 mesin**, supaya satu-dua deteksi palsu tidak langsung membuat Tinggi. MalwareBazaar yang mengenali hash langsung dihitung `terdeteksi`.
+- Rate limit per IP (misalnya 20 per menit), memakai pola yang sama dengan `SUBMIT_BATAS_PER_IP`.
+
+## 21. Tahap 3: pindai mendalam dan sandbox link
+
+**Pindai file:** `POST /api/cek/pindai` (`multipart/form-data`, field `bagian` boleh lebih dari satu)
+
+Browser sudah memisahkan bagian berisiko sebelum dikirim:
+
+| Jenis file (dari tahap 1) | Yang dikirim |
+| --- | --- |
+| Dokumen Office bermakro | `vbaProject.bin` saja |
+| Arsip ZIP berisi program | Program di dalamnya saja (`.exe`, `.com`, `.apk`, skrip, dst) |
+| Program, APK, atau skrip | File itu sendiri |
+| PDF, gambar, dokumen tanpa makro | Tidak ditawarkan tahap 3 |
+
+```json
+// data respons
+{
+  "terdeteksi": true,
+  "dihapus": true,
+  "hasil": [
+    {"nama": "ClamAV", "hasil": "Eicar-Test-Signature", "status": "bahaya"},
+    {"nama": "YARA", "hasil": "1 aturan cocok: program di dalam arsip", "status": "bahaya"}
+  ]
+}
+```
+
+- Total ukuran maksimal **20 MB**. Lebih dari itu: `413` dengan `"kendala": "besar"`.
+- Pindai di memori atau folder sementara yang langsung dihapus, **tidak pernah dijalankan**. `dihapus: true` hanya dikirim setelah penghapusan benar-benar selesai.
+- Jangan mencatat nama file atau IP (TODO Yazid item 17).
+- Server sibuk atau clamd mati: `503` dengan `"kendala": "pindai"`.
+- Tidak terdeteksi: `terdeteksi: false`, `hasil` berisi `{"nama": "ClamAV dan YARA", "hasil": "Tidak terdeteksi", "status": "belum"}`. UI menulis "bukan berarti aman" dan kategori tetap mengikuti tahap 1.
+
+**Sandbox link:** `POST /api/cek/sandbox`
+
+```json
+// request
+{"host": "mitranlaga.example", "path": "/bayar-tagihan"}
+
+// data respons
+{"teks": "Halamannya meniru tagihan PT Mitra Niaga dan meminta nomor kartu serta kode OTP.", "gambar": "/api/cek/sandbox/abc123.png"}
+```
+
+- Situsnya dibuka di urlscan.io mode *unlisted*, bukan di server FileMate. `gambar` opsional; kalau ada, UI bisa menampilkannya nanti.
+
+## 22. Penggabungan kategori dan kelayakan tahap 3
+
+**Penggabungan (dihitung server, UI sekarang menirunya di `gabungKategori()`):**
+1. Terdeteksi di tahap 2 atau 3 → **Tinggi**, apa pun skor tahap 1.
+2. CIRCL mengenali hash sebagai file resmi → aturan checksum dianggap lolos, lalu skor tahap 1 dihitung ulang.
+3. Selain itu → kategori ikut skor tahap 1 (bobot dan batas yang sama dengan `nilai_risiko_file()`).
+
+Usulan: respons item 20 dan 21 ikut membawa `kategoriAkhir` (`RENDAH`/`SEDANG`/`TINGGI`) dan `alasan` (`"dikenal sebagai malware"`, `"terdeteksi antivirus"`), supaya UI tidak perlu menghitung sendiri.
+
+**Kelayakan tahap 3 divalidasi ulang di server**, karena browser bisa diakali:
+- [ ] Jenis tiap bagian dicek dari isinya (magic bytes), bukan dari nama. Yang boleh: program (MZ, ELF, APK), skrip, dan `vbaProject.bin` (OLE `D0 CF 11 E0`).
+- [ ] PDF, gambar, video, dan dokumen tanpa makro ditolak dengan `422`.
+- [ ] Total ukuran ≤ 20 MB, jumlah bagian dibatasi (misalnya maks 10).
+- [ ] Tes unit untuk tiap aturan di atas.
+
+## 23. `GET /api/admin/ringkasan`
+
+**Kebutuhan:** angka di bagian Ringkasan halaman admin (AD1). Sekarang hanya jumlah peserta, rata-rata skor, dan sebaran kategori yang asli (dari `/api/dashboard-stats`); sisanya `CONTOH_RINGKASAN` di `admin/admin.js`.
+
+```json
+// GET /api/admin/ringkasan?hari=7  (wajib login)
+{
+  "peserta": {"total": 42, "selesai": 36, "keluar": 6},
+  "skor": {"rata": 74, "median": 80},
+  "waktu": {"rata_detik": 365, "tercepat_detik": 192},
+  "sebaran": {"RENDAH": 18, "SEDANG": 14, "TINGGI": 4},
+  "terlewat": [{"aturan": "jenis", "label": "Lihat dulu jenis filenya", "peserta": 17}],
+  "jebakan": [{"file": "Revisi_Rapat.pdf.exe", "kasus": "Kantor · email", "dibuka": 21, "persen": 58}],
+  "cek": {"tahap1": 120, "tahap2": 48, "tahap3": 9}
+}
+```
+
+- `terlewat` memakai `weakest_rule` yang sudah ada (item 15).
+- `cek` cuma jumlah per tahap, **tanpa nama file atau hash**. Tahap 1 jalan di browser, jadi angkanya hanya bisa dihitung kalau UI mengirim ping anonim. Putuskan bersama apakah ping ini perlu.
+
+## 24. Log admin dengan filter dan halaman
+
+**Kebutuhan:** bagian Log (AD2). Sekarang seluruhnya `CONTOH_LOG`.
+
+```json
+// GET /api/admin/log?jenis=keputusan&cari=revisi&halaman=1&per=8  (wajib login)
+{
+  "total": 312,
+  "halaman": 1,
+  "baris": [
+    {"waktu": "2026-12-24 11:36:02", "jenis": "keputusan", "level": "peringatan",
+     "ringkasan": "Kantor: Revisi_Rapat.pdf.exe dibuka tanpa cek (−15)", "peserta": "peserta-042"}
+  ]
+}
+```
+
+- `jenis`: `sesi`, `keputusan`, `cek`, `error`, `login`, `aksi`. `level`: `info`, `peringatan`, `error`.
+- IP selalu disamarkan (`103.xx.xx.12`), nama asli tidak pernah masuk, cuma `peserta-xxx`.
+- Error 500 dari item 12 ikut tercatat di sini.
+- Data lebih dari 30 hari dihapus otomatis (bareng Yazid, TODO Yazid item 17).
+- `GET /api/admin/export/log` untuk tombol "Unduh CSV log", memakai `sanitasi_teks_csv()` yang sama.
+- **Mengubah database** (tabel log baru): tunggu persetujuan tim.
+
+## 25. Papan peringkat admin dan hapus satu entri
+
+**Kebutuhan:** bagian Papan peringkat (AD4). Sekarang memakai `/api/leaderboard` yang publik (maks 15 entri, tanpa nama disamarkan). Kolom nama disamarkan dan tombol Hapus masih contoh.
+
+```json
+// GET /api/admin/peringkat  (wajib login, semua entri)
+[{"id": 7, "kode_peserta": "peserta-007", "nama_anonim": "A****M", "skor": 100, "waktu": "4:51", "kategori_risiko": "RENDAH"}]
+
+// DELETE /api/admin/scores/7  (wajib login + CSRF)
+{"deleted": 1}
+```
+
+- Nama disamarkan **hanya** dikirim lewat endpoint admin, tidak pernah lewat `/api/leaderboard`.
+- Hapus satu entri tidak mereset nomor peserta.
+- Setiap hapus tercatat di riwayat aksi admin (item 26).
+- `GET /api/admin/feedback` sebaiknya ikut membawa `kategori_risiko` dari skor peserta yang sama, supaya kartu masukan (AD3) bisa menampilkan label Baik / Perlu latihan / Rawan. Sekarang UI menampilkan skor.
+
+## 26. Mode demo, reset demo, riwayat aksi admin
+
+**Kebutuhan:** bagian Sistem (AD5). Saklar, tombol reset, dan riwayat sekarang contoh.
+
+```json
+// GET  /api/admin/demo            -> {"aktif": false}
+// POST /api/admin/demo {"aktif": true}   (CSRF)
+// POST /api/admin/demo/reset              (CSRF) -> {"deleted": {"scores": 5, "feedback": 2}}
+// GET  /api/admin/riwayat?limit=20 -> [{"waktu": "2026-12-24 10:58:00", "aksi": "CSV Masukan diunduh"}]
+```
+
+- Selama mode demo aktif, skor dan masukan baru diberi penanda `demo = 1`. Reset hanya menghapus baris bertanda demo.
+- Riwayat mencatat setiap unduhan CSV, kosongkan data, hapus entri, dan perubahan mode demo.
+- **Mengubah database** (kolom `demo` di `scores` dan `feedback`, tabel `riwayat_admin`): tunggu persetujuan tim.
+
+## 27. Token CSRF untuk endpoint admin
+
+**Label:** BARU. Sekarang cookie sudah `SameSite=Strict`, tapi belum ada token.
+
+- [ ] Buat token acak per sesi admin saat login berhasil, simpan di `session`.
+- [ ] Kirim ke browser lewat `data.csrf_token` di respons `POST /api/admin/login` dan `GET /api/admin/status` (kalau sudah login).
+- [ ] Wajibkan header `X-CSRF-Token` yang cocok (`hmac.compare_digest`) untuk semua `POST`/`DELETE` admin, termasuk `logout` dan `clear`. Kalau salah: `403`.
+- [ ] `admin/admin.js` (`adminRequest()`) **sudah** membaca `csrf_token` dari respons dan mengirim headernya. Tidak perlu ubah frontend.
+- [ ] Tes: POST tanpa token ditolak, dengan token diterima.
+
+## 28. Sesi 30 menit dan cookie
+
+**Label:** SUDAH ADA, tinggal dites.
+- `SESI_IDLE_DETIK = 30 * 60` dan `SESI_MAKS_DETIK` di `admin/auth.py`, `PERMANENT_SESSION_LIFETIME` di `__init__.py`.
+- `SESSION_COOKIE_HTTPONLY = True`, `SESSION_COOKIE_SAMESITE = "Strict"`, `SESSION_COOKIE_SECURE` dari `COOKIE_SECURE` di `config.py`.
+- [ ] Tes: sesi lewat 30 menit tanpa aktivitas → `401`.
+- [ ] Pastikan `COOKIE_SECURE=1` di server (TODO Yazid item 15).
+- UI menghitung mundur 30 menit sendiri dan kembali ke layar masuk saat mendapat `401`.
+
+## 29. Sanitasi CSV dan penyajian halaman admin
+
+**Sanitasi CSV (kasus A10):** SUDAH ADA di `admin/export.py` lewat `sanitasi_teks_csv()`.
+- [ ] Pakai fungsi yang sama untuk ekspor log baru (item 24).
+- [ ] Tes: sel yang diawali `=`, `+`, `-`, `@`, tab, atau carriage return tidak terbaca sebagai rumus di Excel.
+
+**Penyajian `admin/`:** BARU.
+- [ ] Baca `ADMIN_PATH` dari `.env` (misalnya `/kelola-7f3k`, nilainya tidak masuk GitHub).
+- [ ] Sajikan `admin/index.html` di `ADMIN_PATH/`, serta `admin.css` dan `admin.js` di bawahnya. Path lain di luar `STATIC_DIRS` tetap 404 biasa.
+- [ ] Tambah header `X-Robots-Tag: noindex, nofollow` dan `Cache-Control: no-store` untuk respons di `ADMIN_PATH`.
+- [ ] `admin/` **jangan** dimasukkan ke `STATIC_DIRS`, dan jangan ada tautan ke `ADMIN_PATH` dari halaman publik maupun robots.txt.
+- [ ] Kalau Nginx yang menyajikan file statis, aturannya disamakan dengan Yazid (TODO Yazid item 14).

@@ -1,6 +1,6 @@
 # Rangkuman perubahan: redesign FileMate
 
-Rentang: commit `8ce24fe` (sinkron `Fardan--Frontend` dengan `main`) sampai `7e32e8f` (suara simulasi). Isinya 23 commit di branch `Fardan--Frontend`, semuanya dari Fardan.
+Rentang: commit `8ce24fe` (sinkron `Fardan--Frontend` dengan `main`) sampai `ad260b4` (halaman admin). Isinya 26 commit di branch `Fardan--Frontend`, semuanya dari Fardan. Bagian 12 dan 13 merangkum FileMate Check 3 tahap dan halaman admin.
 
 Singkatnya, tampilan FileMate dirombak mengikuti Figma (fileKey `CnaIBPrpURLRXQOYuRdkZV`). Simulasi sekarang berupa satu hari dengan tiga tempat: Kantor, Halte, dan Kamar. Pemain sendiri yang menilai file, sementara alat cuma menampilkan fakta. Backend sempat diubah di awal (20–22 Desember 2026) supaya kunci jawaban pindah ke server dan aturan risiko file bisa dihitung. Sejak commit `3011183`, backend tidak diubah lagi.
 
@@ -206,6 +206,7 @@ Pemindahan teks tampilan ke `skenario.json` dibahas bersama Rohit lewat daftar t
 - `tampilan/js/dashboard.js` dan `tampilan/js/forensic_desk.js`.
 - Folder `image/`, yang isinya pindah ke `tampilan/aset/logo/`.
 - 43 file lama di `data/dummy_files/`, misalnya `Kupon_Belanja_Gratis.pdf.exe` dan `Aplikasi_Edit_Video_Pro.zip`.
+- `tampilan/js/admin.js` (Menu Satgas). Penggantinya halaman `admin/`, lihat bagian 13.
 
 ## 10. Cara sementara yang masih aktif
 
@@ -219,10 +220,16 @@ Semua cara sementara ini sengaja dipasang supaya simulasi bisa dimainkan penuh s
 | "Laporkan ke IT" dan "Blokir & laporkan" dikirim sebagai `inspect sumber` | `workspace_email.js`, `workspace_chat.js` | `inspect report` (TODO Kaysan item 1) |
 | Keluar sebelum semua file diputuskan: server menganggap file itu dibuka saat `finish` | `workspace_*.js`, `game.js` | `leave` (TODO Kaysan item 2, mengubah skor) |
 | Tanda di kartu penutup dihitung browser kalau pemain keluar lebih awal | `game.js` (`tampilkanPenutupHari`) | `signs` dari `leave` (TODO Kaysan item 2) |
-| Penilaian risiko FileMate Check cuma untuk data contoh | `inspector.js` (`CONTOH_FILE`, `CONTOH_LINK`) | Tetap contoh untuk sekarang. Daftar contoh dirapikan Rohit (TODO Rohit item 5) |
+| Hasil tahap 2 dan 3 untuk file dan link contoh | `inspector.js:67` (`CONTOH_FILE`, `CONTOH_LINK`) | Tetap contoh untuk demo. Daftar contoh dirapikan Rohit (TODO Rohit item 5) |
+| `cekLanjut()` belum memanggil server, cuma menunggu 700 ms lalu mengembalikan jawaban contoh | `tampilan/js/api.js:52` | `ENDPOINT_CEK` sungguhan (TODO Kaysan item 20 dan 21) |
+| Jawaban tahap 2 dan 3 untuk file sungguhan (`CONTOH_LANJUT_UMUM`) | `inspector.js:165` | Jawaban server (TODO Kaysan item 20 dan 21) |
+| Reputasi link: umur domain dan "dilaporkan" | `inspector.js:227`, `inspector.js:272` | `reputasi-link` (TODO Kaysan item 20) |
+| Daftar merek untuk cek kemiripan (`MEREK_CONTOH`) | `inspector.js:187` | Daftar merek dari Rohit (TODO Rohit item 5) |
+| Admin: ringkasan, log, samaran pemain, mode demo, riwayat aksi (`CONTOH_*`) | `admin/admin.js:31` | Endpoint admin baru (TODO Kaysan item 23 sampai 26) |
+| Admin: hapus satu entri papan peringkat cuma menampilkan pemberitahuan | `admin/admin.js:642` | `DELETE /api/admin/scores/<id>` (TODO Kaysan item 25) |
 | Nama file suara kosong | `tampilan/js/suara.js` (`FILE_SUARA`) | File CC0 di `tampilan/aset/suara/`, dicatat di `CREDITS.md` |
 
-Untuk menemukan semuanya, jalankan `grep -rn "SEMENTARA\|CONTOH —" tampilan/`.
+Untuk menemukan semuanya, jalankan `grep -rn "SEMENTARA —\|CONTOH —" tampilan/ admin/`.
 
 ## 11. Dokumen lama yang sudah tidak cocok
 
@@ -233,3 +240,54 @@ Dokumen berikut belum diubah dan masih menyebut file lama:
 - `docs/TESTING.md`: `dashboard.js`.
 
 Panduan tim (dibagikan terpisah, bukan di repo) juga masih menyebut kepemilikan `image/` dan perintah demo Yazid yang memakai file dummy yang sudah dihapus.
+
+## 12. FileMate Check 3 tahap
+
+Konsep lengkapnya ada di `docs/FILEMATE-CHECK-V2.md`. Yang sudah jalan di browser:
+
+- **Tahap 1, di perangkat pemain.** File tidak dikirim ke mana pun. Browser membaca:
+  - magic bytes dan nama file (ekstensi ganda, karakter pembalik arah RTLO);
+  - isi ZIP tanpa library (daftar isi, lalu entri yang perlu dicek);
+  - makro di dokumen Office dan JavaScript di PDF;
+  - SHA-256.
+
+  Hasilnya level Rendah, Sedang, atau Tinggi dari empat aturan: sumber, jenis file, checksum, dan konteks.
+- **Tahap 2 dan 3 cuma ditawarkan, tidak otomatis.** Tahap 2 mengecek reputasi hash. Tahap 3 memindai isi file. Sebelum tahap 3, pemain harus mencentang persetujuan dulu.
+- **Yang dikirim ke tahap 3 cuma bagian yang perlu:**
+  - dokumen bermakro: `vbaProject.bin` saja;
+  - arsip: program di dalamnya saja;
+  - program atau skrip: file itu sendiri.
+
+  PDF, gambar, dan dokumen tanpa makro tidak ditawari. Batasnya 20 MB.
+- **Kalau ada kendala** (file terlalu besar, gagal dibaca, server reputasi atau pemindai tidak bisa dihubungi), muncul pesan biasa. Hasil tahap 1 tetap berlaku.
+- **Link.** Bagian `?` dan `#` dibuang dulu sebelum dicek, supaya data pribadi di link tidak ikut. Yang dicek: kemiripan dengan merek, ciri teknis, umur domain, laporan, dan kata-kata yang mendesak.
+- **Belum ada server.** Hasil tahap 2 dan 3 masih contoh (lihat bagian 10). Pekerjaan servernya ada di daftar tugas Kaysan (item 20 sampai 22) dan Yazid (pemindai, proxy reputasi, feed).
+
+## 13. Halaman admin
+
+- **Halaman maintainer sekarang berdiri sendiri** di `admin/` (`index.html`, `admin.js`, `admin.css`), lepas dari halaman publik. Menu Satgas (Ctrl+Shift+L) dan CSS-nya sudah dibuang dari semua halaman publik.
+- **Bagian halaman:** Masuk, Ringkasan, Log, Masukan, Papan peringkat, dan Sistem.
+- **Pengaman yang terpasang:**
+  - `noindex, nofollow` dan `no-referrer`;
+  - sesi habis setelah 30 menit diam, dengan sisa waktu terlihat;
+  - hitung mundur saat login terkunci;
+  - konfirmasi sebelum menghapus, dengan fokus awal di Batal;
+  - semua teks dari data lewat `escapeHTML()`.
+- **Yang sudah memakai data server:**
+  - masuk dan keluar, status sesi;
+  - unduh CSV skor dan masukan;
+  - kosongkan skor atau masukan;
+  - daftar masukan;
+  - papan peringkat;
+  - angka utama di Ringkasan dari `dashboard-stats`.
+- **Yang masih contoh:**
+  - grafik dan rincian Ringkasan;
+  - Log;
+  - samaran pemain;
+  - hapus satu entri;
+  - mode demo dan reset;
+  - riwayat aksi;
+  - isi halaman Sistem.
+
+  Endpoint-nya ada di daftar tugas Kaysan (item 23 sampai 27). Penyajian `admin/` di alamat rahasia dan HTTPS ada di daftar tugas Yazid.
+- **Backend tidak diubah.** Halaman ini cuma memakai endpoint `/api/admin/*` yang sudah ada.

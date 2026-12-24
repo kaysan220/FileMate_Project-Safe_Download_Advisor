@@ -293,3 +293,101 @@ Untuk log anonim, sepakati apakah IP disingkat (misalnya `203.0.113.x`) atau dis
 - [ ] `python3 -m unittest discover -s tests -v` lulus dengan 0 skipped.
 - [ ] Kalau item 7 dikerjakan: satu pencarian umur domain, dan satu link berbahaya yang **tidak** dibuka (tunjukkan dari log Nginx bahwa tidak ada request keluar ke host itu).
 - [ ] `ls -l` untuk database, backup, dan log, yang menunjukkan izin 600.
+
+# FileMate Check 3 tahap dan halaman admin
+
+Konsepnya ada di `docs/FILEMATE-CHECK-V2.md`. UI sudah jadi dengan data contoh, endpoint-nya di daftar tugas Kaysan item 20–29. Bagian server di bawah ini yang membuat tahap 2, tahap 3, dan halaman admin bisa jalan di Linux. Item melanjutkan nomor sebelumnya.
+
+| Item | Isi | Label | Terkait Kaysan |
+| --- | --- | --- | --- |
+| 11 | ClamAV (clamd + freshclam) untuk pindai mendalam | BARU | 21, 22 |
+| 12 | Proxy reputasi tanpa log, plus RDAP/WHOIS | BARU (RDAP menggantikan item 7) | 20 |
+| 13 | Feed URLhaus dan OpenPhish lewat cron | BARU | 20 |
+| 14 | `ADMIN_PATH` dan penyajian halaman admin | BARU | 29 |
+| 15 | HTTPS dan cookie aman | UBAH | 28 |
+| 16 | Cloudflare Access di depan halaman admin (opsional) | BARU | — |
+| 17 | Log tanpa IP untuk endpoint cek, retensi 30 hari | BARU | 24 |
+| 18 | Data untuk halaman Sistem | BARU | 23, 26 |
+
+## 11. ClamAV untuk pindai mendalam
+
+**Kebutuhan:** `POST /api/cek/pindai` memindai bagian berisiko (program, skrip, `vbaProject.bin`) dengan ClamAV, tanpa pernah menjalankannya.
+
+- [ ] Pasang `clamav-daemon` dan `clamav-freshclam`. `freshclam` jalan otomatis (systemd timer atau cron), minimal sekali sehari.
+- [ ] clamd berjalan sebagai user non-root sendiri (bawaan paket: `clamav`), tidak sama dengan user aplikasi.
+- [ ] Aplikasi mengirim data ke clamd lewat socket (`INSTREAM`), jadi file **tidak perlu ditulis ke disk**. Kalau terpaksa memakai folder sementara: `tmpfs`, `noexec,nosuid,nodev`, dihapus langsung setelah dipindai.
+- [ ] Batas di `clamd.conf` disamakan: `StreamMaxLength 20M`, `MaxFileSize 20M`, `MaxScanSize 20M`.
+- [ ] Batas di Nginx: `client_max_body_size 21m` khusus untuk `/api/cek/pindai`, plus `limit_req` (misalnya 5 per menit per IP).
+- [ ] Uji dengan file EICAR **di dalam ZIP**, di server saja, tidak di repo (daftar tugas Rohit item 15). Hasilnya harus `Eicar-Test-Signature`.
+- [ ] Kalau clamd mati, endpoint menjawab `503` (UI menampilkan "Pindai mendalam lagi nggak tersedia").
+
+## 12. Proxy reputasi tanpa log, plus RDAP/WHOIS
+
+**Kebutuhan:** server menghubungi layanan luar atas nama pengunjung, tanpa menyimpan apa yang dicek.
+
+| Layanan | Yang dikirim | Catatan |
+| --- | --- | --- |
+| MalwareBazaar (abuse.ch) | SHA-256 | Butuh Auth-Key gratis |
+| VirusTotal | SHA-256 | Kuota gratis 500 per hari, 4 per menit |
+| CIRCL hashlookup | SHA-256 | Tanpa kunci |
+| Google Safe Browsing (Update API) | Potongan hash URL | Butuh API key; URL utuh tidak dikirim |
+| RDAP (bootstrap IANA) | Nama domain | Aturan SSRF dari item 7 tetap berlaku |
+
+- [ ] Semua API key di `.env`, tidak di repo dan tidak di log.
+- [ ] Hanya host di tabel di atas yang boleh dihubungi (daftar izin), dengan timeout pendek dan ukuran respons dibatasi.
+- [ ] **Tanpa log isi:** hash, host, dan path tidak tercatat di log aplikasi maupun access log Nginx (lihat item 17).
+- [ ] Cache hasil per hash/domain di memori (misalnya 1 jam) supaya kuota VirusTotal awet. Cache hilang saat restart, tidak disimpan ke disk.
+- [ ] Hitung pemakaian kuota per hari untuk halaman Sistem (item 18).
+- [ ] RDAP: item 7 sekarang dipakai untuk tahap 2 cek link, bukan lagi menunggu keputusan tempat hitung skor.
+
+## 13. Feed URLhaus dan OpenPhish lewat cron
+
+- [ ] Cron tiap 6 jam mengunduh daftar URLhaus dan OpenPhish (versi publik) ke `data/feed/` (hak akses 640, dimiliki user aplikasi).
+- [ ] Simpan versi terakhir yang berhasil. Kalau unduhan gagal, file lama dipakai terus dan halaman Sistem menampilkan kapan terakhir berhasil.
+- [ ] Backend mencocokkan host dan path dari pengunjung dengan feed ini secara lokal, jadi tidak ada request keluar untuk pengecekan ini.
+- [ ] Catat waktu unduhan terakhir (misalnya file `data/feed/terakhir.txt`) untuk item 18.
+
+## 14. `ADMIN_PATH` dan penyajian halaman admin
+
+**Kebutuhan:** halaman admin (`admin/` di repo) hanya bisa dibuka di alamat rahasia. Menu Satgas di halaman publik sudah dihapus.
+
+- [ ] Tambah `ADMIN_PATH` di `.env` server (misalnya `/kelola-` diikuti kode acak). Nilainya tidak masuk GitHub, tidak ditulis di dokumen, cukup dibagikan langsung ke tim.
+- [ ] Kalau Nginx menyajikan file statis: `location` khusus untuk `ADMIN_PATH` yang mengarah ke folder `admin/`. Path lain yang tidak dikenal tetap 404 biasa, tanpa petunjuk.
+- [ ] `admin/` **tidak** boleh bisa dibuka lewat `/admin/`, `/page/`, atau `/tampilan/`.
+- [ ] Tambah header `X-Robots-Tag: noindex, nofollow` dan `Cache-Control: no-store` di lokasi itu.
+- [ ] `ADMIN_PATH` tidak ditulis di `robots.txt` (kalau robots.txt menyebutnya, alamatnya malah ketahuan).
+- [ ] Endpoint `/api/admin/*` tetap di alamat yang sama. Yang dirahasiakan halamannya, keamanannya tetap dari password, kunci login, sesi, dan CSRF.
+
+## 15. HTTPS dan cookie aman
+
+- [ ] Situs memakai HTTPS (Cloudflare atau Let's Encrypt).
+- [ ] `COOKIE_SECURE=1` di `.env`, supaya cookie sesi admin bertanda `Secure`. `HttpOnly` dan `SameSite=Strict` sudah diatur di kode (`config.py`).
+- [ ] Cek di DevTools browser: cookie `session` punya ketiga tanda itu.
+
+## 16. Cloudflare Access di depan halaman admin (opsional)
+
+- [ ] Kalau situs lewat Cloudflare: buat aplikasi Cloudflare Access untuk `ADMIN_PATH` dan `/api/admin/*`, hanya untuk email anggota tim.
+- [ ] Dengan begitu, orang harus masuk pakai email tim dulu sebelum layar password FileMate muncul.
+- [ ] Kalau tidak dipakai, cukup catat alasannya di laporan.
+
+## 17. Log tanpa IP untuk endpoint cek, retensi 30 hari
+
+- [ ] Nginx: `access_log off` (atau format log tanpa IP dan tanpa query string) untuk `/api/cek/`.
+- [ ] Log aplikasi untuk tahap 2 dan 3 cuma mencatat jenis dan hasil (misalnya `cek tahap=3 hasil=terdeteksi`), tanpa nama file, hash, host, atau IP.
+- [ ] Log lain (log admin dari Kaysan item 24, log gunicorn, Nginx) dihapus otomatis setelah 30 hari (`logrotate` dengan `maxage 30`, atau cron yang menghapus baris lama di database).
+- [ ] IP di log admin disamarkan (`103.xx.xx.12`). Sepakati dengan Kaysan, karena `admin/auth.py` sekarang mencatat IP penuh saat login.
+
+## 18. Data untuk halaman Sistem
+
+Halaman Sistem (AD5) sekarang memakai data contoh. Usulan: satu endpoint admin dari Kaysan (`GET /api/admin/sistem`) yang membaca data berikut. Yazid menyiapkan sumbernya di server.
+
+| Kartu | Sumber data |
+| --- | --- |
+| Aplikasi | Commit yang sedang jalan (`git rev-parse --short HEAD` saat deploy, simpan ke file) dan jumlah worker gunicorn |
+| ClamAV (clamd) | Status socket clamd (`PING` → `PONG`) dan tanggal database signature (`sigtool --info` atau `freshclam.log`) |
+| Feed link | Waktu dari `data/feed/terakhir.txt` (item 13) |
+| Kuota API hari ini | Hitungan pemakaian dari item 12 |
+| Disk server | `shutil.disk_usage()` untuk partisi aplikasi, plus isi folder sementara pindai (harus kosong) |
+| Database | Ukuran `filemate.db`, hak akses (`stat`, harus 600), dan tanggal backup terakhir |
+
+- [ ] Data ini cukup dibaca saat halaman dibuka. Jangan menjalankan perintah berat atau perintah yang menerima masukan dari pengguna.

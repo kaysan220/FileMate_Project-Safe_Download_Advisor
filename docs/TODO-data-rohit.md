@@ -314,7 +314,13 @@ Kalau isi `skenario.json` berubah, tabel di atas dihitung ulang. Tes `test_skor_
 - [ ] Kalau perlu file tambahan untuk demo, cuma pakai **file aman dengan ekstensi menipu**. Contoh:
   - `Foto_Liburan.jpg` yang isinya teks biasa;
   - `Laporan.pdf.exe` yang isinya cuma header PE tanpa kode jalan.
-- [ ] **Jangan** memakai malware asli. Jangan juga memakai string uji EICAR, karena antivirus di laptop tim akan menghapus atau mengunci repo.
+- [ ] **Jangan** memakai malware asli.
+- [ ] File uji EICAR **boleh**, tapi khusus untuk uji tahap 3 (item 15) dan dengan aturan ketat:
+  - selalu di dalam ZIP;
+  - disimpan di luar repo, misalnya di server atau di folder laptop uji yang dikecualikan antivirus;
+  - **tidak pernah di-commit** ke repo, karena antivirus di laptop tim akan menghapus atau mengunci repo.
+
+  Di repo, demo arsip EICAR cukup memakai data contoh `Materi_Rapat.zip` di `inspector.js`.
 - [ ] Nama file dengan karakter kontrol atau RTL override (U+202E) memang ditolak `validasi_path_aman()`. Kalau mau mendemokan penolakan itu, pakai tes yang sudah ada, jangan dengan menambah file.
 - [ ] Perbarui perintah demo di `docs/PANDUAN_TIM.md`. Perintah lama masih memakai `Kupon_Belanja_Gratis.pdf.exe` dan `Aplikasi_Edit_Video_Pro.zip`, yang sudah dihapus.
 
@@ -338,11 +344,22 @@ Tanya Kaysan dulu: file demo yang tidak ada di skenario mana pun mungkin cukup d
 
 | Jenis | Contoh yang ada |
 | --- | --- |
-| File | `undangan` (Undangan_Pernikahan.pdf, isinya APK), `editvideo` |
+| File | `materi` (Materi_Rapat.zip, berisi PDF dan program `.com`, demo EICAR), `undangan` (Undangan_Pernikahan.pdf, isinya APK), `editvideo` (79 MB, untuk pesan "terlalu besar") |
 | Link | `mitranlaga.example` (beda satu huruf dengan `mitraniaga.example`), `editvideo.example` |
+| Daftar merek untuk "mirip merek" | `MEREK_CONTOH` di `inspector.js`: `mitraniaga.example`, `editvideo.example`, `nontonin.example`, `sinarjaya.example` |
+
+Setiap contoh sekarang punya tiga bagian: hasil tahap 1, jawaban tahap 2 (reputasi), dan jawaban tahap 3 (pindai atau sandbox). Bentuk jawabannya mengikuti contoh respons di daftar tugas Kaysan item 20 dan 21.
 
 - [ ] Usulkan 3–5 contoh file dan 3–5 contoh link, yang aman dan yang mencurigakan. Semua alamat `.example`.
 - [ ] Tiap contoh disertai fakta (jenis asli, kode, asal) dan alasan singkat. Jangan menulis vonis "aman" untuk file sungguhan.
+- [ ] **Daftar merek final** pengganti `MEREK_CONTOH`: 10–20 domain `.example` yang mewakili merek di skenario (bank, kantor, toko, layanan video). Satu baris per domain, plus nama mereknya.
+- [ ] Tiap contoh link disertai **hasil yang diharapkan** untuk tiap tahap:
+
+  ```json
+  {"link": "https://mitraniaga-promo.example/x?ref=1", "dicek": "mitraniaga-promo.example/x",
+   "tahap1": {"miripMerek": "mitraniaga.example", "ciriTeknis": [], "level": "tinggi"},
+   "tahap2": {"dilaporkan": false, "umurHari": null}}
+  ```
 
 Contoh usulan link:
 
@@ -567,3 +584,56 @@ Cuma deskripsi byte, bukan file berbahaya.
 - [ ] Struktur data: satu file lengkap (seperti contoh di item 8) dengan penjelasan tiap field.
 - [ ] Dataset uji: cuplikan `risiko_file.json` dan `cek_link.json`, plus jumlah barisnya.
 - [ ] Tes Kaysan yang membaca dataset itu dan lulus.
+
+# FileMate Check 3 tahap: data uji
+
+Konsepnya ada di `docs/FILEMATE-CHECK-V2.md`. Tahap 1 jalan di browser, tahap 2 dan 3 di server (daftar tugas Kaysan item 20–22, Yazid item 11–13).
+
+| Item | Isi | Label | Bareng siapa |
+| --- | --- | --- | --- |
+| 14 | Aturan YARA buatan sendiri | BARU | Yazid (dipasang di server), Fardan (kalau YARA di browser disetujui) |
+| 15 | File uji tahap 3 dan hasil yang diharapkan | BARU | Yazid |
+
+## 14. Aturan YARA buatan sendiri
+
+**Kebutuhan:** tahap 3 memakai ClamAV dan aturan YARA. Aturannya dibuat sendiri supaya bisa dijelaskan di laporan, bukan menyalin kumpulan aturan dari internet.
+
+- [ ] 3–6 aturan, masing-masing satu file `.yar` di folder baru `data/yara/`, dengan komentar singkat soal alasannya. Usulan awal:
+  - program Windows (header `MZ`) di dalam arsip;
+  - makro yang jalan otomatis (`AutoOpen`, `Document_Open`, `Workbook_Open`) di `vbaProject.bin`;
+  - makro yang memanggil `Shell`, `WScript.Shell`, atau `powershell`;
+  - PDF dengan `/JavaScript` atau `/Launch`;
+  - APK yang meminta izin `RECEIVE_SMS` dan `BIND_ACCESSIBILITY_SERVICE` sekaligus.
+- [ ] Contoh format:
+
+  ```yara
+  rule makro_jalan_otomatis
+  {
+      meta:
+          keterangan = "Makro yang langsung jalan saat dokumen dibuka"
+      strings:
+          $a = "AutoOpen" nocase
+          $b = "Document_Open" nocase
+          $c = "Workbook_Open" nocase
+      condition:
+          any of them
+  }
+  ```
+
+- [ ] Nama aturan dan `keterangan` memakai bahasa Indonesia sederhana, karena teksnya bisa tampil di hasil (misalnya "1 aturan cocok: program di dalam arsip").
+- [ ] Uji setiap aturan dengan file dari item 15: harus cocok untuk file yang dimaksud, dan tidak cocok untuk dokumen biasa.
+
+## 15. File uji tahap 3 dan hasil yang diharapkan
+
+**Kebutuhan:** file untuk menguji pemisahan bagian berisiko di browser dan pemindaian di server. Semuanya dummy dan tidak bisa merusak.
+
+| File | Isi | Hasil tahap 1 | Yang dikirim ke tahap 3 | Hasil tahap 3 |
+| --- | --- | --- | --- | --- |
+| `Materi_Uji.zip` | PDF dummy + `Lihat_Materi.com` berisi string uji EICAR | Arsip berisi program | `Lihat_Materi.com` saja | ClamAV `Eicar-Test-Signature` |
+| `Laporan.docm` | Dokumen Word dummy dengan `vbaProject.bin` berisi teks `AutoOpen` (tanpa kode jalan) | Dokumen bermakro | `vbaProject.bin` saja | YARA `makro_jalan_otomatis` |
+| `Aplikasi_Uji.zip` | Dokumen dummy + `Setup.exe` berisi header `MZ` saja | Arsip berisi program | `Setup.exe` saja | YARA program di dalam arsip, ClamAV tidak terdeteksi |
+| `Foto_Liburan.jpg.exe` | Header `MZ` saja | Program, akhiran ganda | File itu sendiri | Tidak terdeteksi ("bukan berarti aman") |
+| `Brosur.pdf` | PDF dengan `/JavaScript` | PDF berskrip | Tidak ditawarkan | — |
+
+- [ ] File berisi EICAR mengikuti aturan item 4: di dalam ZIP, di luar repo, tidak pernah di-commit. File lain boleh dibuat lewat skrip (misalnya tambahan di `data/buat_dummy.py` atau skrip baru), supaya bisa dibuat ulang tanpa menyimpan biner di repo.
+- [ ] Catat hasil yang diharapkan di `data/uji/tahap3.json`, supaya Kaysan bisa memakai baris yang sama untuk tes kelayakan (Kaysan item 22).
