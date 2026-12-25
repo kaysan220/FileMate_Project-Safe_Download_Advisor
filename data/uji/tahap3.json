@@ -1,0 +1,162 @@
+[
+  {
+    "id": "arsip_eicar",
+    "keterangan": "Arsip berisi file uji EICAR",
+    "nama": "Materi_Uji.zip",
+    "isi": [
+      {
+        "nama": "Materi.pdf",
+        "jenis": "pdf"
+      },
+      {
+        "nama": "Lihat_Materi.com",
+        "jenis": "eicar"
+      }
+    ],
+    "harapan": {
+      "kelompok": "arsip-program",
+      "ditawarkanTahap3": true,
+      "dikirim": [
+        "Lihat_Materi.com"
+      ],
+      "clamav": {
+        "terdeteksi": true,
+        "namaMengandung": "eicar"
+      }
+    },
+    "catatan": "Dibuat di server saja. Tidak boleh masuk repo."
+  },
+  {
+    "id": "arsip_program",
+    "keterangan": "Arsip berisi program dummy",
+    "nama": "Aplikasi_Uji.zip",
+    "isi": [
+      {
+        "nama": "Materi.pdf",
+        "jenis": "pdf"
+      },
+      {
+        "nama": "Setup.exe",
+        "jenis": "program_dummy"
+      }
+    ],
+    "harapan": {
+      "kelompok": "arsip-program",
+      "ditawarkanTahap3": true,
+      "dikirim": [
+        "Setup.exe"
+      ],
+      "clamav": {
+        "terdeteksi": false
+      }
+    },
+    "catatan": "Tidak terdeteksi bukan berarti aman."
+  },
+  {
+    "id": "dokumen_makro",
+    "keterangan": "Dokumen Word dengan makro dummy",
+    "nama": "Laporan.docm",
+    "isi": [
+      {
+        "nama": "[Content_Types].xml",
+        "jenis": "teks"
+      },
+      {
+        "nama": "word/document.xml",
+        "jenis": "teks"
+      },
+      {
+        "nama": "word/vbaProject.bin",
+        "jenis": "makro_dummy"
+      }
+    ],
+    "harapan": {
+      "kelompok": "makro",
+      "ditawarkanTahap3": true,
+      "dikirim": [
+        "vbaProject.bin"
+      ],
+      "clamav": {
+        "terdeteksi": false
+      }
+    },
+    "catatan": "Isi dokumen tidak ikut dikirim."
+  },
+  {
+    "id": "program_ganda",
+    "keterangan": "Program dummy dengan akhiran ganda",
+    "nama": "Foto_Liburan.jpg.exe",
+    "isi": [
+      {
+        "nama": "Foto_Liburan.jpg.exe",
+        "jenis": "program_dummy"
+      }
+    ],
+    "harapan": {
+      "kelompok": "program",
+      "ditawarkanTahap3": true,
+      "dikirim": [
+        "Foto_Liburan.jpg.exe"
+      ],
+      "clamav": {
+        "terdeteksi": false
+      }
+    },
+    "catatan": "Kategori tetap mengikuti hasil tahap 1."
+  },
+  {
+    "id": "pdf_berskrip",
+    "keterangan": "PDF berskrip, tahap 3 tidak ditawarkan",
+    "nama": "Brosur.pdf",
+    "isi": [
+      {
+        "nama": "Brosur.pdf",
+        "jenis": "pdf_berskrip"
+      }
+    ],
+    "harapan": {
+      "kelompok": "pdf",
+      "ditawarkanTahap3": false,
+      "dikirim": [],
+      "clamav": null
+    }
+  },
+  {
+    "id": "foto_biasa",
+    "keterangan": "Foto biasa, tahap 3 tidak ditawarkan",
+    "nama": "Liburan.jpg",
+    "isi": [
+      {
+        "nama": "Liburan.jpg",
+        "jenis": "jpg"
+      }
+    ],
+    "harapan": {
+      "kelompok": "gambar",
+      "ditawarkanTahap3": false,
+      "dikirim": [],
+      "clamav": null
+    }
+  },
+  {
+    "id": "arsip_biasa",
+    "keterangan": "Arsip tanpa program, tahap 3 tidak ditawarkan",
+    "nama": "Tugas.zip",
+    "isi": [
+      {
+        "nama": "Materi.pdf",
+        "jenis": "pdf"
+      },
+      {
+        "nama": "Foto.jpg",
+        "jenis": "jpg"
+      }
+    ],
+    "harapan": {
+      "kelompok": "arsip",
+      "ditawarkanTahap3": false,
+      "dikirim": [],
+      "clamav": null
+    }
+  }
+]
