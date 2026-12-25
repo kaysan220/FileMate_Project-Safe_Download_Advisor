@@ -171,8 +171,8 @@ FileMate/
 
 | File | Kegunaan |
 |------|----------|
-| `routes.py` | Rute baca-saja `/api/simulation/texts`, `/api/session/*` (start, inspect, decide, hint, finish, result, save, feedback) serta `/api/inspect` dan `/api/hash`. |
-| `service.py` | **Inti permainan.** State sesi di memori (`_sesi`, `_hasil`, dijaga lock): `mulai_sesi`, `periksa`, `putuskan`, `minta_hint`, `selesaikan` (skor akhir, kesalahan per jenis SPOOFING/HASH/FATIGUE/IMPULSIVE, riwayat), `ambil_hasil`, `simpan_hasil` (1x), `ambil_data_feedback` (1x). `after_decision` hanya dikirim sesudah file terkait diputuskan. `SesiError` untuk error 4xx. |
+| `routes.py` | Rute `/api/simulation/texts`, `/api/session/*` (start, inspect, report, leave, ask, preview, decide, hint, finish, result, save, feedback) serta `/api/inspect` dan `/api/hash`. |
+| `service.py` | **Inti permainan.** State sesi di memori (`_sesi`, `_hasil`, dijaga lock): `mulai_sesi`, `periksa`, `laporkan`, `tinggalkan_skenario`, `putuskan`, `minta_hint`, `selesaikan` (skor akhir hanya dari keputusan yang ada; file yang belum diputuskan netral dan dihitung terpisah), `ambil_hasil`, `simpan_hasil` (1x), `ambil_data_feedback` (1x). `after_decision` hanya dikirim sesudah file terkait diputuskan. `SesiError` untuk error 4xx. |
 | `scenario.py` | Membaca `skenario.json` dan `teks_umum.json`; `pilih_skenario()` (1 acak per kategori, urutan kasus & file diacak), `versi_publik()` (membuang kunci jawaban), `ringkasan_bank()` (statistik dashboard). |
 | `linux_utils.py` | `sha256sum`, `file --mime-type`, `ls -l`, `stat` terhadap `data/dummy_files/`. Nama berbahaya ditolak, symlink & bukan-file ditolak, `realpath` + `commonpath`, `shell=False` + `--`, environment bersih, timeout 3 detik, keluaran divalidasi. Perintah gagal → `UtilitasLinuxError` (503). Fallback Python berlabel hanya di non-Linux. |
 
@@ -246,7 +246,7 @@ Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `team_
 | File | Kegunaan |
 |------|----------|
 | `tests/test_linux_utils.py` | 29 tes keamanan & fungsi `linux_utils.py` (8 di-skip di Windows). |
-| `tests/test_sinkron_frontend.py` | 34 tes: request persis seperti frontend (alur main, simpan, feedback, batas per IP), menu admin, `/api/hash` & `/api/inspect`, logika skor & sanitasi, serta kecocokan `skenario.json` dengan file dummy. |
+| `tests/test_sinkron_frontend.py` | 76 tes: request persis seperti frontend, alur simulasi, report/leave, hasil FileMate dan counts, menu admin, utilitas, scoring, sanitasi, serta kecocokan skenario dengan file dummy. |
 | `docs/ARCHITECTURE.md` | Dokumen ini. |
 | `docs/API_CONTRACT.md` | Semua endpoint + contoh request/respons. |
 | `docs/DATA_SCHEMA.md` | Struktur `skenario.json`, tabel SQLite, state sesi, ekspor CSV. |
@@ -267,6 +267,8 @@ tidak pernah mengirim **hasil** ("skor saya 100"). Yang disimpan browser hanya I
 play.html (game.js)
 POST /api/session/start           → session_id + 3 skenario TANPA kunci jawaban
 POST /api/session/<sid>/inspect   {file_id, tool: xray|hash} → X-Ray: bukti forensik 1 file
+POST /api/session/<sid>/report   {file_id} → tandai laporan ke IT tanpa memilih open/delete
+POST /api/session/<sid>/leave    {scenario_id} → tutup workspace; keputusan kosong tetap netral
 POST /api/session/<sid>/decide    {file_id, action: open|delete}
                                   → benar/salah, skor berjalan; ending & pembahasan saat 1 kasus selesai
 POST /api/session/<sid>/hint      {scenario_id} → teks hint (−5, sekali per kasus)
@@ -295,6 +297,8 @@ POST /api/session/<sid>/feedback  {message}  → simpan 1x ke tabel feedback (in
 | POST | `/api/session/start` | `simulation/routes.py` | `game.js` |
 | GET | `/api/simulation/texts` | `simulation/routes.py` | `game.js` |
 | POST | `/api/session/<sid>/inspect` | `simulation/routes.py` | `game.js` |
+| POST | `/api/session/<sid>/report` | `simulation/routes.py` | `workspace_email.js` |
+| POST | `/api/session/<sid>/leave` | `simulation/routes.py` | workspace |
 | POST | `/api/session/<sid>/decide` | `simulation/routes.py` | `game.js` |
 | POST | `/api/session/<sid>/hint` | `simulation/routes.py` | `game.js` |
 | POST | `/api/session/<sid>/finish` | `simulation/routes.py` | `game.js` |

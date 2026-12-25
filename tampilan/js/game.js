@@ -6,6 +6,8 @@
      POST /api/session/start            -> 3 skenario TANPA kunci jawaban + nomor peserta
      POST /api/session/<sid>/cancel     -> keluar sebelum selesai: nomor peserta dilepas
      POST /api/session/<sid>/inspect    -> bukti X-Ray 1 file (setelah diperiksa)
+     POST /api/session/<sid>/report     -> laporan file tanpa menetapkan keputusan
+     POST /api/session/<sid>/leave      -> menutup workspace aktif; file tanpa keputusan tetap netral
      POST /api/session/<sid>/decide     -> benar/salah, skor terbaru, ending kasus
      POST /api/session/<sid>/hint       -> teks hint (penalti dihitung server)
      POST /api/session/<sid>/finish     -> skor akhir (dibaca result.js)
@@ -72,10 +74,13 @@ function showSessionExpired(pesan) {
 async function withGameLock(fn) {
     if (gameRequestBusy) return;
     gameRequestBusy = true;
+    const busyTarget = document.getElementById('workspacePanel') || document.getElementById('sim');
+    if (busyTarget) busyTarget.setAttribute('aria-busy', 'true');
     try {
-        await fn();
+        return await fn();
     } finally {
         gameRequestBusy = false;
+        if (busyTarget) busyTarget.removeAttribute('aria-busy');
     }
 }
 
@@ -548,10 +553,10 @@ function switchScenario(num) {
 
 /** Layar antara saat bagian hari berganti; tempat baru disiapkan di belakangnya saat layar tertutup penuh. */
 function transisiHari(dari, ke, ganti) {
-    const tujuan = TAMPILAN_SEMENTARA.tempat[ke.workspace.jenis];
+    const tujuan = TAMPILAN_UI.tempat[ke.workspace.jenis];
     const el = document.createElement('div');
     el.className = 'transisi-hari';
-    el.dataset.dari = TAMPILAN_SEMENTARA.tempat[dari.workspace.jenis].bagian;
+    el.dataset.dari = TAMPILAN_UI.tempat[dari.workspace.jenis].bagian;
     el.dataset.ke = tujuan.bagian;
     el.setAttribute('role', 'status');
     el.innerHTML = `<div class="th-langit"></div>
@@ -600,8 +605,8 @@ function setScore(nilai) {
 }
 
 /** Penutup kasus gaya Figma (Kpen/Hpen/Rpen), tampil di atas adegan dalam wadah. */
-function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, lanjut }) {
-    const t = TAMPILAN_SEMENTARA.penutupHari;
+function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, filemate, lanjut }) {
+    const t = teksUmum.penutupHari;
     const baris = Object.keys(NAMA_TANDA).map(nama => {
         const s = (signs && signs[nama]) || { found: 0, total: 0 };
         const [kelas, ikon, status] = !s.total ? ['na', 'n/a', 'Tidak berlaku']
@@ -615,13 +620,18 @@ function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, lanju
             <p>${escapeHTML(berita.teks)}</p>
             <p class="ph-sumber">${escapeHTML(t.sumber)}: <a href="${escapeHTML(berita.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(berita.sumber)}</a></p>
         </div>` : '';
-    const fm = t.contohFileMate[sessionScenarios[activeStage].workspace.jenis];
+    const fm = filemate && Array.isArray(filemate.checks) ? filemate : null;
+    const namaAturan = t.filemate.aturan;
+    const cocok = fm ? fm.checks.filter(c => c.status === 'cocok')
+        .map(c => `${namaAturan[c.rule] || c.rule} (${Number(c.weight)})`).join(' · ') : '';
+    const lainnya = fm ? fm.checks.filter(c => c.status !== 'cocok')
+        .map(c => `${namaAturan[c.rule] || c.rule}: ${c.reason}`).join(' · ') : '';
     const kotakFileMate = fm ? `
         <div class="ph-filemate">
-            <p class="ph-fm-kepala"><strong>${escapeHTML(t.filemate.judul)}</strong><span class="ph-fm-risiko ${fm.risiko.toLowerCase()}">${escapeHTML(t.filemate.risiko[fm.risiko])} · ${Number(fm.nilai)}</span></p>
+            <p class="ph-fm-kepala"><strong>${escapeHTML(t.filemate.judul)}</strong><span class="ph-fm-risiko ${fm.risk_category.toLowerCase()}">${escapeHTML(t.filemate.risiko[fm.risk_category])} · ${Number(fm.risk_score)}</span></p>
             <p class="ph-fm-file">${escapeHTML(fm.file)}</p>
-            <p class="ph-fm-cocok">${escapeHTML(t.filemate.cocok)}: ${escapeHTML(fm.cocok)} · ${escapeHTML(fm.lain)}</p>
-            <p class="ph-fm-contoh">${escapeHTML(t.filemate.contoh)}</p>
+            <p class="ph-fm-cocok">${escapeHTML(t.filemate.cocok)}: ${escapeHTML(cocok || 'Tidak ada')} · ${escapeHTML(lainnya || 'Semua tanda cocok')}</p>
+            <p class="ph-fm-contoh">${escapeHTML(t.filemate.penjelasan)}: ${escapeHTML(fm.checks.map(c => c.reason).join(' '))}</p>
         </div>` : '';
     wadah.insertAdjacentHTML('beforeend', `
         <div class="ph-latar">

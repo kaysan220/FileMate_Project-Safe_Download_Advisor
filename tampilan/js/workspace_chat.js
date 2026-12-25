@@ -6,9 +6,10 @@
      /ask                -> balasan orang yang ditanya lewat chat atau telepon
      /preview            -> apakah file minta dipasang saat dibuka
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
-     /decide             -> dari Buka, Pasang, Hapus, dan Blokir & laporkan
-   Blokir & laporkan hanya ada di chat nomor yang tidak tersimpan, jadi boleh mengirim "delete".
-   UI label dan ikon dari data_tampilan_sementara.js; isi kasus dari skenario server.
+     /report             -> sebelum menghapus file dari Blokir & laporkan
+     /decide             -> dari Buka, Pasang, Hapus, dan setelah laporan berhasil
+   Blokir & laporkan hanya ada di chat nomor yang tidak tersimpan.
+   UI aplikasi umum dari tampilan_config.js; teks dan isi kasus dari skenario server.
    Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog,
    tampilkanPenutupHari, nextScenario. Dari peta.js: Peta.temuan.
    Gaya catatan, toast, dan adegan keluar memakai kelas .kz-* dari workspace_email.css.
@@ -17,7 +18,7 @@ const WorkspaceChat = (() => {
     let k = null;        // keadaan kasus yang sedang dimainkan
     let nomorMain = 0;   // pewaktu dari kasus lama diabaikan
 
-    const T = () => TAMPILAN_SEMENTARA.halte;
+    const T = () => TAMPILAN_UI.halte;
     const ASET = '../tampilan/aset/peta/';
     const APP = ['pesan', 'kontak', 'telepon'];
     const IKON = {
@@ -30,7 +31,7 @@ const WorkspaceChat = (() => {
     const layar = () => el('wsLayar');
     const kontak = id => k.kontak.find(x => x.id === id);
     const file = id => k.kasus.files.find(f => f.id === id);
-    const tersimpan = x => T().tersimpan.includes(x.id);
+    const tersimpan = x => k.w.tersimpan.includes(x.id);
     const tombol = (aksi, teks, kelas = '', id = '') =>
         `<button type="button" class="${kelas}" data-aksi="${aksi}"${id !== '' ? ` data-id="${escapeHTML(String(id))}"` : ''}>${teks}</button>`;
     const tunggu = ms => {
@@ -85,9 +86,9 @@ const WorkspaceChat = (() => {
                     <nav class="hz-taskbar" id="hzTaskbar" aria-label="Aplikasi"></nav>
                 </section>
                 <aside class="kz-catatan" aria-labelledby="hzCatatanJudul">
-                    <h2 id="hzCatatanJudul">${escapeHTML(T().catatanJudul)}</h2>
+                    <h2 id="hzCatatanJudul">${escapeHTML(k.w.catatanJudul)}</h2>
                     <ul id="hzCatatan" aria-live="polite"></ul>
-                    ${tombol('keluar', escapeHTML(T().keluar), 'btn btn-primary kz-keluar')}
+                    ${tombol('keluar', escapeHTML(k.w.keluar), 'btn btn-primary kz-keluar')}
                 </aside>
             </div>`;
         layar().onclick = e => {
@@ -132,7 +133,7 @@ const WorkspaceChat = (() => {
     function gambarCatatan() {
         el('hzCatatan').innerHTML = k.catatan.length
             ? k.catatan.map(c => `<li>${escapeHTML(c)}</li>`).join('')
-            : `<li class="kz-kosong">${escapeHTML(T().catatanKosong)}</li>`;
+            : `<li class="kz-kosong">${escapeHTML(k.w.catatanKosong)}</li>`;
     }
 
     function catat(teks) {
@@ -146,7 +147,7 @@ const WorkspaceChat = (() => {
         if (k.mengetik === x.id) return 'sedang mengetik...';
         const p = x.pesan[x.pesan.length - 1];
         if (!p) return '';
-        if (p.file) return T().mengirimFile;
+        if (p.file) return k.w.mengirimFile;
         if (p.dari === 'saya') return `Kamu: ${p.teks}`;
         if (p.dari === 'dia') return p.teks;
         return `${p.dari}: ${p.teks}`;
@@ -164,7 +165,7 @@ const WorkspaceChat = (() => {
     }
 
     function kepala(x) {
-        const sub = tersimpan(x) ? (x.info.find(t => /anggota/.test(t)) || T().diKontak) : T().bukanKontak;
+        const sub = tersimpan(x) ? (x.info.find(t => /anggota/.test(t)) || k.w.diKontak) : k.w.bukanKontak;
         return `<header class="hz-kepala">
             ${tombol('daftar', '‹', 'hz-kembali')}
             <i aria-hidden="true"></i>
@@ -200,12 +201,12 @@ const WorkspaceChat = (() => {
         const x = kontak(k.aktif);
         x.baru = 0;
         if (k.info) {
-            return `${kepala(x)}<div class="hz-kartu"><h3>${escapeHTML(T().infoKontak)}</h3>
+            return `${kepala(x)}<div class="hz-kartu"><h3>${escapeHTML(k.w.infoKontak)}</h3>
                 <ul>${x.info.map(t => `<li>${escapeHTML(t)}</li>`).join('')}</ul></div>`;
         }
         const banner = !tersimpan(x) && !x.diblokir
-            ? `<div class="hz-banner"><span>${escapeHTML(T().bukanKontak)}</span>${tombol('blokir', escapeHTML(T().blokir), 'hz-blokir')}</div>` : '';
-        const bawah = x.diblokir ? `<p class="hz-catatan-bawah">${escapeHTML(T().sudahDiblokir)}</p>`
+            ? `<div class="hz-banner"><span>${escapeHTML(k.w.bukanKontak)}</span>${tombol('blokir', escapeHTML(k.w.blokir), 'hz-blokir')}</div>` : '';
+        const bawah = x.diblokir ? `<p class="hz-catatan-bawah">${escapeHTML(k.w.sudahDiblokir)}</p>`
             : k.mengetik === x.id || k.selesai ? ''
             : x.pilihan.map((p, i) => tombol('balas', escapeHTML(p.teks), 'hz-balas', i)).join('');
         const isi = `${kepala(x)}${banner}
@@ -229,14 +230,14 @@ const WorkspaceChat = (() => {
             return `<h2 class="hz-judul">${escapeHTML(T().app.telepon)}</h2>
                 <ul class="hz-daftar">${k.w.telepon.map((x, i) => `
                     <li><button type="button" class="hz-baris" data-aksi="telepon" data-id="${i}"><i aria-hidden="true"></i>
-                        <span><strong>${escapeHTML(x.nama)}</strong><span>${escapeHTML(T().app.telepon)}</span></span></button></li>`).join('')}
+                        <span><strong>${escapeHTML(x.nama)}</strong>                        <span>${escapeHTML(T().app.telepon)}</span></span></button></li>`).join('')}
                 </ul>`;
         }
         const x = k.w.telepon[p.i];
         return `<div class="hz-panggil">
-            <p class="hz-panggil-nama"><span>${escapeHTML(T().memanggil)}</span><strong>${escapeHTML(x.nama)}</strong></p>
+            <p class="hz-panggil-nama"><span>${escapeHTML(k.w.memanggil)}</span><strong>${escapeHTML(x.nama)}</strong></p>
             <div class="hz-gel-daftar">${p.isi.map(gelembung).join('')}</div>
-            ${tombol('tutup-telepon', escapeHTML(T().tutupTelepon), 'hz-tutup')}
+            ${tombol('tutup-telepon', escapeHTML(k.w.tutupTelepon), 'hz-tutup')}
         </div>`;
     }
 
@@ -293,7 +294,7 @@ const WorkspaceChat = (() => {
         const x = kontak(idKontak);
         const dilihat = k.app === 'pesan' && k.aktif === idKontak && !k.info && !k.akibat;
         x.pesan.push({ ...pesan, segar: dilihat });
-        const teks = pesan.file ? `${T().mengirimFile}: ${file(pesan.file).shownName}` : pesan.teks;
+        const teks = pesan.file ? `${k.w.mengirimFile}: ${file(pesan.file).shownName}` : pesan.teks;
         suara(`${x.nama}: ${teks}`);
         bunyi('notif-chat');
         if (!dilihat) {
@@ -409,8 +410,8 @@ const WorkspaceChat = (() => {
 
     // APK dipasang: akun chat dipakai orang lain (skor sudah dihitung server)
     async function adeganAkibat() {
-        el('hzIsi').innerHTML = `<div class="hz-memasang" role="status"><span class="hz-putar" aria-hidden="true"></span><p>${escapeHTML(T().memasang)}</p></div>`;
-        suara(T().memasang);
+        el('hzIsi').innerHTML = `<div class="hz-memasang" role="status"><span class="hz-putar" aria-hidden="true"></span><p>${escapeHTML(k.w.memasang)}</p></div>`;
+        suara(k.w.memasang);
         await tunggu(1400);
         if (k.selesai) return;
         k.akibat = { pesan: [] };
@@ -440,6 +441,10 @@ const WorkspaceChat = (() => {
             const t = teksUmum.keluarKasus;
             if (!await tanyaDialog({ judul: t.chat.judul, teks: t.chat.teks, batal: t.kembali, ya: t.chat.lanjut })) return;
         }
+        const hasilKeluar = await withGameLock(() =>
+            sessionRequest('leave', { scenario_id: k.kasus.id })
+        );
+        if (!hasilKeluar) return;
         k.selesai = true;
         nomorMain++;   // pesan yang masih tertunda dibatalkan
         belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
@@ -447,24 +452,18 @@ const WorkspaceChat = (() => {
         bunyi('keluar');
         layar().innerHTML = `<div class="kz kz-rapat">
             <img class="kz-latar-penuh" src="${ASET}halte_wide.png" alt="Halte, bus datang">
-            <p class="kz-jam hz-bus-datang" role="status">${escapeHTML(T().busDatang)}</p></div>`;
+            <p class="kz-jam hz-bus-datang" role="status">${escapeHTML(k.w.busDatang)}</p></div>`;
         await tunggu(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 2200);
-        penutup(belum.filter(f => terlihat(f.id)).length);
+        penutup(hasilKeluar.undecided_files, hasilKeluar.signs);
     }
 
-    function penutup(jumlahBelum) {
+    function penutup(jumlahBelum, tandaBackend) {
         const a = k.akhir;
         const files = k.kasus.files;
         const bahaya = files.some(f => f.status === 'INFECTED');
-        const hitung = kunci => files.filter(f => kunci(k.cek[f.id])).length;
-        // Tanpa jawaban server (keluar lebih dulu), tanda dihitung dari pemeriksaan di layar ini
-        const signs = a ? a.signs : {
-            sumber: { found: hitung(c => c.sumber || c.tanya), total: files.length },
-            jenis: { found: hitung(c => c.jenis), total: files.length },
-            checksum: { found: 0, total: 0 }
-        };
+        const signs = (a && a.signs) || tandaBackend;
         let judul = a ? a.lesson_title : k.w.penutup.awal;
-        let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${T().penutupBelum}` : '');
+        let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${k.w.penutup.belum}` : '');
         if (bahaya) {
             judul = k.w.penutup.bahaya;
             teks = a ? a.ending : `${k.w.akibat.banner}.`;
@@ -473,6 +472,7 @@ const WorkspaceChat = (() => {
             wadah: layar().querySelector('.kz'),
             judul, teks, bahaya, signs,
             berita: a && a.real_case,
+            filemate: a && a.filemate,
             lanjut: k.w.penutup.lanjut
         });
     }
@@ -543,7 +543,7 @@ const WorkspaceChat = (() => {
             k.panggilan = { i: Number(i), isi: [] };
             gambar();
             fokus('[data-aksi="tutup-telepon"]');
-            suara(`${T().memanggil} ${x.nama}`);
+            suara(`${k.w.memanggil} ${x.nama}`);
             ngobrolDiTelepon(x, k.panggilan);   // tidak ditunggu, supaya Tutup tetap bisa ditekan
         },
         'tutup-telepon'() {
@@ -561,7 +561,7 @@ const WorkspaceChat = (() => {
             catat(`Nama file asli: ${b.real_name} (${b.file_type})`);
             const baris = d => d.map(([judul, isi]) => `<div><dt>${judul}</dt><dd>${escapeHTML(isi)}</dd></div>`).join('');
             bukaOv(`
-                <h3 id="hzOvJudul">${escapeHTML(T().infoFile)}</h3>
+                <h3 id="hzOvJudul">${escapeHTML(k.w.infoFile)}</h3>
                 <dl class="kz-fakta">${baris([['Nama', b.real_name], ['Jenis', b.file_type], ['Ukuran', b.size],
                     ['Dari', dari ? `${dari.nama}${tersimpan(dari) ? ' (kontak tersimpan)' : ''}` : '-']])}</dl>
                 <details><summary>Detail teknis</summary>
@@ -597,12 +597,12 @@ const WorkspaceChat = (() => {
         async hapus(id) {
             const f = file(id);
             if (!await putuskan(f.id, 'delete')) return;
-            toast(T().dihapus);
-            suara(T().dihapus);
+            toast(k.w.dihapus);
+            suara(k.w.dihapus);
             fokus('.hz-kembali');
             if (f.id === k.fileAwal) { setelahFileNomorBaru(); return; }   // tidak ditunggu
             (async () => {
-                await ketikLalu('rina', T().rinaTanya.map(teks => ({ dari: 'dia', teks })));
+                await ketikLalu('rina', k.w.rinaTanya.map(teks => ({ dari: 'dia', teks })));
                 tagih();
             })();
         },
@@ -611,8 +611,10 @@ const WorkspaceChat = (() => {
             if (!x || tersimpan(x) || x.diblokir) return;
             const f = file(k.fileAwal);
             if (x.id === k.pengirim && !f.status) {
-                // Dicatat sebagai cek sumber dulu, lalu file dari nomor ini dihapus
-                if (!await periksa(f.id, 'sumber')) return;
+                const laporan = await sessionRequest('report', { file_id: f.id });
+                if (!laporan) return;
+                f.dilaporkan = true;
+                f.inspected = true;
                 k.cek[f.id].sumber = true;
                 if (!await putuskan(f.id, 'delete')) return;
                 setelahFileNomorBaru();   // tidak ditunggu
@@ -620,8 +622,8 @@ const WorkspaceChat = (() => {
             x.diblokir = true;
             gambar();
             fokus('.hz-kembali');
-            toast(T().diblokir);
-            suara(T().diblokir);
+            toast(k.w.diblokir);
+            suara(k.w.diblokir);
         },
         keluar() { return masukinHp(); }
     };
