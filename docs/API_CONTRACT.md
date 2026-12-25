@@ -302,6 +302,8 @@ Hasil `/finish` + `saved`, `masked_name`, `participant_code`, `feedback_sent`. K
 **Request** `{ "username": "Rohit" }` → simpan **1x** ke tabel `scores` dengan skor dari server.
 Yang disimpan: `kode_peserta` (`peserta-001`) + `nama_anonim` pseudo (`R****T`); nama asli tidak disimpan.
 **Respons `201`** `{ participant_code, masked_name, score, time, risk_category }`; kedua kali `409`.
+Jika masih ada file yang belum diputuskan (`undecided_files > 0`), skor tidak disimpan dan server menjawab
+`400 "Masih ada file yang belum kamu putuskan, jadi skor ini tidak masuk papan peringkat."`
 
 ### 4.8 `POST /api/session/<sid>/feedback`
 **Request** `{ "message": "..." }` — inisial & skor diambil dari sesi. **1x** per sesi (`409`).

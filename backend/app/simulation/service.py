@@ -541,6 +541,8 @@ def simpan_hasil(sid, username):
         data = _ambil_hasil(sid)
         if data["nama"] is not None:
             raise SesiError("Skor sesi ini sudah disimpan ke leaderboard.", 409)
+        if data["hasil"]["undecided_files"] > 0:
+            raise SesiError("Masih ada file yang belum kamu putuskan, jadi skor ini tidak masuk papan peringkat.", 400)
         data["nama"] = sensor_nama(username)
         skor = data["hasil"]["score"]
         return {

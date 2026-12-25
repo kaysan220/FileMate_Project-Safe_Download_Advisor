@@ -59,6 +59,15 @@ class _DasarServer(unittest.TestCase):
         self.app = create_app({"TESTING": True, "DB_PATH": self.db})
         self.client = self.app.test_client()
 
+    def putuskan_semua_file(self, sid, scenarios):
+        for skenario in scenarios:
+            for file in skenario["files"]:
+                r = self.client.post(
+                    f"/api/session/{sid}/decide",
+                    json={"file_id": file["id"], "action": "open"},
+                )
+                self.assertEqual(r.status_code, 200)
+
 
 # Endpoint frontend.
 class TesKontrakFrontend(_DasarServer):
@@ -72,9 +81,11 @@ class TesKontrakFrontend(_DasarServer):
             return [{"inisial": i, "pesan": p}
                     for i, p in conn.execute("SELECT inisial_anonim, pesan FROM feedback ORDER BY id")]
 
-    # Buat sesi singkat untuk pengujian.
+    # Buat sesi lengkap untuk pengujian penyimpanan skor.
     def sesi_selesai(self, username=None):
-        sid = self.client.post("/api/session/start", json={}).get_json()["data"]["session_id"]
+        mulai = self.client.post("/api/session/start", json={}).get_json()["data"]
+        sid = mulai["session_id"]
+        self.putuskan_semua_file(sid, mulai["scenarios"])
         hasil = self.client.post(f"/api/session/{sid}/finish", json={}).get_json()["data"]
         if username is not None:
             r = self.client.post(f"/api/session/{sid}/save", json={"username": username})
@@ -114,6 +125,19 @@ class TesKontrakFrontend(_DasarServer):
         # Pastikan nama disanitasi dan dipotong.
         self.assertEqual(disimpan, ["A****M", "S****P"])
 
+    def test_simpan_skor_ditolak_jika_file_belum_diputuskan(self):
+        sid = self.client.post("/api/session/start", json={}).get_json()["data"]["session_id"]
+        self.sesi(sid, "finish")
+
+        r = self.sesi(sid, "save", {"username": "Rohit"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(
+            r.get_json()["message"],
+            "Masih ada file yang belum kamu putuskan, jadi skor ini tidak masuk papan peringkat.",
+        )
+        self.assertFalse(self.client.get(f"/api/session/{sid}/result").get_json()["data"]["saved"])
+        self.assertEqual(self.client.get("/api/leaderboard").get_json(), [])
+
     # Nomor peserta.
     def test_nomor_peserta_dipesan_saat_mulai(self):
         self.assertEqual(self.client.get("/api/session/next-participant").get_json()["data"],
@@ -123,6 +147,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(self.client.get("/api/session/next-participant").get_json()["data"]["participant_code"],
                          "peserta-002")
         sid = sesi["session_id"]
+        self.putuskan_semua_file(sid, sesi["scenarios"])
         self.assertEqual(self.sesi(sid, "finish").get_json()["data"]["participant_code"], "peserta-001")
         self.assertEqual(self.client.get(f"/api/session/{sid}/result").get_json()["data"]["participant_code"],
                          "peserta-001")
@@ -492,7 +517,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertIn("putuskan(f.id, 'delete')", langganan.group(1))
         self.assertNotIn("sessionRequest('report'", langganan.group(1))
 
-    def test_teks_workspace_dari_skenario_dan_tidak_ada_fallback_contoh(self):
+    def test_teks_workspace_dari_skenario_dan_deteksi_merek_link(self):
         def baca_tampilan(nama):
             path = os.path.join(ROOT, "tampilan", "js", nama)
             with open(path, encoding="utf-8") as f:
@@ -519,8 +544,14 @@ class TesKontrakFrontend(_DasarServer):
         self.assertNotIn("rinaTanya", config)
         self.assertIn("apiKirimJSON(endpoint, data)", api)
         self.assertNotIn("CONTOH_LANJUT_UMUM", inspector)
-        self.assertNotIn("MEREK_CONTOH", inspector)
+        self.assertIn("MEREK_CONTOH", inspector)
+        self.assertIn("function cekMirip(host)", inspector)
+        self.assertIn("const mirip = cekMirip(r.host);", inspector)
         self.assertNotIn("CONTOH — menunggu backend item #", inspector)
+        with open(os.path.join(ROOT, "page", "result.html"), encoding="utf-8") as f:
+            result_html = f.read()
+        self.assertIn("id=\"saveStatusText\"", result_html)
+        self.assertIn("hasil.body.message", baca_tampilan("result.js"))
 
         mulai = self.mulai_sesi()
         workspace = {s["workspace"]["jenis"]: s["workspace"] for s in mulai["scenarios"]}
@@ -714,7 +745,9 @@ class TesAdmin(_DasarServer):
         self.assertEqual(self.client.post("/api/admin/clear/peserta").status_code, 404)  # sudah digabung
         # Reset leaderboard juga mengatur ulang nomor peserta.
         def simpan_baru():
-            sid = self.client.post("/api/session/start", json={}).get_json()["data"]["session_id"]
+            mulai = self.client.post("/api/session/start", json={}).get_json()["data"]
+            sid = mulai["session_id"]
+            self.putuskan_semua_file(sid, mulai["scenarios"])
             self.client.post(f"/api/session/{sid}/finish", json={})
             return self.client.post(f"/api/session/{sid}/save", json={"username": "Rohit"}).get_json()["data"]
         simpan_baru()

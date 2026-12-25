@@ -128,6 +128,8 @@ const CONTOH_FILE = {
     }
 };
 
+// CONTOH — daftar merek menunggu data dari Rohit (TODO data)
+const MEREK_CONTOH = ['mitraniaga.example', 'editvideo.example', 'nontonin.example', 'sinarjaya.example'];
 const PEMENDEK_LINK = ['bit.ly', 's.id', 'tinyurl.com', 't.co', 'goo.gl', 'cutt.ly', 'shorturl.at', 'rb.gy', 'is.gd', 'ow.ly'];
 
 const CONTOH_LINK = {
@@ -1073,6 +1075,37 @@ function hostDariLink(teks) {
     return r ? r.host : '';
 }
 
+function jarakEdit(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+            d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+    }
+    return d[a.length][b.length];
+}
+
+function domainUtama(host) {
+    const label = host.split('.');
+    const sld = ['co', 'ac', 'go', 'or', 'web', 'my', 'sch', 'net', 'com'];
+    const n = label.length >= 3 && sld.includes(label[label.length - 2]) && label[label.length - 1].length === 2 ? 3 : 2;
+    return label.slice(-n).join('.');
+}
+
+function cekMirip(host) {
+    const utama = domainUtama(host);
+    for (const merek of MEREK_CONTOH) {
+        if (utama === merek) return { resmi: merek };
+        const namaMerek = merek.split('.')[0];
+        const namaHost = utama.split('.')[0];
+        if (jarakEdit(namaHost, namaMerek) <= 2) return { mirip: merek, alasan: `Beda tipis dengan ${merek} ("${namaHost}" vs "${namaMerek}").` };
+        if (namaHost.includes(namaMerek)) return { mirip: merek, alasan: `Memakai nama ${namaMerek} dengan tambahan kata, padahal domain resminya ${merek}.` };
+        if (host.split('.').slice(0, -2).includes(namaMerek)) return { mirip: merek, alasan: `Nama ${namaMerek} cuma ada di depan alamat. Domain aslinya ${utama}.` };
+    }
+    return null;
+}
+
 function ciriTeknis(r) {
     const ciri = [];
     if (/^\d{1,3}(\.\d{1,3}){3}$/.test(r.host) || r.host.startsWith('[')) ciri.push('alamatnya berupa angka IP');
@@ -1085,10 +1118,13 @@ function ciriTeknis(r) {
 }
 
 function nilaiRisikoLink(r, jawaban) {
+    const mirip = cekMirip(r.host);
     const ciri = ciriTeknis(r);
     const desakan = jawaban.desakan.filter(d => d !== 'Nggak ada');
     const tanda = [
-        { nama: 'Mirip merek', bobot: 4, status: 'belum', teks: 'Daftar domain resmi belum tersedia, jadi kemiripan merek belum bisa dinilai.' },
+        mirip && mirip.mirip
+            ? { nama: 'Mirip merek', bobot: 4, status: 'bahaya', teks: mirip.alasan }
+            : { nama: 'Mirip merek', bobot: 4, status: 'aman', teks: mirip && mirip.resmi ? `Ini domain resmi ${mirip.resmi}.` : 'Nggak mirip merek di daftar FileMate.' },
         { nama: 'Pernah dilaporkan', bobot: 4, status: 'belum', teks: 'Dicek di tahap 2.' },
         { nama: 'Umur domain', bobot: 2, status: 'belum', teks: 'Dicek di tahap 2 lewat RDAP.' },
         ciri.length
@@ -1121,7 +1157,7 @@ function nilaiRisikoLink(r, jawaban) {
         },
         bawahKanan: {
             judul: 'Dibandingkan dengan',
-            teks: ['Kemiripan merek belum bisa dinilai karena daftar domain resmi belum tersedia.']
+            teks: mirip && mirip.mirip ? [`Domain resmi yang mirip: ${mirip.mirip}.`, mirip.alasan] : ['Nggak ada merek di daftar FileMate yang mirip dengan domain ini.']
         },
         detail: `Domain ${r.host} · path ${r.path || '/'} · ${r.https ? 'HTTPS' : 'HTTP'}${r.dibuang ? ' · query string dan # dibuang sebelum dicek' : ''}`,
         penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko rendah bukan jaminan link pasti aman.'
