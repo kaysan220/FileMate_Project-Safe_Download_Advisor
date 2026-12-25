@@ -210,21 +210,19 @@ Pemindahan teks tampilan ke `skenario.json` dibahas bersama Rohit lewat daftar t
 
 ## 10. Cara sementara yang masih aktif
 
-Semua cara sementara ini sengaja dipasang supaya simulasi bisa dimainkan penuh sebelum backend siap. Masing-masing diganti setelah item backend atau data terkait selesai.
+Butir berikut adalah catatan migrasi. Teks skenario workspace sekarang dikirim dari backend; konfigurasi frontend yang tersisa hanya mengatur tampilan umum.
 
 | Penanda atau cara | Lokasi | Diganti dengan |
 | --- | --- | --- |
-| `SEMENTARA — pindah ke skenario.json` (semua teks tampilan Figma) | `tampilan/js/data_tampilan_sementara.js:1` | Isi `skenario.json` (TODO Rohit item 1, TODO Kaysan item 7) |
-| `CONTOH — menunggu backend item #3` (`contohFileMate`, nama file rekaan) | `tampilan/js/data_tampilan_sementara.js:306` | `filemate` di pembahasan kasus (TODO Kaysan item 3) |
-| `CONTOH — menunggu backend item #5` (`CONTOH_DILAPORKAN`) | `tampilan/js/result.js:85` | `counts` di `/result` (TODO Kaysan item 5) |
+| Teks skenario workspace tersalin di frontend | `tampilan/js/tampilan_config.js`, `workspace_*.js` | Konten workspace dari `/api/session/start`; konfigurasi frontend hanya untuk UI umum dan geometri |
+| Placeholder FileMate lama (`contohFileMate`) | Frontend sebelum migrasi | `filemate` di pembahasan kasus |
+| Placeholder hitungan lama (`CONTOH_DILAPORKAN`) | Frontend sebelum migrasi | `counts` di `/result` |
 | "Laporkan ke IT" dan "Blokir & laporkan" dikirim sebagai `inspect sumber` | `workspace_email.js`, `workspace_chat.js` | `inspect report` (TODO Kaysan item 1) |
 | Keluar sebelum semua file diputuskan: server menganggap file itu dibuka saat `finish` | `workspace_*.js`, `game.js` | `leave` (TODO Kaysan item 2, mengubah skor) |
 | Tanda di kartu penutup dihitung browser kalau pemain keluar lebih awal | `game.js` (`tampilkanPenutupHari`) | `signs` dari `leave` (TODO Kaysan item 2) |
-| Hasil tahap 2 dan 3 untuk file dan link contoh | `inspector.js:67` (`CONTOH_FILE`, `CONTOH_LINK`) | Tetap contoh untuk demo. Daftar contoh dirapikan Rohit (TODO Rohit item 5) |
-| `cekLanjut()` belum memanggil server, cuma menunggu 700 ms lalu mengembalikan jawaban contoh | `tampilan/js/api.js:52` | `ENDPOINT_CEK` sungguhan (TODO Kaysan item 20 dan 21) |
-| Jawaban tahap 2 dan 3 untuk file sungguhan (`CONTOH_LANJUT_UMUM`) | `inspector.js:165` | Jawaban server (TODO Kaysan item 20 dan 21) |
-| Reputasi link: umur domain dan "dilaporkan" | `inspector.js:227`, `inspector.js:272` | `reputasi-link` (TODO Kaysan item 20) |
-| Daftar merek untuk cek kemiripan (`MEREK_CONTOH`) | `inspector.js:187` | Daftar merek dari Rohit (TODO Rohit item 5) |
+| Hasil tahap 2 dan 3 dari contoh file/link | `inspector.js` (`CONTOH_FILE`, `CONTOH_LINK`) | Demo lokal hanya mengisi tahap 1; hasil tahap lanjut tidak memakai fixture |
+| `cekLanjut()` mengembalikan jawaban contoh tanpa request | `tampilan/js/api.js` | Memanggil API dan menampilkan kegagalan jika endpoint tidak tersedia; tanpa fallback contoh |
+| Daftar merek palsu untuk cek kemiripan (`MEREK_CONTOH`) | `inspector.js` | Dihapus; kemiripan dinyatakan belum dinilai sampai daftar domain tepercaya tersedia |
 | Admin: ringkasan, log, samaran pemain, mode demo, riwayat aksi (`CONTOH_*`) | `admin/admin.js:31` | Endpoint admin baru (TODO Kaysan item 23 sampai 26) |
 | Admin: hapus satu entri papan peringkat cuma menampilkan pemberitahuan | `admin/admin.js:642` | `DELETE /api/admin/scores/<id>` (TODO Kaysan item 25) |
 | Nama file suara kosong | `tampilan/js/suara.js` (`FILE_SUARA`) | File CC0 di `tampilan/aset/suara/`, dicatat di `CREDITS.md` |

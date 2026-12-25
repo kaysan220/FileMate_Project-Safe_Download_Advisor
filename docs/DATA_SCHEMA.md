@@ -81,6 +81,8 @@ Isi saat ini: SPOOFING 4, HASH 3, FATIGUE 3 skenario (47 file, 23 malware).
 `tempat` berisi nama, tugas, dan `benda[]`; setiap `benda.id` dicocokkan UI dengan koordinat di JavaScript.
 Field per kasus seperti `bukuKontak`, `pesanKantor`, `telepon`, `balasanLapor`, `akibat`, dan `penutup`
 juga publik. Isi dokumen `files[].isi` tetap publik untuk semua file agar isi tidak membocorkan mana yang jebakan.
+Semua teks yang spesifik pada kasus/workspace harus berada di objek ini; `tampilan_config.js` hanya
+menyimpan geometri adegan dan teks UI umum yang tidak bergantung pada skenario.
 
 `workspace.setelahKeputusan` bersifat rahasia dan dibuang oleh `versi_publik()`. Server hanya
 mengirim kontennya sebagai `after_decision` pada respons `decide` untuk file yang terkait.
@@ -240,6 +242,8 @@ _sesi[session_id] = {
     "keputusan": {file_id: "open" | "delete"},
     "urutan_keputusan": [file_id, ...],         # untuk riwayat di halaman hasil
     "diperiksa": {file_id, ...},                # set: file yang sudah di-/inspect
+    "laporan": {file_id, ...},                  # set: file yang dilaporkan ke IT
+    "skenario_ditinggalkan": {scenario_id, ...},
     "impulsif":  0,                             # keputusan tanpa inspeksi
     "hint":      {scenario_id, ...},            # set
 }
@@ -304,7 +308,7 @@ Dari `backend/app/scoring/calculator.py`:
 | Membuka malware              | −15 per file |
 | Menghapus file aman          | −5 per file |
 | Memakai hint                 | −5 per skenario (sekali per kasus) |
-| File yang belum diputuskan saat `/finish` | dianggap dibuka |
+| File yang belum diputuskan saat `/finish` | tidak dianggap dibuka; dihitung sebagai belum diputuskan |
 | Batas bawah                  | 0     |
 
 | Skor   | Kategori risiko |

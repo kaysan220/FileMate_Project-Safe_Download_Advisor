@@ -52,6 +52,8 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/simulation/texts` | `simulation/routes.py` | – | `game.js` |
 | POST   | `/api/session/start` | `simulation/routes.py` | – | `game.js` |
 | POST   | `/api/session/<sid>/inspect` | `simulation/routes.py` | sid | `game.js` |
+| POST   | `/api/session/<sid>/report` | `simulation/routes.py` | sid | `workspace_email.js` |
+| POST   | `/api/session/<sid>/leave` | `simulation/routes.py` | sid | `workspace_email.js`, `workspace_browser.js`, `workspace_chat.js` |
 | POST   | `/api/session/<sid>/ask` | `simulation/routes.py` | sid | `workspace_chat.js`, `workspace_email.js` |
 | POST   | `/api/session/<sid>/preview` | `simulation/routes.py` | sid | `workspace_chat.js` |
 | POST   | `/api/session/<sid>/decide` | `simulation/routes.py` | sid | `game.js` |
@@ -69,6 +71,12 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/admin/feedback?limit=<n>` | `admin/routes.py` | admin | `admin.js` |
 | GET    | `/api/admin/export/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
 | POST   | `/api/admin/clear/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
+
+> **Status FileMate Check tahap lanjut (2026-12-25):** `tampilan/js/api.js` memanggil
+> `POST /api/cek/reputasi-file`, `/api/cek/reputasi-link`, `/api/cek/pindai`, dan
+> `/api/cek/sandbox`, tetapi backend belum mendaftarkan rute tersebut; saat ini semuanya menjawab
+> `404`. Frontend menampilkan kendala layanan dan tidak memakai hasil contoh sebagai fallback.
+> `POST /api/virustotal/lookup` adalah endpoint terpisah dan belum menjadi adapter untuk rute-rute itu.
 
 > Browser hanya menyimpan ID sesi (`filemate_session_id`) dan nama panggilan. Soal, penilaian, skor,
 > ending, dan hint semuanya dari server.
@@ -181,6 +189,8 @@ Field yang **dihapus** dari versi publik: `isMalware`, `payloadStatus` (file); `
 Kasus `workspace`: bukti file, balasan orang yang ditanya, asal unduhan, `filePenipu`, `fileAsli`,
 `kasusNyata`, dan `setelahKeputusan` juga dihapus. Isi umum UI datang terpisah dari
 `GET /api/simulation/texts`; `files[].isi` tetap publik, termasuk untuk file jebakan.
+Teks dan label khusus workspace ikut dikirim sebagai bagian `workspace` dari respons ini; frontend
+tidak menyimpan salinan teks kasus.
 **Error:** `503` jika sesi aktif mencapai 500.
 
 ### 4.2 `POST /api/session/<sid>/inspect`
@@ -205,6 +215,18 @@ Server mencatat file sebagai "sudah diperiksa" beserta aturan yang dicek: `sumbe
 ### 4.2b `POST /api/session/<sid>/preview`
 **Request** `{ "file_id": "cu1_f1" }` → `{ file_id, needs_install }`. Tidak dihitung sebagai pemeriksaan atau keputusan.
 
+### 4.2c `POST /api/session/<sid>/report`
+**Request** `{ "file_id": "ek1_f4" }` untuk melaporkan lampiran ke IT.
+**Respons `200`** `{ "file_id", "reported": true, "inspected": true }`. Laporan dicatat server
+sebagai pemeriksaan sumber, tidak mengunci keputusan `open` atau `delete`, dan dapat diulang dengan aman.
+File yang sudah diputuskan menghasilkan `409`; sesi/file tidak ditemukan menghasilkan `404`.
+
+### 4.2d `POST /api/session/<sid>/leave`
+**Request** `{ "scenario_id": "email_kantor_01" }` menutup workspace aktif.
+**Respons `200`** `{ "scenario_id", "left": true, "undecided_files": <jumlah>, "signs": {sumber, jenis, checksum} }`.
+Operasi ini idempoten. Interaksi berikutnya pada skenario yang ditinggalkan menghasilkan `409`.
+File tanpa keputusan tetap tidak diputuskan dan tidak dihitung seolah-olah dibuka.
+
 ### 4.3 `POST /api/session/<sid>/decide`
 **Request** `{ "file_id": "aw5_f1", "action": "delete" }` — `action` ∈ `open` | `delete`.
 Keputusan untuk file yang belum pernah di-`/inspect` dihitung sebagai keputusan impulsif.
@@ -222,6 +244,11 @@ Keputusan untuk file yang belum pernah di-`/inspect` dihitung sebagai keputusan 
 ```
 Jika `scenario_done: true`, ditambah `ending_type` (`good`/`bad`), `ending`, `lesson_title`,
 `lesson_body`, `real_life_tip`, `signs` (lihat 4.5), dan `real_case` (`{teks, sumber, url}` atau `null`).
+Untuk skenario dengan file utama workspace, respons akhir juga menyertakan `filemate`:
+`{ file, risk_score, risk_category, checks: [{ rule, weight, status, reason }] }`.
+Data ini baru dikirim setelah semua file dalam skenario diputuskan. File yang dianalisis adalah
+`filePenipu` bila skenario memilikinya, atau file dengan skor risiko tertinggi (file pertama pada seri);
+`isMalware` dan kunci jawaban lainnya tidak ditambahkan ke objek tersebut.
 Untuk file terkait yang sudah diputuskan, respons juga dapat memuat `after_decision` dari
 `workspace.setelahKeputusan`; teks itu tidak ada pada respons `/start`.
 
@@ -247,15 +274,25 @@ Sesi dihapus dan nomor pesertanya kosong lagi. **Respons `200`** `{ "cancelled":
 (`false` bila sesi sudah selesai/tidak ada; nomor sesi yang sudah selesai tidak dilepas).
 
 ### 4.5 `POST /api/session/<sid>/finish`
-Menghitung skor akhir (file yang belum diputuskan dianggap `open`). **Belum** menyimpan ke leaderboard.
+Menghitung skor akhir dari file yang benar-benar diputuskan. File tanpa keputusan tidak dianggap `open`,
+tidak menambah penalti keputusan, dan dilaporkan pada `undecided_files` di hasil keseluruhan serta tiap skenario.
+**Belum** menyimpan ke leaderboard.
 `participant_code` = nomor yang dipesan saat `/start`.
 **Respons `200`** `{ score, risk_category, time, seconds, malware_opened, false_alarm, hints_used,
-mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...], weakest_rule, participant_code }`.
+undecided_files, counts, mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...], weakest_rule, participant_code }`.
 
 Tiap isi `scenarios` punya `files_total`, `high_risk_files` (file berkategori risiko TINGGI), dan
 `signs` = `{sumber, jenis, checksum}` yang masing-masing berisi `{found, total}`: tanda bahaya yang sempat dicek pemain dari
 jumlah file yang memilikinya. `total` 0 berarti tanda itu tidak berlaku di kasus tersebut. Desakan/`konteks` tidak dihitung.
 `signs` yang sama dikirim `/decide` saat `scenario_done` bernilai `true`.
+`counts` adalah `{reported, deleted, opened, undecided}` di tingkat hasil dan di tiap skenario.
+Kategori tersebut saling eksklusif: keputusan `open`/`delete` menjadi status akhir meskipun sebelumnya
+file pernah dilaporkan; `reported` hanya menghitung file yang dilaporkan tetapi belum diputuskan.
+`undecided_files` tetap menghitung semua file tanpa keputusan, termasuk file yang sudah dilaporkan.
+Jumlah empat kategori `counts` harus sama dengan jumlah file. Tiap skenario juga memiliki `filemate` (hasil analisis
+file utama workspace dengan bentuk yang sama seperti respons akhir `/decide`, atau `null`). Data `filemate`
+ini tidak dikirim pada `/start`; data dikirim bersama respons `/decide` terakhir pada skenario dan
+disertakan kembali pada `/result`.
 `weakest_rule` = `sumber` | `jenis` | `checksum` yang paling sering terlewat, atau `null` kalau tidak ada.
 
 ### 4.6 `GET /api/session/<sid>/result`

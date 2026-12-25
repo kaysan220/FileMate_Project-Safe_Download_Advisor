@@ -363,6 +363,176 @@ class TesKontrakFrontend(_DasarServer):
         ditemukan = [s["signs"]["sumber"]["found"] for s in hasil["scenarios"]]
         self.assertEqual(ditemukan, [1, 1, 0])
 
+    def test_report_dan_leave_dicatat_server_tanpa_menganggap_file_open(self):
+        data = self.mulai_sesi()
+        sid = data["session_id"]
+        sken = next(s for s in data["scenarios"] if s["id"] == "email_kantor_01")
+        file_id = "ek1_f4"
+
+        laporan = self.sesi(sid, "report", {"file_id": file_id})
+        self.assertEqual(laporan.status_code, 200)
+        self.assertEqual(laporan.get_json()["data"],
+                         {"file_id": file_id, "reported": True, "inspected": True})
+        self.assertNotIn(file_id, service._sesi[sid]["keputusan"])
+        self.assertEqual(self.sesi(sid, "report", {"file_id": file_id}).status_code, 200)
+
+        ditinggalkan = self.sesi(sid, "leave", {"scenario_id": sken["id"]})
+        self.assertEqual(ditinggalkan.status_code, 200)
+        data_ditinggalkan = ditinggalkan.get_json()["data"]
+        self.assertEqual(data_ditinggalkan["undecided_files"], len(sken["files"]))
+        self.assertEqual(
+            data_ditinggalkan["signs"],
+            service._temuan_skenario(service._sesi[sid], service._sesi[sid]["skenario"][sken["id"]])[0]["signs"],
+        )
+        self.assertEqual(self.sesi(sid, "leave", {"scenario_id": "tidak-ada"}).status_code, 404)
+        self.assertEqual(self.sesi(sid, "decide", {"file_id": file_id, "action": "open"}).status_code, 409)
+        self.assertEqual(self.sesi(sid, "inspect", {"file_id": file_id, "tool": "sumber"}).status_code, 409)
+
+        hasil = self.sesi(sid, "finish").get_json()["data"]
+        jumlah_file = sum(len(s["files"]) for s in data["scenarios"])
+        self.assertEqual(hasil["undecided_files"], jumlah_file)
+        self.assertEqual((hasil["score"], hasil["malware_opened"], hasil["false_alarm"]), (100, 0, 0))
+        self.assertEqual(hasil["history"], [])
+        self.assertEqual(sum(s["undecided_files"] for s in hasil["scenarios"]), jumlah_file)
+
+    def test_filemate_dikirim_dari_server_saat_pembahasan_bukan_saat_start(self):
+        mulai = self.mulai_sesi()
+        sid = mulai["session_id"]
+        kiriman_start = json.dumps(mulai, ensure_ascii=False)
+        self.assertNotIn("filemate", kiriman_start)
+        self.assertNotIn("isMalware", kiriman_start)
+
+        sken_publik = next(s for s in mulai["scenarios"] if "workspace" in s)
+        sken_asli = service._sesi[sid]["skenario"][sken_publik["id"]]
+        file_utama_id = sken_asli["workspace"].get("filePenipu")
+        file_utama = next((f for f in sken_asli["files"] if f["id"] == file_utama_id), None)
+        if file_utama is None:
+            file_utama = max(sken_asli["files"], key=lambda f: nilai_risiko_file(f)["skor"])
+        filemate_expected = nilai_risiko_file(file_utama)
+
+        respons_akhir = None
+        for index, file in enumerate(sken_publik["files"]):
+            respons = self.sesi(sid, "decide", {"file_id": file["id"], "action": "open"})
+            self.assertEqual(respons.status_code, 200)
+            respons_akhir = respons.get_json()["data"]
+            if index < len(sken_publik["files"]) - 1:
+                self.assertNotIn("filemate", respons_akhir)
+        self.assertTrue(respons_akhir["scenario_done"])
+        self.assertEqual(respons_akhir["filemate"]["file"], file_utama["realName"])
+        self.assertEqual(respons_akhir["filemate"]["risk_score"], filemate_expected["skor"])
+        self.assertEqual(respons_akhir["filemate"]["risk_category"], filemate_expected["kategori"])
+        self.assertEqual(
+            respons_akhir["filemate"]["checks"],
+            [{"rule": a["nama"], "weight": a["bobot"], "status": a["status"], "reason": a["alasan"]}
+             for a in filemate_expected["aturan"]],
+        )
+
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        sken_hasil = next(s for s in hasil["scenarios"] if s["scenario_id"] == sken_publik["id"])
+        self.assertEqual(sken_hasil["filemate"], respons_akhir["filemate"])
+        kiriman_hasil = json.dumps(hasil, ensure_ascii=False)
+        for rahasia in ('"isMalware"', '"payloadStatus"', '"fakta"'):
+            self.assertNotIn(rahasia, kiriman_hasil)
+
+    def test_counts_result_mencakup_status_file_tanpa_tumpang_tindih(self):
+        mulai = self.mulai_sesi()
+        sid = mulai["session_id"]
+        sken_pertama = mulai["scenarios"][0]
+        ids = [file["id"] for file in sken_pertama["files"]]
+
+        self.assertEqual(self.sesi(sid, "report", {"file_id": ids[0]}).status_code, 200)
+        self.assertEqual(self.sesi(sid, "decide", {"file_id": ids[0], "action": "open"}).status_code, 200)
+        self.assertEqual(self.sesi(sid, "decide", {"file_id": ids[1], "action": "delete"}).status_code, 200)
+        self.assertEqual(self.sesi(sid, "report", {"file_id": ids[2]}).status_code, 200)
+
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        counts = hasil["counts"]
+        jumlah_file = sum(len(s["files"]) for s in mulai["scenarios"])
+        self.assertEqual(
+            counts,
+            {"reported": 1, "deleted": 1, "opened": 1, "undecided": jumlah_file - 3},
+        )
+        per_skenario = {s["scenario_id"]: s for s in hasil["scenarios"]}
+        self.assertEqual(
+            per_skenario[sken_pertama["id"]]["counts"],
+            {"reported": 1, "deleted": 1, "opened": 1, "undecided": len(ids) - 3},
+        )
+        for sken in hasil["scenarios"]:
+            self.assertEqual(sum(sken["counts"].values()), sken["files_total"])
+        for status in counts:
+            self.assertEqual(counts[status], sum(s["counts"][status] for s in hasil["scenarios"]))
+
+    def test_frontend_menggunakan_filemate_dan_counts_dari_api(self):
+        def baca_tampilan(nama):
+            path = os.path.join(ROOT, "tampilan", "js", nama)
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+
+        self.assertNotIn("contohFileMate", baca_tampilan("tampilan_config.js"))
+        for nama in ("workspace_email.js", "workspace_chat.js", "workspace_browser.js"):
+            self.assertIn("filemate: a && a.filemate", baca_tampilan(nama))
+        self.assertIn("s.counts", baca_tampilan("result.js"))
+        chat = baca_tampilan("workspace_chat.js")
+        blokir = re.search(r"async blokir\(\) \{(.*?)\n\s*\},\n\s*keluar\(\)", chat, re.S)
+        self.assertIsNotNone(blokir)
+        badan_blokir = blokir.group(1)
+        self.assertLess(badan_blokir.index("sessionRequest('report'"), badan_blokir.index("putuskan(f.id, 'delete')"))
+        self.assertLess(badan_blokir.index("if (!laporan) return;"), badan_blokir.index("putuskan(f.id, 'delete')"))
+        for nama in ("workspace_email.js", "workspace_chat.js", "workspace_browser.js"):
+            source = baca_tampilan(nama)
+            self.assertIn("sessionRequest('leave'", source)
+            self.assertIn("hasilKeluar.signs", source)
+        office = baca_tampilan("workspace_email.js")
+        self.assertIn("sessionRequest('report'", office)
+        browser = baca_tampilan("workspace_browser.js")
+        langganan = re.search(r"async langganan\(\) \{(.*?)\n\s*\},\n\s*cari\(", browser, re.S)
+        self.assertIsNotNone(langganan)
+        self.assertIn("putuskan(f.id, 'delete')", langganan.group(1))
+        self.assertNotIn("sessionRequest('report'", langganan.group(1))
+
+    def test_teks_workspace_dari_skenario_dan_tidak_ada_fallback_contoh(self):
+        def baca_tampilan(nama):
+            path = os.path.join(ROOT, "tampilan", "js", nama)
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+
+        config = baca_tampilan("tampilan_config.js")
+        api = baca_tampilan("api.js")
+        inspector = baca_tampilan("inspector.js")
+        office = baca_tampilan("workspace_email.js")
+        chat = baca_tampilan("workspace_chat.js")
+        browser = baca_tampilan("workspace_browser.js")
+
+        self.assertIn("k.w.pengingat", office)
+        self.assertIn("k.w.penutup.belum", office)
+        self.assertNotIn("T().pengingat", office)
+        self.assertIn("k.w.rinaTanya", chat)
+        self.assertIn("k.w.tersimpan", chat)
+        self.assertIn("k.w.penutup.belum", chat)
+        self.assertIn("k.w.pencarian.alamat", browser)
+        self.assertIn("k.w.video", browser)
+        self.assertIn("k.w.download", browser)
+        self.assertIn("k.w.properti", browser)
+        self.assertIn("k.w.penutup.belum", browser)
+        self.assertNotIn("rinaTanya", config)
+        self.assertIn("apiKirimJSON(endpoint, data)", api)
+        self.assertNotIn("CONTOH_LANJUT_UMUM", inspector)
+        self.assertNotIn("MEREK_CONTOH", inspector)
+        self.assertNotIn("CONTOH — menunggu backend item #", inspector)
+
+        mulai = self.mulai_sesi()
+        workspace = {s["workspace"]["jenis"]: s["workspace"] for s in mulai["scenarios"]}
+        with open(SKENARIO_JSON, encoding="utf-8") as f:
+            bank = json.load(f)
+        chat_json = next(s["workspace"] for s in bank["SPOOFING"] if s["id"] == "chat_undangan_01")
+        browser_json = next(s["workspace"] for s in bank["HASH"] if s["id"] == "browser_tutorial_01")
+        email_json = next(s["workspace"] for s in bank["FATIGUE"] if s["id"] == "email_kantor_01")
+        self.assertEqual(workspace["chat"]["rinaTanya"], chat_json["rinaTanya"])
+        self.assertEqual(workspace["browser"]["pencarian"]["alamat"], browser_json["pencarian"]["alamat"])
+        self.assertEqual(workspace["email"]["pengingat"], email_json["pengingat"])
+
     def test_preview_tidak_mengunci_atau_mencatat(self):
         sid = self.mulai_sesi()["session_id"]
         for fid, pasang in (("cu1_f1", True), ("cu1_f2", False)):
@@ -938,9 +1108,9 @@ class TesDataSinkron(unittest.TestCase):
         self.assertIn("/result`", isi)
         self.assertEqual(sorted(set(re.findall(r"localStorage\.getItem\('([^']+)'\)", isi))),
                          ["filemate_agent_masked", "filemate_agent_raw", "filemate_session_id"])
-        for kata in ("k.cek", "TAMPILAN_SEMENTARA", "sessionStorage"):
+        for kata in ("k.cek", "TAMPILAN_UI", "sessionStorage"):
             self.assertNotIn(kata, isi)
-        for skrip in ("workspace_", "game.js", "data_tampilan_sementara"):
+        for skrip in ("workspace_", "game.js", "tampilan_config"):
             self.assertNotIn(skrip, halaman)
 
     @unittest.skipUnless(shutil.which("node"), "Butuh Node.js untuk membaca team_data.js")

@@ -139,13 +139,19 @@
         "sumber": "Sumber",
         "filemate": {
             "judul": "Hasil cek FileMate",
-            "contoh": "Contoh, menunggu data server",
+            "penjelasan": "Alasan penilaian",
             "risiko": {
                 "TINGGI": "Risiko tinggi",
                 "SEDANG": "Risiko sedang",
                 "RENDAH": "Risiko rendah"
             },
-            "cocok": "Cocok"
+            "cocok": "Cocok",
+            "aturan": {
+                "sumber": "sumber",
+                "jenis": "jenis file",
+                "checksum": "kode file",
+                "konteks": "konteks"
+            }
         }
     }
 }

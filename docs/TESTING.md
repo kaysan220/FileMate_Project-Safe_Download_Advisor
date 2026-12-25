@@ -1,7 +1,7 @@
 # TESTING — FileMate
 
 Panduan pengujian FileMate: unit test otomatis, uji API manual, uji keamanan, dan
-checklist user testing. *(Diperbarui 22/12/2026.)*
+checklist user testing. *(Diperbarui 25/12/2026.)*
 
 ---
 
@@ -37,10 +37,20 @@ python -m unittest tests.test_virustotal tests.test_simulation_utils_endpoints -
 | File | Yang diuji | Jumlah |
 |------|------------|--------|
 | `test_linux_utils.py` | `backend/app/simulation/linux_utils.py`: nama berbahaya ditolak, path traversal & symlink, `shell=False` + `--`, environment bersih, timeout/exit code/keluaran aneh → `UtilitasLinuxError`, pesan error tidak bocor, fallback non-Linux berlabel, tes Linux asli | 29 (8 di-skip di Windows) |
-| `test_sinkron_frontend.py` | Kontrak frontend, admin, utilitas simulasi, scoring, sanitasi, waktu, dan sinkronisasi skenario/file dummy | 49 |
+| `test_sinkron_frontend.py` | Kontrak frontend, admin, utilitas simulasi, scoring, sanitasi, waktu, dan sinkronisasi skenario/file dummy | 76 |
 | `test_virustotal.py` | Hash/input, respons provider, key tidak tersedia, timeout/cache, limit per-IP dan global, retensi jendela, serta tidak ada upload | 13 |
 | `test_simulation_utils_endpoints.py` | `/api/hash` dan `/api/inspect`, fixture aman dan path traversal | 2 |
-| `tests/*.test.js` | Signature, PE, metadata, static threat, risk assessment, privasi lookup, UI scanner, batas dan malformed input | 87 |
+| `tests/*.test.js` | Signature, PE, metadata, static threat, risk assessment, privasi lookup, UI scanner, batas dan malformed input | 49 |
+
+### Hasil validasi terakhir
+
+Pada 25/12/2026 di Windows: suite Python **120 lulus, 8 dilewati**; pemeriksaan sintaks
+JavaScript (`node --check`) lulus untuk seluruh berkas `.js`. Suite Node.js menjalankan 49 tes:
+**46 lulus dan 3 gagal**. Kegagalan yang tercatat berada di `inspector.test.js` dan integrasi
+`metadata_analyzer.test.js` (test harness meminta simbol yang tidak tersedia pada `inspector.js`),
+serta urutan pemuatan analyzer pada `pe_analyzer.test.js`. Kegagalan ini juga ada pada kondisi
+`HEAD` yang diperiksa, jadi belum terbukti disebabkan perubahan Tahap 1–4; suite JavaScript tetap
+belum hijau.
 
 Rincian `test_sinkron_frontend.py`:
 

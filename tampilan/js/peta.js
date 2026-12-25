@@ -5,7 +5,7 @@
    teks tanpa skor dan tanpa request ke server.
    Posisi diambil dari frame Figma 960 x 540, ditulis dalam persen.
    Memakai dari common.js: escapeHTML. Dari game.js: currentScore, aturHud.
-   Posisi dan gambar dari TAMPILAN_SEMENTARA; teks tempat dari API skenario.
+   Posisi dan gambar dari TAMPILAN_UI; teks tempat dari API skenario.
    ========================================================= */
 const Peta = (() => {
     const ASET = '../tampilan/aset/peta/';
@@ -54,7 +54,7 @@ const Peta = (() => {
     }
 
     function adegan(jenis, kasus) {
-        const statis = TAMPILAN_SEMENTARA.tempat[jenis];
+        const statis = TAMPILAN_UI.tempat[jenis];
         const t = kasus ? {
             ...statis,
             gambar: statis.gambar.map(g => Number.isInteger(g.untuk) && kasus.workspace.tempat.benda[g.untuk]
@@ -65,7 +65,7 @@ const Peta = (() => {
     }
 
     function tampilkan(kasus, nomor, semuaKasus, bukaWorkspace) {
-        const statis = TAMPILAN_SEMENTARA.tempat[kasus.workspace.jenis];
+        const statis = TAMPILAN_UI.tempat[kasus.workspace.jenis];
         const w = kasus.workspace;
         const t = {
             ...statis,

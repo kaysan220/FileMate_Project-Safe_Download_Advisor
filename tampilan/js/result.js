@@ -82,9 +82,6 @@ const KEBIASAAN = {
 
 const NAMA_KASUS = { FATIGUE: 'Email kantor', SPOOFING: 'Chat undangan', HASH: 'Tutorial aplikasi' };
 
-// CONTOH — menunggu backend item #5. Dihapus, dibuka, dan belum diputuskan sudah dihitung dari data server.
-const CONTOH_DILAPORKAN = { FATIGUE: 1, SPOOFING: 1, HASH: 0 };
-
 function formatWaktu(r) {
     const detik = Number(r.seconds);
     if (!Number.isFinite(detik)) return `Waktu ${r.time}`;
@@ -113,20 +110,19 @@ function barisTanda(s) {
         .map(nama => selTanda(s.signs[nama])).join('')}</tr>`;
 }
 
-function hitunganKasus(s, daftar) {
-    const dihapus = daftar.filter(h => h.userAction !== 'Dibuka').length;
-    const dibuka = daftar.length - dihapus;
-    // history hanya berisi file yang diputuskan, jadi sisanya belum diputuskan
-    const belum = Math.max(0, (Number(s.files_total) || daftar.length) - daftar.length);
-    const contoh = s.type in CONTOH_DILAPORKAN
-        ? ` <span class="hasil-contoh">· ${Number(CONTOH_DILAPORKAN[s.type])} dilaporkan (contoh, menunggu data server)</span>` : '';
-    return `<p class="hasil-hitung">${dihapus} dihapus · ${dibuka} dibuka · ${belum} belum diputuskan${contoh}</p>`;
+function hitunganKasus(s) {
+    const counts = s.counts;
+    const statuses = ['deleted', 'opened', 'reported', 'undecided'];
+    if (!counts || !statuses.every(status => Number.isSafeInteger(Number(counts[status])) && Number(counts[status]) >= 0)) {
+        return '<p class="hasil-hitung">Jumlah file belum tersedia dari server.</p>';
+    }
+    return `<p class="hasil-hitung">${Number(counts.deleted)} dihapus · ${Number(counts.opened)} dibuka · ${Number(counts.undecided)} belum diputuskan · ${Number(counts.reported)} dilaporkan</p>`;
 }
 
 function rincianKasus(s, i, history) {
     const daftar = history.filter(h => h.stage === i + 1);
     return `<h3>${escapeHTML(NAMA_KASUS[s.type] || s.title)}</h3>
-        ${hitunganKasus(s, daftar)}
+        ${hitunganKasus(s)}
         <ul class="hasil-daftar">${daftar.map(barisFile).join('')}</ul>`;
 }
 
@@ -151,10 +147,25 @@ async function initResultPage() {
         return;
     }
 
-    const hasil = await apiFetchJSON(`/api/session/${encodeURIComponent(resultSessionId)}/result`);
-    const r = hasil && hasil.data;
+    const hasil = await apiFetchJSONDetailed(`/api/session/${encodeURIComponent(resultSessionId)}/result`, {
+        cache: 'no-store'
+    });
+    if (!hasil.ok) {
+        if (hasil.status === 404) {
+            showResultUnavailable('Hasil simulasi tidak ditemukan atau sudah kedaluwarsa (berlaku 1 jam, hilang jika server dinyalakan ulang). Silakan main lagi.');
+        } else if (hasil.status === 0) {
+            showResultUnavailable('Tidak dapat terhubung ke server untuk memuat hasil. Periksa koneksi, lalu muat ulang halaman.');
+        } else if (hasil.errorCode === 'invalid_json') {
+            showResultUnavailable('Respons hasil dari server tidak valid. Coba muat ulang halaman.');
+        } else {
+            const pesan = hasil.body && hasil.body.message;
+            showResultUnavailable(pesan || `Hasil gagal dimuat dari server (HTTP ${hasil.status}). Coba muat ulang halaman.`);
+        }
+        return;
+    }
+    const r = hasil.body && hasil.body.data;
     if (!r) {
-        showResultUnavailable('Hasil simulasi tidak ditemukan atau sudah kedaluwarsa (berlaku 1 jam, hilang jika server dinyalakan ulang). Silakan main lagi.');
+        showResultUnavailable('Respons hasil dari server tidak valid. Coba muat ulang halaman.');
         return;
     }
 

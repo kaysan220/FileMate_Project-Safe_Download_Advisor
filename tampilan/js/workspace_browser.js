@@ -7,7 +7,7 @@
      /inspect "hash"     -> dari Bandingkan dengan kode resmi atau Terminal, dihitung sebagai cek checksum
      /decide             -> dari Jalankan, Hapus, dan Langganan
    Langganan hanya menghapus pemasang yang diunduh dari luar situs aplikasinya.
-   UI label dan ikon dari data_tampilan_sementara.js; isi kasus dari skenario server.
+   UI umum dari tampilan_config.js; teks dan isi kasus dari skenario server.
    Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog, aturLatar,
    tampilkanPenutupHari. Dari peta.js: Peta.adegan, Peta.temuan.
    Gaya catatan, overlay, toast, dan adegan keluar memakai kelas .kz-* dari workspace_email.css.
@@ -16,7 +16,7 @@ const WorkspaceBrowser = (() => {
     let k = null;        // keadaan kasus yang sedang dimainkan
     let nomorMain = 0;   // pewaktu dari kasus lama diabaikan
 
-    const T = () => TAMPILAN_SEMENTARA.kamar;
+    const T = () => TAMPILAN_UI.kamar;
     const ASET = '../tampilan/aset/peta/';
     const APP = ['editor', 'browser', 'file', 'download'];
     const IKON = {
@@ -74,7 +74,7 @@ const WorkspaceBrowser = (() => {
         el('workspacePanel').classList.add('ws-baru');
         aturLatar('kerja-browser');
         // Laptop digambar lagi di atas lapisan fokus, sama seperti urutan layer di Figma
-        const lp = TAMPILAN_SEMENTARA.tempat.browser.gambar.find(g => g.src === 'laptop.svg');
+        const lp = TAMPILAN_UI.tempat.browser.gambar.find(g => g.src === 'laptop.svg');
         const [x, y, w, h] = lp.kotak;
         layar().innerHTML = `
             <div class="kz rz">
@@ -87,9 +87,9 @@ const WorkspaceBrowser = (() => {
                     <nav class="kz-taskbar rz-taskbar" id="rzTaskbar" aria-label="Aplikasi"></nav>
                 </section>
                 <aside class="kz-catatan" aria-labelledby="rzCatatanJudul">
-                    <h2 id="rzCatatanJudul">${escapeHTML(T().catatanJudul)}</h2>
+                    <h2 id="rzCatatanJudul">${escapeHTML(k.w.catatanJudul)}</h2>
                     <ul id="rzCatatan" aria-live="polite"></ul>
-                    ${tombol('keluar', escapeHTML(T().keluar), 'btn btn-primary kz-keluar')}
+                    ${tombol('keluar', escapeHTML(k.w.keluar), 'btn btn-primary kz-keluar')}
                 </aside>
             </div>`;
         layar().onclick = e => {
@@ -124,7 +124,7 @@ const WorkspaceBrowser = (() => {
     function gambarCatatan() {
         el('rzCatatan').innerHTML = k.catatan.length
             ? k.catatan.map(c => `<li>${escapeHTML(c)}</li>`).join('')
-            : `<li class="kz-kosong">${escapeHTML(T().catatanKosong)}</li>`;
+            : `<li class="kz-kosong">${escapeHTML(k.w.catatanKosong)}</li>`;
     }
 
     function catat(teks) {
@@ -141,7 +141,7 @@ const WorkspaceBrowser = (() => {
             <div class="rz-promo" role="dialog" aria-labelledby="rzPromoJudul">
                 <h3 id="rzPromoJudul">${escapeHTML(k.w.promo.judul)}</h3>
                 <p>${escapeHTML(T().promo.teks(pro.nama, pro.harga))}</p>
-                <div class="rz-promo-aksi">${tombol('langganan', escapeHTML(T().promo.ya), 'kz-pil utama')}${tombol('nanti', escapeHTML(T().promo.nanti), 'kz-pil')}</div>
+                <div class="rz-promo-aksi">${tombol('langganan', escapeHTML(k.w.promo.ya), 'kz-pil utama')}${tombol('nanti', escapeHTML(k.w.promo.nanti), 'kz-pil')}</div>
             </div>` : '';
         return `<div class="rz-editor">
             <p class="rz-editor-judul">${escapeHTML(e.judul)}</p>
@@ -162,18 +162,18 @@ const WorkspaceBrowser = (() => {
         const h = k.halaman;
         const v = k.w.video;
         const info = {
-            baru: [T().tabBaru, ''],
-            hasil: [h.q, T().hasil.alamat(h.q || '')],
+            baru: [k.w.tabBaru, ''],
+            hasil: [h.q, `${k.w.pencarian.alamat}/?q=${(h.q || '').replace(/ /g, '+')}`],
             video: [v.judul, v.alamat],
             situs: [`${k.w.situs.nama} · Unduh`, k.w.situs.alamat]
         }[h.jenis];
         const isi = { baru: halamanBaru, hasil: halamanHasil, video: halamanVideo, situs: halamanSitus }[h.jenis]();
         return `<div class="rz-browser">
             <div class="rz-tab-baris">
-                ${k.riwayat.length ? `<button type="button" class="rz-kembali" data-aksi="kembali" aria-label="${escapeHTML(T().kembali)}">‹</button>` : ''}
+                ${k.riwayat.length ? `<button type="button" class="rz-kembali" data-aksi="kembali" aria-label="${escapeHTML(k.w.kembali)}">‹</button>` : ''}
                 <span class="rz-tab">${escapeHTML(info[0])}</span>
             </div>
-            <p class="rz-alamat">${info[1] ? `<span class="ws-suara">Alamat halaman: </span>${escapeHTML(info[1])}` : `<span class="rz-samar">${escapeHTML(T().cari)}</span>`}</p>
+            <p class="rz-alamat">${info[1] ? `<span class="ws-suara">Alamat halaman: </span>${escapeHTML(info[1])}` : `<span class="rz-samar">${escapeHTML(k.w.cari)}</span>`}</p>
             <div class="rz-halaman" id="rzHalaman">${isi}</div>
         </div>`;
     }
@@ -207,28 +207,28 @@ const WorkspaceBrowser = (() => {
     }
 
     function halamanVideo() {
-        const v = k.w.video, tv = T().video;
+        const v = k.w.video;
         const langkah = langkahVideo();
         const n = k.video.langkah;
         const pemutar = n ? `
             <div class="rz-tayang">
-                <div class="rz-tayang-kartu" aria-hidden="true"><p>${escapeHTML(tv.layar[0])}</p><strong>${escapeHTML(tv.layar[1])}</strong><span>${escapeHTML(tv.layar[2])}</span></div>
-                <p class="rz-teks-video" role="status">${escapeHTML(`${tv.langkah(n)} · ${langkah[n - 1] || ''}`)}</p>
+                <div class="rz-tayang-kartu" aria-hidden="true"><p>${escapeHTML(v.layar[0])}</p><strong>${escapeHTML(v.layar[1])}</strong><span>${escapeHTML(v.layar[2])}</span></div>
+                <p class="rz-teks-video" role="status">${escapeHTML(`${T().video.langkah(n)} · ${langkah[n - 1] || ''}`)}</p>
                 <i class="rz-progres" style="width:${Math.round(n / langkah.length * 100)}%" aria-hidden="true"></i>
             </div>`
-            : `<div class="rz-poster"><strong>${escapeHTML(tv.poster[0])}</strong><span>${escapeHTML(tv.poster[1])}</span>
-                <button type="button" class="rz-putar" data-aksi="putar" aria-label="${escapeHTML(tv.putar)}"><i aria-hidden="true"></i></button></div>`;
+            : `<div class="rz-poster"><strong>${escapeHTML(v.poster[0])}</strong><span>${escapeHTML(v.poster[1])}</span>
+                <button type="button" class="rz-putar" data-aksi="putar" aria-label="${escapeHTML(v.putar)}"><i aria-hidden="true"></i></button></div>`;
         const d = k.desakan;
         const desakan = k.desakanMuncul && d ? `
             <div class="rz-desakan" role="status"><span class="rz-ikon-pesan" aria-hidden="true"></span>
-                <p><small>${escapeHTML(d.dari)} · ${escapeHTML(tv.baruSaja)}</small><strong>${escapeHTML(d.teks)}</strong></p></div>` : '';
+                <p><small>${escapeHTML(d.dari)} · ${escapeHTML(v.baruSaja)}</small><strong>${escapeHTML(d.teks)}</strong></p></div>` : '';
         return `<div class="rz-video">
             <div class="rz-video-kiri">
                 <div class="rz-pemutar">${pemutar}</div>
                 <h3 class="rz-video-judul">${escapeHTML(v.judul)}</h3>
                 <div class="rz-channel"><span class="rz-avatar" aria-hidden="true"></span>
                     <p><strong>${escapeHTML(v.channel)}</strong><span>${escapeHTML(v.pelanggan)}</span></p>
-                    <span class="rz-subscribe" aria-hidden="true">${escapeHTML(tv.subscribe)}</span></div>
+                    <span class="rz-subscribe" aria-hidden="true">${escapeHTML(v.subscribe)}</span></div>
             </div>
             <div class="rz-video-kanan">
                 <div class="rz-deskripsi">
@@ -237,7 +237,7 @@ const WorkspaceBrowser = (() => {
                     ${v.deskripsi.map(t => `<p>${escapeHTML(t)}</p>`).join('')}
                     ${tombol('link', escapeHTML(v.link.teks), 'rz-link')}
                 </div>
-                <h3 class="rz-komentar-judul">${escapeHTML(tv.komentar(v.komentar.length))}</h3>
+                <h3 class="rz-komentar-judul">${escapeHTML(T().video.komentar(v.komentar.length))}</h3>
                 <ul class="rz-komentar">${v.komentar.map(c => `<li><span class="rz-avatar kecil" aria-hidden="true"></span>
                     <p><small>${escapeHTML(c.nama)} · ${escapeHTML(c.waktu)}</small>${escapeHTML(c.teks)}</p></li>`).join('')}</ul>
             </div>
@@ -250,7 +250,7 @@ const WorkspaceBrowser = (() => {
     }
 
     function halamanSitus() {
-        const s = k.w.situs, ts = T().situs;
+        const s = k.w.situs;
         const luar = fileLuar();
         return `<div class="rz-situs">
             <h3>${escapeHTML(s.nama)}</h3>
@@ -262,10 +262,10 @@ const WorkspaceBrowser = (() => {
                     <p class="rz-harga">${escapeHTML(v.harga)}</p>
                     <p class="rz-ket">${escapeHTML(v.ket)}</p>
                     <p class="rz-file">${escapeHTML(v.file)} · ${escapeHTML(v.ukuran)}</p>
-                    <p class="rz-kode"><small>${escapeHTML(ts.kode)}:</small>${kodeDuaBaris(v.kode)}</p>
+                    <p class="rz-kode"><small>${escapeHTML(s.kode)}:</small>${kodeDuaBaris(v.kode)}</p>
                     <div class="rz-versi-aksi">
-                        ${berbayar ? tombol('langganan', escapeHTML(ts.langganan), 'kz-pil utama') : tombol('unduh-situs', escapeHTML(ts.unduh), 'kz-pil utama', i)}
-                        ${tombol('salin', escapeHTML(ts.salin), 'kz-pil', i)}
+                        ${berbayar ? tombol('langganan', escapeHTML(s.langganan), 'kz-pil utama') : tombol('unduh-situs', escapeHTML(s.unduh), 'kz-pil utama', i)}
+                        ${tombol('salin', escapeHTML(s.salin), 'kz-pil', i)}
                     </div>
                 </section>`;
             }).join('')}</div>
@@ -275,7 +275,7 @@ const WorkspaceBrowser = (() => {
 
     // ---------- Download ----------
     function gambarDownload() {
-        const d = T().download;
+        const d = k.w.download;
         const baris = k.w.unduhan.map(u => {
             const f = file(u.file);
             if (!f) return '';
@@ -445,6 +445,10 @@ const WorkspaceBrowser = (() => {
             const t = teksUmum.keluarKasus;
             if (!await tanyaDialog({ judul: t.browser.judul, teks: t.browser.teks, batal: t.kembali, ya: t.browser.lanjut })) return;
         }
+        const hasilKeluar = await withGameLock(() =>
+            sessionRequest('leave', { scenario_id: k.kasus.id })
+        );
+        if (!hasilKeluar) return;
         k.selesai = true;
         nomorMain++;   // video dan notifikasi yang masih tertunda dibatalkan
         belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
@@ -453,24 +457,18 @@ const WorkspaceBrowser = (() => {
         layar().innerHTML = `<div class="kz kz-rapat rz-lampu-mati">
             ${Peta.adegan('browser', k.kasus)}
             <div class="rz-gelap" aria-hidden="true"></div>
-            <p class="kz-jam rz-lampu" role="status">${escapeHTML(T().lampu)}</p></div>`;
+            <p class="kz-jam rz-lampu" role="status">${escapeHTML(k.w.lampu)}</p></div>`;
         await tunggu(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 2200);
-        penutup(belum.length);
+        penutup(hasilKeluar.undecided_files, hasilKeluar.signs);
     }
 
-    function penutup(jumlahBelum) {
+    function penutup(jumlahBelum, tandaBackend) {
         const a = k.akhir;
         const files = k.kasus.files;
         const bahaya = files.some(f => f.status === 'INFECTED');
-        const hitung = kunci => files.filter(f => kunci(k.cek[f.id])).length;
-        // Tanpa jawaban server (keluar lebih dulu), tanda dihitung dari pemeriksaan di layar ini
-        const signs = a ? a.signs : {
-            sumber: { found: hitung(c => c.sumber), total: files.length },
-            jenis: { found: hitung(c => c.jenis), total: files.length },
-            checksum: { found: hitung(c => c.kode), total: files.length }
-        };
+        const signs = (a && a.signs) || tandaBackend;
         let judul = a ? a.lesson_title : k.w.penutup.awal;
-        let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${T().penutupBelum}` : '');
+        let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${k.w.penutup.belum}` : '');
         if (bahaya) {
             judul = k.w.penutup.bahaya;
             teks = a ? a.ending : `${T().akibat.banner(files.find(f => f.status === 'INFECTED').shownName)}.`;
@@ -479,6 +477,7 @@ const WorkspaceBrowser = (() => {
             wadah: layar().querySelector('.kz'),
             judul, teks, bahaya, signs,
             berita: a && a.real_case,
+            filemate: a && a.filemate,
             lanjut: k.w.penutup.lanjut
         });
     }
@@ -546,7 +545,7 @@ const WorkspaceBrowser = (() => {
             const v = k.w.situs.versi[Number(i)];
             if (!v) return;
             if (navigator.clipboard) navigator.clipboard.writeText(v.kode).catch(() => {});
-            toast(T().situs.disalin);
+            toast(k.w.situs.disalin);
         },
         baris(id) {
             const f = file(id);
@@ -579,7 +578,7 @@ const WorkspaceBrowser = (() => {
                 }
             }
             if (k.menu) tutupMenu(f);
-            const tp = T().properti, kol = tp.kolom;
+            const tp = k.w.properti, kol = tp.kolom;
             const izin = /x/.test(b.permission || '') ? `${b.permission} ${tp.bisaJalan}` : b.permission;
             const baris = d => d.map(([judul, isi]) => `<div><dt>${escapeHTML(judul)}</dt><dd>${escapeHTML(isi || '-')}</dd></div>`).join('');
             bukaOv(`
@@ -598,7 +597,7 @@ const WorkspaceBrowser = (() => {
             const beda = [...kode].map((c, i) => c !== resmi[i]);
             const awal = beda.indexOf(true), akhir = beda.lastIndexOf(true);
             const sama = awal === -1 && kode.length === resmi.length;
-            const tb = T().banding;
+            const tb = { ...T().banding, ...k.w.banding };
             const tandai = (teks, lawan) => {
                 const tengah = Math.ceil(teks.length / 2);
                 return [...teks].map((c, i) => `${i === tengah ? '<br>' : ''}${c !== lawan[i] ? `<mark>${escapeHTML(c)}</mark>` : escapeHTML(c)}`).join('');
@@ -623,7 +622,7 @@ const WorkspaceBrowser = (() => {
         async hapus(id) {
             if (!await putuskan(id, 'delete')) return;
             fokus('.rz-file-daftar button');
-            toast(T().dihapus);
+            toast(k.w.dihapus);
         },
         'tutup-ov'() { tutupOv(); },
         keluar() { return tutupLaptop(); }
