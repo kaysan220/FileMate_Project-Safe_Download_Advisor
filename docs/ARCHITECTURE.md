@@ -85,6 +85,7 @@ Sistem terdiri dari dua bagian:
 │ simulation/  routes → service (sesi & skor) → scenario (bank soal)        │
 │              linux_utils (sha256sum, file, ls, stat)                      │
 │ leaderboard/ routes → repository (tabel scores)                           │
+│ virustotal/  routes → service (lookup hash, cache & batas kiriman)         │
 │ admin/       routes → auth (password & penundaan) · export (CSV unduhan)  │
 │ feedback/    repository (tabel feedback)                                  │
 │ scoring/     calculator (nilai, kategori risiko)                          │
@@ -130,6 +131,7 @@ FileMate/
 │       ├── leaderboard/          ← routes.py, repository.py
 │       ├── feedback/             ← repository.py
 │       ├── admin/                ← routes.py, auth.py, export.py
+│       ├── virustotal/           ← routes.py, service.py (lookup hash)
 │       ├── scoring/              ← calculator.py
 │       └── common/               ← responses.py, sanitize.py, kiriman.py, waktu.py
 │
@@ -144,7 +146,7 @@ FileMate/
 ├── tampilan/                     ← css/ dan js/
 ├── image/                        ← logo
 ├── tests/                        ← test_linux_utils.py, test_sinkron_frontend.py
-└── docs/                         ← dokumentasi (daftar lengkap di 5.9)
+└── docs/                         ← dokumentasi (daftar lengkap di 5.10)
 ```
 
 ---
@@ -163,7 +165,7 @@ FileMate/
 
 | File | Kegunaan |
 |------|----------|
-| `__init__.py` | `create_app()`: muat `Config`, `init_db()`, daftarkan 3 blueprint (simulation, leaderboard, admin), pasang ProxyFix bila `PROXY_COUNT` > 0, security headers, error JSON untuk `/api/*`, dan rute statis `/page`, `/tampilan`, `/image` bila `SERVE_STATIC`. |
+| `__init__.py` | `create_app()`: muat `Config`, `init_db()`, daftarkan 5 blueprint (simulation, leaderboard, admin, VirusTotal, dan adapter FileMate Check), pasang ProxyFix bila `PROXY_COUNT` > 0, security headers, error JSON untuk `/api/*`, dan rute statis `/page`, `/tampilan`, `/image` bila `SERVE_STATIC`. |
 | `config.py` | Membaca `.env` (`muat_env()`, tanpa library tambahan), menentukan lokasi file (`ROOT_DIR`, `DATA_DIR`, `DUMMY_DIR`, `DB_PATH`, `SKENARIO_PATH`, `TEKS_UMUM_PATH`), dan menyimpan semua pengaturan: `SECRET_KEY`, cookie, batas body 16 KB, TTL sesi, batas kiriman, `PROXY_COUNT`, `SERVE_STATIC`. |
 | `db.py` | SQLite: `SKEMA` tabel `scores` & `feedback`, `init_db()` membuat tabel bila belum ada, `get_db()` membuka satu koneksi per request. |
 
@@ -202,7 +204,14 @@ FileMate/
 | `kiriman.py` | Batas simpan skor & feedback per IP (`cek_batas_kiriman` → `429`), `MAKS_PANJANG_PESAN = 300`. |
 | `waktu.py` | Cap waktu WIB: `cap_waktu()`, `pisah_cap_waktu()`, `cap_waktu_nama_file()`. |
 
-### 5.7 `data/`
+### 5.7 `virustotal/` — reputasi file
+
+| File | Kegunaan |
+|------|----------|
+| `routes.py` | `POST /api/virustotal/lookup` dan adapter `POST /api/cek/reputasi-file`; validasi SHA-256, rate limit lokal, dan pemetaan hasil untuk inspector. |
+| `service.py` | Lookup hash-only ke VirusTotal; cache dan rate limit global per proses. Tidak mengirim atau menyimpan byte file. |
+
+### 5.8 `data/`
 
 | File | Kegunaan |
 |------|----------|
@@ -213,7 +222,7 @@ FileMate/
 | `filemate.db` | (otomatis) Skor & feedback. |
 | `admin_lock.json` | (otomatis) Status penundaan & blokir login admin. |
 
-### 5.8 `page/` dan `tampilan/` — frontend
+### 5.9 `page/` dan `tampilan/` — frontend
 
 Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `team_data.js`,
 `api.js`, `common.js`, `admin.js`, ditambah script khusus halaman:
@@ -241,7 +250,7 @@ Semua halaman memuat `base.css`, `components.css`, `pages.css` dan script `team_
 | `js/admin.js` | Menu Satgas (`Ctrl + Shift + L`) lewat `/api/admin/*`. |
 | `css/base.css`, `components.css`, `pages.css` | Variabel tema & tipografi; komponen; gaya per halaman. |
 
-### 5.9 `tests/` dan `docs/`
+### 5.10 `tests/` dan `docs/`
 
 | File | Kegunaan |
 |------|----------|
@@ -286,6 +295,7 @@ POST /api/session/<sid>/feedback  {message}  → simpan 1x ke tabel feedback (in
 - **Leaderboard**: `index.html` → `GET /api/leaderboard` → `top_skor()` (urut skor tertinggi, lalu waktu tercepat).
 - **Dashboard**: `GET /api/dashboard-stats` → jumlah skenario/file/malware dari `skenario.json` + total sesi, rata-rata skor & sebaran risiko dari tabel `scores`.
 - **Inspeksi file dummy**: `GET /api/inspect?file=` dan `GET /api/hash?file=` → perintah Linux asli terhadap `data/dummy_files/` (fallback Python di Windows). Belum dipanggil frontend.
+- **Reputasi FileMate Check**: tombol cek mengirim SHA-256 ke `POST /api/cek/reputasi-file` → adapter VirusTotal; hanya ≥5 deteksi malicious menjadi terdeteksi. Hash tidak ditulis ke database atau log; service menyimpan hash sementara di cache memori. Isi file tidak dikirim.
 - **Admin**: `GET /api/admin/status` → `login` (SHA-256 password) → cookie sesi `is_admin` → `feedback` / `export/<scores|feedback>` / `clear/<scores|feedback>` → `logout`. Buat / ganti / lupa password: `python backend/atur_password_admin.py` di server (tidak ada di web).
 
 ---
@@ -309,6 +319,7 @@ POST /api/session/<sid>/feedback  {message}  → simpan 1x ke tabel feedback (in
 | GET | `/api/dashboard-stats` | `leaderboard/routes.py` | `dashboard.js` |
 | GET | `/api/inspect?file=` | `simulation/routes.py` | – |
 | GET | `/api/hash?file=` | `simulation/routes.py` | – |
+| POST | `/api/cek/reputasi-file` | `virustotal/routes.py` | `inspector.js` |
 | GET/POST | `/api/admin/status`, `login`, `logout` | `admin/routes.py` | `admin.js` |
 | GET/POST | `/api/admin/feedback`, `export/<jenis>`, `clear/<jenis>` (wajib login) | `admin/routes.py` | `admin.js` |
 

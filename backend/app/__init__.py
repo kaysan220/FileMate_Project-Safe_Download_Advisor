@@ -1,14 +1,124 @@
 # Application factory Flask.
+import logging
 import os
+import re
+import traceback
 from datetime import timedelta
 
-from flask import Flask, redirect, request, send_from_directory
+from flask import Flask, current_app, has_request_context, redirect, request, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .admin import auth
 from .common.kiriman import KirimanError
 from .common.responses import gagal
 from .config import Config
+
+_KUNCI_KREDENSIAL = re.compile(
+    r"secret|password|passwd|token|api.?key|credential|authorization",
+    re.IGNORECASE,
+)
+_KUNCI_NAMA_PEMAIN = {
+    "name",
+    "nama",
+    "namapemain",
+    "nickname",
+    "displayname",
+    "player",
+    "playername",
+    "username",
+}
+
+
+def _nilai_rahasia(data, di_dalam_kunci_rahasia=False):
+    """Ambil nilai rahasia dari objek JSON tanpa pernah memasukkannya ke log."""
+    if isinstance(data, dict):
+        for nama, nilai in data.items():
+            normal = re.sub(r"[^a-z0-9]", "", str(nama).lower())
+            sensitif = (
+                di_dalam_kunci_rahasia
+                or bool(_KUNCI_KREDENSIAL.search(str(nama)))
+                or normal in _KUNCI_NAMA_PEMAIN
+                or "cookie" in normal
+            )
+            yield from _nilai_rahasia(nilai, sensitif)
+    elif isinstance(data, (list, tuple)):
+        for nilai in data:
+            yield from _nilai_rahasia(nilai, di_dalam_kunci_rahasia)
+    elif di_dalam_kunci_rahasia and isinstance(data, str) and data:
+        yield data
+
+
+def _rahasia_request(app=None):
+    rahasia = set()
+    sumber_konfigurasi = (app.config,) if app is not None else ()
+    for sumber in (*sumber_konfigurasi, os.environ):
+        for nama, nilai in sumber.items():
+            if _KUNCI_KREDENSIAL.search(str(nama)) and isinstance(nilai, str) and nilai:
+                rahasia.add(nilai)
+
+    if has_request_context():
+        cookie = request.headers.get("Cookie")
+        if cookie:
+            rahasia.add(cookie)
+        rahasia.update(nilai for nilai in request.cookies.values() if nilai)
+        for nama, nilai in request.headers.items():
+            if nama.lower() == "cookie" or _KUNCI_KREDENSIAL.search(nama):
+                if nilai:
+                    rahasia.add(nilai)
+        rahasia.update(_nilai_rahasia(request.get_json(silent=True)))
+        rahasia.update(_nilai_rahasia(request.args.to_dict()))
+
+    return sorted(rahasia, key=len, reverse=True)
+
+
+class _FilterLogSensitif(logging.Filter):
+    def filter(self, record):
+        app = current_app._get_current_object() if has_request_context() else None
+        rahasia = _rahasia_request(app)
+        pesan = record.getMessage()
+        for nilai in rahasia:
+            if len(nilai) >= 3:
+                pesan = pesan.replace(nilai, "[REDACTED]")
+        record.msg = pesan
+        record.args = ()
+
+        if record.exc_info:
+            record.exc_text = _format_traceback_aman(record.exc_info, rahasia)
+            record.exc_info = None
+        return True
+
+
+def _format_traceback_aman(exc_info, rahasia):
+    """Render semua frame dan rantai exception, tetapi buang nilai sensitif."""
+    exception = traceback.TracebackException(*exc_info, capture_locals=False)
+
+    def format_exception(item):
+        hasil = []
+        if item.__cause__ is not None:
+            hasil.append(format_exception(item.__cause__))
+            hasil.append("\nThe above exception was the direct cause of the following exception:\n")
+        elif item.__context__ is not None and not item.__suppress_context__:
+            hasil.append(format_exception(item.__context__))
+            hasil.append("\nDuring handling of the above exception, another exception occurred:\n")
+
+        hasil.append("Traceback (most recent call last):\n")
+        for frame in item.stack:
+            hasil.append(
+                f'  File "{frame.filename}", line {frame.lineno}, in {frame.name}\n'
+            )
+            if frame.line:
+                source_line = frame.line
+                for nilai in rahasia:
+                    if len(nilai) >= 3:
+                        source_line = source_line.replace(nilai, "[REDACTED]")
+                hasil.append(f"    {source_line.strip()}\n")
+        for line in item.format_exception_only():
+            for nilai in rahasia:
+                line = line.replace(nilai, "[REDACTED]")
+            hasil.append(line)
+        return "".join(hasil)
+
+    return format_exception(exception)
 
 
 def create_app(config_override=None):
@@ -26,9 +136,10 @@ def create_app(config_override=None):
     from .leaderboard.routes import bp as leaderboard_bp
     from .simulation.routes import bp as simulation_bp
     from .virustotal.routes import bp as virustotal_bp
+    from .virustotal.routes import cek_bp as filemate_check_bp
 
     # Blueprint dipisah menurut fitur dan didaftarkan melalui application factory.
-    for bp in (simulation_bp, leaderboard_bp, admin_bp, virustotal_bp):
+    for bp in (simulation_bp, leaderboard_bp, admin_bp, virustotal_bp, filemate_check_bp):
         app.register_blueprint(bp)
 
     _pasang_proxy_fix(app)
@@ -67,6 +178,9 @@ def _pasang_security_headers(app):
 
 
 def _pasang_error_handler(app):
+    if not any(isinstance(f, _FilterLogSensitif) for f in app.logger.filters):
+        app.logger.addFilter(_FilterLogSensitif())
+
     # Hanya rute API yang memakai respons JSON.
     def _json_atau_default(e, pesan, status):
         if request.path.startswith("/api/"):
@@ -92,7 +206,14 @@ def _pasang_error_handler(app):
 
     @app.errorhandler(500)
     def error_server(e):
-        app.logger.exception("Error server")
+        exception = getattr(e, "original_exception", None)
+        if exception is not None:
+            app.logger.error(
+                "Error server",
+                exc_info=(type(exception), exception, exception.__traceback__),
+            )
+        else:
+            app.logger.error("Error server tanpa exception asal.")
         return _json_atau_default(e, "Terjadi kesalahan di server.", 500)
 
 

@@ -37,7 +37,7 @@ const COCOK_DUGAAN = {
 const LANGKAH_PROSES = {
     file: { langkah: ['Membaca isi file', 'Cek jenis asli dan isi arsip', 'Cek nama yang menipu', 'Mencocokkan aturan'], catatan: 'File tetap di perangkatmu. Nggak ada yang diunggah.' },
     link: { langkah: ['Merapikan alamat', 'Cek ciri teknis', 'Cek kemiripan merek'], catatan: 'Link-nya nggak dibuka. Yang dicek cuma alamatnya.' },
-    reputasiFile: { langkah: ['Mengirim kode SHA-256', 'Mencocokkan ke MalwareBazaar dan VirusTotal', 'Mencocokkan ke CIRCL hashlookup'], catatan: 'Isi file tetap di perangkatmu.' },
+    reputasiFile: { langkah: ['Mengirim kode SHA-256', 'Memeriksa laporan VirusTotal', 'Menampilkan jumlah deteksi'], catatan: 'Isi file tetap di perangkatmu.' },
     reputasiLink: { langkah: ['Mengirim nama domain', 'Mencocokkan ke daftar phishing', 'Cek Google Safe Browsing', 'Cek umur domain (RDAP)'], catatan: 'Query string sudah dibuang sebelum dikirim.' },
     sandbox: { langkah: ['Mengirim alamat tanpa query string', 'Membuka di sandbox urlscan.io', 'Mengambil screenshot halaman'], catatan: 'Situsnya nggak dibuka di perangkatmu atau server FileMate.' }
 };
@@ -611,7 +611,7 @@ function nilaiRisikoFile(f) {
     tanda.push({ id: 'jenis', nama: 'Jenis file', bobot: BOBOT_FILE.jenis, ...jenis });
 
     let checksum;
-    if (f.dikenalResmi) checksum = { status: 'aman', teks: 'Kodenya dikenal sebagai file resmi (CIRCL hashlookup).' };
+    if (f.dikenalResmi) checksum = { status: 'aman', teks: 'Kodenya dikenal sebagai file resmi.' };
     else if (!f.shaResmi) checksum = { status: 'belum', teks: 'Nggak ada kode resmi buat dibandingkan.' };
     else if (!f.sha) checksum = { status: 'belum', teks: 'Kode file ini nggak bisa dihitung di browser.' };
     else if (f.sha === f.shaResmi) checksum = { status: 'aman', teks: 'Kode file sama persis dengan kode resmi.' };
@@ -856,8 +856,8 @@ function renderPanelFile(c) {
         <section class="blok-lanjut" aria-labelledby="judulReputasi">
             <h3 class="judul-panel" id="judulReputasi">Tahap 2 · Cek reputasi</h3>
             ${tabelSumber('Basis data', c.reputasi.sumber)}
-            ${c.reputasi.terdeteksi ? '' : '<p class="kotak-status warning"><strong>Tidak dikenal bukan berarti aman</strong>Artinya kode ini belum pernah tercatat. File penipuan yang baru dibuat sering belum masuk daftar.</p>'}
-            <p class="cek-catatan">Yang dikirim: kode SHA-256 (${e(ringkasSha(c.sha))}). Isi file tetap di perangkatmu. Server FileMate nggak menyimpan kode ini.</p>
+            ${c.reputasi.terdeteksi ? '' : '<p class="kotak-status warning"><strong>Belum terdeteksi bukan berarti aman</strong>Kode ini belum tercatat, atau baru sedikit mesin yang menandainya. File penipuan yang baru dibuat sering belum masuk daftar.</p>'}
+            <p class="cek-catatan">Yang dikirim: kode SHA-256 (${e(ringkasSha(c.sha))}). Isi file tetap di perangkatmu. Server FileMate cuma menyimpan kode ini sementara.</p>
         </section>` : '';
 
     const pindai = c.pindai ? `

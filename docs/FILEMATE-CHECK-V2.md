@@ -2,11 +2,12 @@
 
 Dec 24, 2026 · fd
 
-> **Status implementasi (2026-12-25):** pemeriksaan lokal tahap 1 tersedia di beranda. Panggilan
-> tahap 2/3 dari frontend menuju `/api/cek/reputasi-file`, `/api/cek/reputasi-link`,
-> `/api/cek/pindai`, dan `/api/cek/sandbox`, tetapi rute backend tersebut belum tersedia dan saat
-> ini mengembalikan `404`. Frontend tidak mengganti kegagalan itu dengan data contoh. Bagian tahap
-> 2/3 di bawah menjelaskan rancangan/target, bukan layanan yang sudah aktif.
+> **Status implementasi (2026-12-25):** pemeriksaan lokal tahap 1 tersedia di beranda.
+> `/api/cek/reputasi-file` sudah menjadi adapter VirusTotal; ambang deteksinya 5 mesin yang
+> menandai malware. MalwareBazaar dan CIRCL belum diintegrasikan. `/api/cek/reputasi-link`,
+> `/api/cek/pindai`, dan `/api/cek/sandbox` belum tersedia dan masih menjawab `404`. Frontend
+> tidak mengganti kegagalan itu dengan data contoh. Bagian tahap 2/3 selain reputasi file aktif
+> di bawah menjelaskan rancangan/target, bukan layanan yang sudah aktif.
 
 ## Ringkasan
 
@@ -51,8 +52,8 @@ Tahap 2 mencocokkan sidik file atau domain dengan basis data ancaman yang sudah 
 
 | Untuk | Yang dikirim | Dicek ke | Yang dideteksi |
 | --- | --- | --- | --- |
-| File | Kode SHA-256 | MalwareBazaar (abuse.ch), VirusTotal | Malware yang sudah dikenal |
-| File | Kode SHA-256 | CIRCL hashlookup | File asli yang dikenal (installer resmi, file sistem), untuk mengurangi peringatan palsu |
+| File | Kode SHA-256 | VirusTotal (aktif; ambang 5 deteksi malware) | Malware yang sudah dikenal |
+| File | Kode SHA-256 | CIRCL hashlookup (belum dipasang) | File asli yang dikenal (installer resmi, file sistem), untuk mengurangi peringatan palsu |
 | Link | Nama domain | Daftar URLhaus dan OpenPhish yang disimpan di server FileMate | Link phishing dan penyebar malware |
 | Link | Potongan hash URL | Google Safe Browsing | Situs berbahaya yang dilaporkan Google |
 | Link | Nama domain | RDAP / WHOIS | Umur domain, ditampilkan ke pengguna (“terdaftar 3 hari lalu”) |
@@ -60,9 +61,10 @@ Tahap 2 mencocokkan sidik file atau domain dengan basis data ancaman yang sudah 
 Aturan perantara:
 
 - Semua permintaan lewat server FileMate, jadi IP pengguna tidak terlihat oleh pihak ketiga.
-- Server tidak menyimpan hash, domain, atau IP pengguna.
+- Hash tidak dicatat di log atau database; service VirusTotal hanya menyimpannya sementara di cache memori (bawaan 15 menit). Domain dan IP pengguna tidak disimpan.
 - File tidak pernah diunggah ke VirusTotal, karena sampel di sana bisa diakses pengguna lain.
 - Hasil “tidak dikenal” berarti belum pernah tercatat, bukan berarti aman.
+- Saat ini reputasi file hanya memakai VirusTotal; `dikenalResmi` tetap `false` karena CIRCL belum tersedia.
 
 ## Tahap 3: pindai mendalam, hanya bagian berisiko
 
@@ -116,13 +118,14 @@ Skor tahap 1 memakai bobot yang sama dengan simulasi: sumber 2, jenis 4, checksu
 
 | Hasil tambahan | Pengaruh ke kategori akhir |
 | --- | --- |
-| Tahap 2: dikenal malware (MalwareBazaar, atau minimal 3 mesin VirusTotal, usulan) | Langsung Tinggi |
+| Tahap 2: dikenal malware (minimal 5 mesin VirusTotal menandai malware) | Langsung Tinggi |
 | Tahap 2: dikenal sebagai file asli (CIRCL) | Aturan checksum dianggap lolos |
 | Tahap 2: domain ada di daftar phishing atau malware | Aturan dilaporkan kena (+4) |
 | Tahap 2 atau 3: tidak dikenal atau tidak terdeteksi | Tidak mengubah kategori |
 | Tahap 3: terdeteksi ClamAV atau YARA | Langsung Tinggi, nama deteksinya ditampilkan |
 
-Ambang “minimal 3 mesin” adalah usulan dan perlu disepakati tim.
+Satu sampai empat deteksi malware dari VirusTotal tetap ditampilkan, tetapi belum memenuhi ambang
+dan tidak membuat `terdeteksi` bernilai `true`.
 
 ## Privasi, keamanan server, dan kaitan dengan mata kuliah
 

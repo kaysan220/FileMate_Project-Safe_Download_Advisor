@@ -38,7 +38,7 @@ karena frontend membacanya apa adanya.
 | 413  | Body terlalu besar |
 | 423  | Login admin dari IP ini diblokir (dibuka tim backend di server) |
 | 429  | Terlalu banyak percobaan / kiriman |
-| 500  | Error server (detail hanya di log server) |
+| 500  | Error server (traceback tersanitasi di log server; respons tetap generik) |
 | 503  | Server penuh (sesi) / perintah Linux gagal / password admin belum diatur di server |
 
 ---
@@ -65,6 +65,7 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/inspect?file=<nama>` | `simulation/routes.py` | – | – |
 | GET    | `/api/hash?file=<nama>` | `simulation/routes.py` | – | – |
 | POST   | `/api/virustotal/lookup` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` (aksi eksplisit) |
+| POST   | `/api/cek/reputasi-file` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` |
 | GET    | `/api/admin/status` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/login` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/logout` | `admin/routes.py` | – | `admin.js` |
@@ -72,11 +73,10 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/admin/export/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
 | POST   | `/api/admin/clear/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
 
-> **Status FileMate Check tahap lanjut (2026-12-25):** `tampilan/js/api.js` memanggil
-> `POST /api/cek/reputasi-file`, `/api/cek/reputasi-link`, `/api/cek/pindai`, dan
-> `/api/cek/sandbox`, tetapi backend belum mendaftarkan rute tersebut; saat ini semuanya menjawab
-> `404`. Frontend menampilkan kendala layanan dan tidak memakai hasil contoh sebagai fallback.
-> `POST /api/virustotal/lookup` adalah endpoint terpisah dan belum menjadi adapter untuk rute-rute itu.
+> **Status FileMate Check tahap lanjut (2026-12-25):** `POST /api/cek/reputasi-file` sudah tersedia
+> sebagai adapter VirusTotal. `/api/cek/reputasi-link`, `/api/cek/pindai`, dan `/api/cek/sandbox`
+> belum tersedia dan masih menjawab `404`. Frontend menampilkan kendala layanan dan tidak memakai
+> hasil contoh sebagai fallback. `POST /api/virustotal/lookup` tetap menjadi endpoint lookup mentah.
 
 > Browser hanya menyimpan ID sesi (`filemate_session_id`) dan nama panggilan. Soal, penilaian, skor,
 > ending, dan hint semuanya dari server.
@@ -501,6 +501,39 @@ produksi multi-worker tetap memerlukan pembatas tambahan di reverse proxy.
 Timeout upstream 5 detik (`VIRUSTOTAL_REQUEST_TIMEOUT_DETIK`); respons upstream dibatasi 1 MiB.
 Tanpa API key, endpoint tidak melakukan request eksternal dan mengembalikan `not_configured`.
 Semua variabel dan nilai default tercantum di [PANDUAN_KONFIGURASI.md](PANDUAN_KONFIGURASI.md).
+
+### `POST /api/cek/reputasi-file` — adapter FileMate Check
+
+Request sama-sama hanya menerima satu field SHA-256 dengan format tepat 64 karakter heksadesimal.
+Adapter memanggil `service.lookup_hash()` sehingga memakai cache dan batas lookup VirusTotal yang
+sama dengan `/api/virustotal/lookup`; hash tidak disimpan ke database atau dicatat di log.
+
+Respons `200` untuk laporan tersedia atau hash belum ditemukan memiliki bentuk:
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "terdeteksi": false,
+    "dikenalResmi": false,
+    "sumber": [
+      {
+        "nama": "VirusTotal",
+        "hasil": "4 mesin menandai malware. Belum memenuhi ambang 5 deteksi.",
+        "status": "belum"
+      }
+    ]
+  }
+}
+```
+
+`terdeteksi` hanya `true` bila `counts.malicious >= 5`; jumlah 1–4 tetap ditampilkan di `hasil`
+tetapi `terdeteksi` tetap `false`. Laporan tanpa deteksi juga tidak dianggap bukti aman.
+Hash yang tidak ditemukan menghasilkan `sumber[0].status: "belum"` (bukan `"aman"`).
+`dikenalResmi` selalu `false` karena integrasi CIRCL belum tersedia; sumber yang aktif hanya
+VirusTotal. Hash salah format atau field tambahan menghasilkan `400`. Layanan tidak tersedia,
+termasuk API key kosong, menghasilkan `503` agar inspector menampilkan kendala reputasi. Batas
+lokal maupun global yang terlampaui tetap menghasilkan `429`.
 
 Lookup dari frontend hanya dijalankan setelah pengguna menekan tombol cek reputasi:
 
