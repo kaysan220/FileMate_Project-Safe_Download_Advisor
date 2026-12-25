@@ -38,7 +38,7 @@ karena frontend membacanya apa adanya.
 | 413  | Body terlalu besar |
 | 423  | Login admin dari IP ini diblokir (dibuka tim backend di server) |
 | 429  | Terlalu banyak percobaan / kiriman |
-| 500  | Error server (detail hanya di log server) |
+| 500  | Error server (traceback tersanitasi di log server; respons tetap generik) |
 | 503  | Server penuh (sesi) / perintah Linux gagal / password admin belum diatur di server |
 
 ---
