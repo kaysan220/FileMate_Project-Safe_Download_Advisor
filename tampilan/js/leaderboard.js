@@ -7,8 +7,8 @@
 
 const LEADERBOARD_LIMIT = 15; // sama dengan LIMIT_LEADERBOARD di backend/app/leaderboard/repository.py
 
-// Nilai server tetap RENDAH/SEDANG/TINGGI; labelnya kebiasaan aman, sama dengan halaman hasil
-const LABEL_RISIKO = { RENDAH: 'Baik', SEDANG: 'Perlu latihan', TINGGI: 'Rawan' };
+// Nilai server tetap RENDAH/SEDANG/TINGGI; label sama dengan layar hasil
+const LABEL_RISIKO = LABEL_KEBIASAAN_AMAN;
 
 function tampilkanPesanLeaderboard(container, pesan) {
     container.innerHTML = `<tr><td colspan="5" class="tabel-pesan">${escapeHTML(pesan)}</td></tr>`;
@@ -41,7 +41,7 @@ async function renderHomeLeaderboard() {
     const baris = lb.slice(0, LEADERBOARD_LIMIT);
     container.innerHTML = baris.map((item, idx) => {
         const skor = Number(item.score) || 0;
-        const risiko = LABEL_RISIKO[item.risk] ? item.risk : (skor > 80 ? 'RENDAH' : (skor > 50 ? 'SEDANG' : 'TINGGI'));
+        const risiko = item.risk;
         return `
             <tr${idx < 3 ? ' class="teratas"' : ''}>
                 <td>${idx + 1}</td>
