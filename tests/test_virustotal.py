@@ -161,6 +161,91 @@ class TesVirusTotal(unittest.TestCase):
         self.assertIsNone(result["counts"])
         self.assertIsNone(result["reportUrl"])
 
+    def test_filemate_check_reputation_uses_five_detection_threshold(self):
+        for malicious in (0, 4, 5, 61):
+            sha256 = f"{malicious:064x}"
+            with self.subTest(malicious=malicious):
+                with mock.patch.object(
+                    service,
+                    "_urlopen_no_redirect",
+                    return_value=_FakeResponse(
+                        _report(sha256=sha256, malicious=malicious, suspicious=0)
+                    ),
+                ):
+                    response = self.client.post(
+                        "/api/cek/reputasi-file",
+                        json={"sha256": sha256},
+                    )
+
+                self.assertEqual(response.status_code, 200)
+                result = response.get_json()["data"]
+                self.assertEqual(result["terdeteksi"], malicious >= 5)
+                self.assertFalse(result["dikenalResmi"])
+                self.assertEqual(len(result["sumber"]), 1)
+                source = result["sumber"][0]
+                self.assertEqual(source["nama"], "VirusTotal")
+                self.assertIn(str(malicious), source["hasil"])
+                self.assertEqual(
+                    source["status"],
+                    "bahaya" if malicious >= 5 else "belum",
+                )
+
+    def test_filemate_check_not_found_is_unknown_not_safe(self):
+        upstream_error = HTTPError(
+            f"https://www.virustotal.com/api/v3/files/{HASH}",
+            404,
+            "Not Found",
+            None,
+            io.BytesIO(),
+        )
+        with mock.patch.object(service, "_urlopen_no_redirect", side_effect=upstream_error):
+            response = self.client.post(
+                "/api/cek/reputasi-file",
+                json={"sha256": HASH},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        result = response.get_json()["data"]
+        self.assertFalse(result["terdeteksi"])
+        self.assertFalse(result["dikenalResmi"])
+        self.assertEqual(result["sumber"][0]["status"], "belum")
+
+    def test_filemate_check_rejects_malformed_hash(self):
+        with mock.patch.object(service, "_urlopen_no_redirect") as request:
+            response = self.client.post(
+                "/api/cek/reputasi-file",
+                json={"sha256": "g" * 64},
+            )
+
+        self.assertEqual(response.status_code, 400)
+        request.assert_not_called()
+
+    def test_filemate_check_maps_unavailable_service_to_503(self):
+        with mock.patch.object(
+            service,
+            "_urlopen_no_redirect",
+            side_effect=URLError(TimeoutError()),
+        ):
+            response = self.client.post(
+                "/api/cek/reputasi-file",
+                json={"sha256": HASH},
+            )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json()["status"], "error")
+
+    def test_filemate_check_maps_missing_api_key_to_503_without_upstream_call(self):
+        self.app.config["VIRUSTOTAL_API_KEY"] = ""
+        with mock.patch.object(service, "_urlopen_no_redirect") as request:
+            response = self.client.post(
+                "/api/cek/reputasi-file",
+                json={"sha256": HASH},
+            )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json()["status"], "error")
+        request.assert_not_called()
+
     def test_maps_upstream_quota_and_network_failures_without_leaking_details(self):
         headers = Message()
         headers["Retry-After"] = "75"
