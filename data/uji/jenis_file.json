@@ -1,0 +1,366 @@
+[
+  {
+    "id": "pdf_asli",
+    "keterangan": "PDF biasa",
+    "masukan": {
+      "nama": "Laporan.pdf",
+      "awal": "25 50 44 46"
+    },
+    "harapan": {
+      "kelompok": "pdf",
+      "kode": "PDF",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": false
+    }
+  },
+  {
+    "id": "pdf_berskrip",
+    "keterangan": "PDF berisi JavaScript",
+    "masukan": {
+      "nama": "Brosur.pdf",
+      "awal": "25 50 44 46",
+      "isiTeks": "/JavaScript"
+    },
+    "harapan": {
+      "kelompok": "pdf",
+      "kode": "PDF",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [
+        "/JavaScript"
+      ],
+      "ditawarkanTahap3": false
+    }
+  },
+  {
+    "id": "exe_wajar",
+    "keterangan": "Program yang namanya jujur",
+    "masukan": {
+      "nama": "Setup.exe",
+      "awal": "4D 5A"
+    },
+    "harapan": {
+      "kelompok": "program",
+      "kode": "EXE",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "exe_ganda",
+    "keterangan": "Program dengan akhiran ganda",
+    "masukan": {
+      "nama": "Tagihan.pdf.exe",
+      "awal": "4D 5A"
+    },
+    "harapan": {
+      "kelompok": "program",
+      "kode": "EXE",
+      "ekstensiGanda": true,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "exe_ngaku_pdf",
+    "keterangan": "Program yang diberi nama .pdf",
+    "masukan": {
+      "nama": "Tagihan.pdf",
+      "awal": "4D 5A"
+    },
+    "harapan": {
+      "kelompok": "program",
+      "kode": "EXE",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "exe_rtlo",
+    "keterangan": "Nama memakai karakter pembalik arah",
+    "masukan": {
+      "nama": "Foto\u202egpj.exe",
+      "awal": "4D 5A"
+    },
+    "harapan": {
+      "kelompok": "program",
+      "kode": "EXE",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": true,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "exe_spasi",
+    "keterangan": "Spasi panjang menyembunyikan akhiran",
+    "masukan": {
+      "nama": "Foto.jpg          .exe",
+      "awal": "4D 5A"
+    },
+    "harapan": {
+      "kelompok": "program",
+      "kode": "EXE",
+      "ekstensiGanda": true,
+      "karakterTersembunyi": false,
+      "spasiPanjang": true,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "apk_ngaku_pdf",
+    "keterangan": "Aplikasi Android yang diberi nama .pdf",
+    "masukan": {
+      "nama": "Undangan.pdf",
+      "awal": "50 4B 03 04",
+      "isiZip": [
+        "AndroidManifest.xml",
+        "classes.dex"
+      ]
+    },
+    "harapan": {
+      "kelompok": "program",
+      "kode": "APK",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "docx_asli",
+    "keterangan": "Dokumen Word tanpa makro",
+    "masukan": {
+      "nama": "Formulir.docx",
+      "awal": "50 4B 03 04",
+      "isiZip": [
+        "[Content_Types].xml",
+        "word/document.xml"
+      ]
+    },
+    "harapan": {
+      "kelompok": "dokumen",
+      "kode": "DOCX",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": false
+    }
+  },
+  {
+    "id": "docm_makro",
+    "keterangan": "Dokumen Word bermakro",
+    "masukan": {
+      "nama": "Laporan.docm",
+      "awal": "50 4B 03 04",
+      "isiZip": [
+        "[Content_Types].xml",
+        "word/document.xml",
+        "word/vbaProject.bin"
+      ]
+    },
+    "harapan": {
+      "kelompok": "makro",
+      "kode": "DOCM",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "zip_biasa",
+    "keterangan": "Arsip berisi dokumen dan foto",
+    "masukan": {
+      "nama": "Tugas.zip",
+      "awal": "50 4B 03 04",
+      "isiZip": [
+        "Tugas.pdf",
+        "Foto.jpg"
+      ]
+    },
+    "harapan": {
+      "kelompok": "arsip",
+      "kode": "ZIP",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": false
+    }
+  },
+  {
+    "id": "zip_program",
+    "keterangan": "Arsip berisi program",
+    "masukan": {
+      "nama": "Materi.zip",
+      "awal": "50 4B 03 04",
+      "isiZip": [
+        "Materi.pdf",
+        "Setup.exe"
+      ]
+    },
+    "harapan": {
+      "kelompok": "arsip-program",
+      "kode": "ZIP",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "rar",
+    "keterangan": "Arsip RAR dikenali, isinya tidak dibaca",
+    "masukan": {
+      "nama": "Materi.rar",
+      "awal": "52 61 72 21"
+    },
+    "harapan": {
+      "kelompok": "arsip",
+      "kode": "RAR",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": false
+    }
+  },
+  {
+    "id": "jpg_asli",
+    "keterangan": "Foto JPEG",
+    "masukan": {
+      "nama": "Liburan.jpg",
+      "awal": "FF D8 FF E0"
+    },
+    "harapan": {
+      "kelompok": "gambar",
+      "kode": "JPG",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": false
+    }
+  },
+  {
+    "id": "png_asli",
+    "keterangan": "Gambar PNG",
+    "masukan": {
+      "nama": "Poster.png",
+      "awal": "89 50 4E 47"
+    },
+    "harapan": {
+      "kelompok": "gambar",
+      "kode": "PNG",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": false
+    }
+  },
+  {
+    "id": "skrip_bat",
+    "keterangan": "Skrip dikenali dari akhiran",
+    "masukan": {
+      "nama": "Bersihkan.bat",
+      "awal": "40 65 63 68"
+    },
+    "harapan": {
+      "kelompok": "skrip",
+      "kode": "BAT",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "skrip_shebang",
+    "keterangan": "Skrip yang diberi nama .txt",
+    "masukan": {
+      "nama": "Catatan.txt",
+      "awal": "23 21 2F 62"
+    },
+    "harapan": {
+      "kelompok": "skrip",
+      "kode": "SH",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": true
+    }
+  },
+  {
+    "id": "nama_bertitik",
+    "keterangan": "Titik di nama bukan akhiran ganda",
+    "masukan": {
+      "nama": "Laporan.v2.pdf",
+      "awal": "25 50 44 46"
+    },
+    "harapan": {
+      "kelompok": "pdf",
+      "kode": "PDF",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": false
+    }
+  },
+  {
+    "id": "tidak_dikenal",
+    "keterangan": "Isi tidak cocok dengan jenis mana pun",
+    "masukan": {
+      "nama": "Data.xyz",
+      "awal": "01 02 03 04"
+    },
+    "harapan": {
+      "kelompok": "lain",
+      "kode": "XYZ",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": false
+    }
+  },
+  {
+    "id": "kosong",
+    "keterangan": "File 0 byte",
+    "masukan": {
+      "nama": "Kosong.pdf",
+      "awal": ""
+    },
+    "harapan": {
+      "kelompok": "lain",
+      "kode": "PDF",
+      "ekstensiGanda": false,
+      "karakterTersembunyi": false,
+      "spasiPanjang": false,
+      "skripPdf": [],
+      "ditawarkanTahap3": false
+    }
+  }
+]
