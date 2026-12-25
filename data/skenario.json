@@ -87,7 +87,8 @@
                 "penutup": {
                     "lanjut": "Lanjut ke malam",
                     "bahaya": "Undangan itu sempat dipasang.",
-                    "awal": "Kamu naik bus lebih dulu."
+                    "awal": "Kamu naik bus lebih dulu.",
+                    "belum": "file belum kamu putuskan, dan dicatat \"belum diperiksa\"."
                 },
                 "filePenipu": "cu1_f1",
                 "fileAsli": "cu1_f2",
@@ -200,7 +201,29 @@
                         ],
                         "pilihan": []
                     }
-                ]
+                ],
+                "jam": "16.10",
+                "tersimpan": [
+                    "rina",
+                    "keluarga",
+                    "ibu"
+                ],
+                "bukanKontak": "Bukan kontak",
+                "diKontak": "Tersimpan di kontak",
+                "mengirimFile": "Mengirim file",
+                "memanggil": "Memanggil",
+                "tutupTelepon": "Tutup",
+                "infoKontak": "Info kontak",
+                "infoFile": "Info file",
+                "blokir": "Blokir & laporkan",
+                "diblokir": "Nomor diblokir dan dilaporkan",
+                "sudahDiblokir": "Kamu memblokir nomor ini",
+                "dihapus": "File dihapus dari chat ini.",
+                "memasang": "Memasang...",
+                "catatanJudul": "Catatan temuan",
+                "catatanKosong": "Belum ada temuan.",
+                "keluar": "Masukin HP",
+                "busDatang": "Bus datang"
             },
             "files": [
                 {
@@ -296,7 +319,9 @@
                     "langganan": "Langganan EditVideo Pro aktif"
                 },
                 "promo": {
-                    "judul": "Hapus watermark & buka fitur premium"
+                    "judul": "Hapus watermark & buka fitur premium",
+                    "ya": "Langganan",
+                    "nanti": "Nanti aja"
                 },
                 "pencarian": {
                     "saran": [
@@ -313,7 +338,8 @@
                         "alamat": "unduh-gratis.example",
                         "judul": "EditVideo Pro full version gratis, tanpa watermark",
                         "ket": "Unduh cepat, tanpa daftar."
-                    }
+                    },
+                    "video": "Video · 12:04 · 48 rb x ditonton"
                 },
                 "langganan": "Langganan dicatat (simulasi, tanpa pembayaran). Pemasang lain di Download nggak dibutuhkan lagi.",
                 "terpasang": {
@@ -342,7 +368,8 @@
                 "penutup": {
                     "lanjut": "Lihat hasil",
                     "bahaya": "Pemasang itu sempat dijalankan.",
-                    "awal": "Kamu menutup laptop lebih dulu."
+                    "awal": "Kamu menutup laptop lebih dulu.",
+                    "belum": "file belum kamu putuskan, dan dicatat \"belum diperiksa\"."
                 },
                 "kasusNyata": {
                     "teks": "Pada 2021, peneliti keamanan menemukan ribuan video YouTube yang menyuruh penonton memasang aplikasi dari link di deskripsi. Isinya pencuri password, lalu akun korban dipakai membuat video baru untuk menyebarkan malware yang sama.",
@@ -350,7 +377,7 @@
                     "url": "https://www.cnnindonesia.com/teknologi/20211022142553-185-711007/malware-pencuri-password-beredar-lewat-video-youtube"
                 },
                 "video": {
-                    "alamat": "tontonan.example/tonton?v=editvideo-pro-gratis",
+                    "alamat": "nontonin.example/tonton?v=editvideo-pro-gratis",
                     "judul": "Cara pasang EditVideo Pro gratis, semua fitur kebuka",
                     "channel": "Trik Gratisan",
                     "pelanggan": "12 rb pelanggan",
@@ -381,7 +408,19 @@
                             "waktu": "2 minggu lalu",
                             "teks": "Link-nya kadang mati, coba ulang aja."
                         }
-                    ]
+                    ],
+                    "putar": "Putar video",
+                    "poster": [
+                        "EditVideo PRO",
+                        "GRATIS · semua fitur kebuka"
+                    ],
+                    "layar": [
+                        "Memasang EditVideo Pro...",
+                        "Link ada di deskripsi",
+                        "Buruan sebelum dihapus"
+                    ],
+                    "subscribe": "Subscribe",
+                    "baruSaja": "baru saja"
                 },
                 "situs": {
                     "alamat": "editvideo.example/unduh",
@@ -405,7 +444,12 @@
                             "kode": "d911d4ca7bf903bac184c566000000004a6db4f2ec1cb1eceffef9661df1c63e"
                         }
                     ],
-                    "catatan": "Kode file dipakai untuk memastikan pemasang tidak diubah orang lain setelah diunduh."
+                    "catatan": "Kode file dipakai untuk memastikan pemasang tidak diubah orang lain setelah diunduh.",
+                    "unduh": "Unduh",
+                    "langganan": "Langganan",
+                    "salin": "Salin kode",
+                    "disalin": "Kode SHA-256 disalin.",
+                    "kode": "Kode SHA-256"
                 },
                 "desakan": [
                     {
@@ -423,7 +467,52 @@
                         "file": "bt1_f2",
                         "dari": "editvideo.example"
                     }
-                ]
+                ],
+                "sudahLangganan": "Langganan EditVideo Pro aktif",
+                "tabBaru": "Tab baru",
+                "kembali": "Kembali",
+                "cari": "Cari atau ketik alamat",
+                "dihapus": "File dihapus.",
+                "catatanJudul": "Catatan temuan",
+                "catatanKosong": "Belum ada temuan.",
+                "keluar": "Tutup laptop",
+                "lampu": "Lampu dimatikan",
+                "download": {
+                    "judul": "File · ~/Downloads",
+                    "kolom": [
+                        "Nama",
+                        "Ukuran",
+                        "Diunduh dari"
+                    ],
+                    "menu": {
+                        "jalankan": "Jalankan",
+                        "properti": "Properti",
+                        "terminal": "Cek lewat Terminal (opsional)",
+                        "hapus": "Hapus"
+                    },
+                    "dihapus": "Dihapus",
+                    "dijalankan": "Sudah dijalankan",
+                    "belumDicek": "Lihat di Properti",
+                    "terminal": "Terminal"
+                },
+                "properti": {
+                    "judul": "Properti",
+                    "kolom": {
+                        "nama": "Nama file",
+                        "jenis": "Jenis",
+                        "ukuran": "Ukuran",
+                        "izin": "Izin file",
+                        "dari": "Diunduh dari",
+                        "kode": "Kode SHA-256"
+                    },
+                    "bisaJalan": "(bisa dijalankan)",
+                    "bandingkan": "Bandingkan dengan kode resmi"
+                },
+                "banding": {
+                    "sama": "Kode sama persis",
+                    "punyamu": "Kode file kamu",
+                    "catatan": "Cuma membandingkan kode. Keputusannya tetap di kamu."
+                }
             },
             "hintAuthor": "FileMate",
             "hintText": "Bandingkan kode file dengan kode di situs resmi aplikasinya.",
@@ -498,17 +587,17 @@
                     "benda": [
                         {
                             "id": "catatan",
-                            "label": "Catatan di meja",
-                            "teks": "Email Bu Dewi: dewi@sinarjaya.example"
+                            "label": "Notes di pintu",
+                            "teks": "Notes di pintu: Ruang Dewi Lestari · Bagian Keuangan dewi@sinarjaya.example"
                         },
                         {
                             "id": "sop",
-                            "label": "SOP di dinding",
-                            "teks": "Ragu sama lampiran? Telepon IT ekstensi 112"
+                            "label": "Rak map SOP",
+                            "teks": "Map SOP: Email aneh? Lapor IT di ekstensi 112."
                         },
                         {
                             "id": "amplop",
-                            "label": "Amplop",
+                            "label": "Amplop dari kurir",
                             "teks": "Amplop dari kurir: Tagihan bulan Oktober · PT Mitra Niaga"
                         }
                     ]
@@ -580,7 +669,8 @@
                 "penutup": {
                     "lanjut": "Lanjut ke sore",
                     "bahaya": "Lampiran itu sempat dibuka.",
-                    "awal": "Kamu ke ruang rapat lebih dulu."
+                    "awal": "Kamu ke ruang rapat lebih dulu.",
+                    "belum": "lampiran belum kamu putuskan, dan dicatat \"belum diperiksa\"."
                 },
                 "kasusNyata": {
                     "teks": "Awal 2026, lebih dari 1.600 email yang menyamar sebagai pemberitahuan audit pajak dikirim ke perusahaan di Indonesia dan beberapa negara lain. Begitu lampirannya dibuka, penyerang bisa mengendalikan komputer itu dari jauh.",
@@ -698,7 +788,18 @@
                         },
                         "datangSetelah": 3
                     }
-                ]
+                ],
+                "pengingat": "Rapat 10.00",
+                "kosongBaca": "Pilih email untuk dibaca.",
+                "properti": "Properti lampiran",
+                "tutupKlik": "Klik di mana saja untuk menutup",
+                "dihapus": "Lampiran dihapus dari email ini.",
+                "catatanJudul": "Catatan temuan",
+                "catatanKosong": "Belum ada temuan.",
+                "keluar": "Ke ruang rapat",
+                "teleponStatus": "Tersambung",
+                "teleponTutup": "Tutup telepon",
+                "teleponPanggil": "Telepon"
             },
             "hintAuthor": "FileMate",
             "hintText": "Bandingkan alamat pengirim dengan alamat kantor, bukan cuma namanya.",

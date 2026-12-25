@@ -131,5 +131,21 @@
     "selesai": {
         "judul": "Hari selesai",
         "teks": "Lanjut ke halaman hasil"
+    },
+    "penutupHari": {
+        "tanda": "Tanda yang kamu cek",
+        "tanpaKode": "bukan tanda di kasus ini",
+        "berita": "Ini pernah terjadi",
+        "sumber": "Sumber",
+        "filemate": {
+            "judul": "Hasil cek FileMate",
+            "contoh": "Contoh, menunggu data server",
+            "risiko": {
+                "TINGGI": "Risiko tinggi",
+                "SEDANG": "Risiko sedang",
+                "RENDAH": "Risiko rendah"
+            },
+            "cocok": "Cocok"
+        }
     }
 }
