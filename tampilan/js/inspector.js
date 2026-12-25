@@ -203,6 +203,7 @@ const CONTOH_LINK = {
 let cekFile = null;   // keadaan cek file yang sedang tampil
 let cekLink = null;   // keadaan cek link yang sedang tampil
 let contohLinkAktif = null;
+let generasiAnalisisFile = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -399,15 +400,16 @@ function cekNama(nama) {
     KARAKTER_TERSEMBUNYI.lastIndex = 0;
     const bersih = nama.replace(KARAKTER_TERSEMBUNYI, '');
     const bagian = bersih.toLowerCase().split('.');
+    const akhirTitikSpasi = /[. ]$/.test(bersih);
     let ganda = '';
     if (bagian.length >= 3) {
-        const akhir = bagian[bagian.length - 1];
+        const akhir = bagian[bagian.length - 1].trim();
         const sebelum = bagian[bagian.length - 2].trim();
         const pura = [...EKS_DOKUMEN, ...EKS_GAMBAR, ...EKS_VIDEO, ...EKS_AUDIO].includes(sebelum);
         if (pura && (EKS_PROGRAM.includes(akhir) || EKS_SKRIP.includes(akhir))) ganda = `.${sebelum}.${akhir}`;
     }
     const spasi = /\s{3,}\.[a-z0-9]{1,5}$/i.test(bersih);
-    return { bersih, tersembunyi, ganda, spasi };
+    return { bersih, tersembunyi, ganda, spasi, akhirTitikSpasi };
 }
 
 async function bacaIsiZip(file) {
@@ -572,6 +574,319 @@ async function analisisFile(file) {
     return a;
 }
 
+function identifikasiUntukAnalyzer(analisis) {
+    const hex = analisis.hex || '';
+    let detectedType = null;
+
+    if (hex.startsWith('4D 5A')) detectedType = 'application/x-dosexec';
+    else if (analisis.kelompok === 'program' && analisis.kode === 'ELF') detectedType = 'application/x-elf';
+    else if (analisis.kelompok === 'pdf') detectedType = 'application/pdf';
+    else if (analisis.kelompok === 'gambar') {
+        detectedType = {
+            JPG: 'image/jpeg',
+            PNG: 'image/png',
+            GIF: 'image/gif'
+        }[analisis.kode] || null;
+    } else if (analisis.kelompok === 'video') {
+        detectedType = analisis.kode === 'MP4' ? 'application/isobmff'
+            : analisis.kode === 'MKV' ? 'application/ebml' : null;
+    } else if (analisis.kelompok === 'audio' && analisis.kode === 'MP3') {
+        detectedType = 'audio/mpeg';
+    } else if (hex.startsWith('50 4B')
+        && ['arsip', 'arsip-program', 'makro', 'dokumen', 'program'].includes(analisis.kelompok)) {
+        detectedType = 'application/zip';
+    } else if (hex.startsWith('D0 CF 11 E0')
+        && ['dokumen', 'program'].includes(analisis.kelompok)) {
+        detectedType = 'application/x-ole-storage';
+    } else if (analisis.kelompok === 'arsip' && analisis.kode === 'RAR') {
+        detectedType = 'application/vnd.rar';
+    } else if (analisis.kelompok === 'arsip' && analisis.kode === '7Z') {
+        detectedType = 'application/x-7z-compressed';
+    }
+
+    return {
+        status: detectedType ? 'identified' : 'unknown',
+        detected_type: detectedType,
+        claimedExtension: analisis.ext
+    };
+}
+
+async function jalankanAnalyzer(id, nama, pemeriksaan) {
+    try {
+        const hasil = await pemeriksaan();
+        if (hasil && typeof hasil.status === 'string') return { id, nama, hasil };
+    } catch (error) {
+        return {
+            id,
+            nama,
+            hasil: { status: 'error', findings: [], errors: [{ code: 'ANALYZER_FAILED' }] }
+        };
+    }
+    return {
+        id,
+        nama,
+        hasil: { status: 'error', findings: [], errors: [{ code: 'ANALYZER_INVALID_RESULT' }] }
+    };
+}
+
+async function analisisTambahanFile(file, analisis) {
+    const identification = identifikasiUntukAnalyzer(analisis);
+    const pe = await jalankanAnalyzer('pe', 'Struktur program PE', () => analyzePEFile(file));
+    const tandaTangan = await jalankanAnalyzer(
+        'digital-signature',
+        'Data tanda tangan digital',
+        () => analyzeDigitalSignature(file, pe.hasil, identification)
+    );
+    const metadata = await jalankanAnalyzer(
+        'metadata',
+        'Metadata file',
+        () => analyzeFileMetadata(file, identification, pe.hasil)
+    );
+    const format = await jalankanAnalyzer(
+        'extended-format',
+        'Struktur format lanjutan',
+        () => analyzeExtendedFormat(file, identification, metadata.hasil)
+    );
+    const indikator = await jalankanAnalyzer(
+        'static-threat',
+        'Indikator statis',
+        () => analyzeStaticThreats(pe.hasil, identification, format.hasil)
+    );
+    return [pe, tandaTangan, metadata, format, indikator];
+}
+
+function statusCakupanAnalyzer(analyzers) {
+    const statuses = analyzers
+        .map(analyzer => analyzer && analyzer.hasil && analyzer.hasil.status)
+        .filter(status => ['completed', 'partial', 'unsupported', 'error'].includes(status));
+    if (!statuses.length) return 'unsupported';
+    if (statuses.every(status => status === 'unsupported')) return 'unsupported';
+    if (statuses.every(status => status === 'error')) return 'error';
+    if (statuses.every(status => status === 'completed')) return 'completed';
+    return 'partial';
+}
+
+function labelAnalyzerField(key) {
+    const labels = {
+        kind: 'jenis bukti',
+        name: 'nama penanda',
+        entryName: 'nama entri',
+        occurrences: 'jumlah kemunculan',
+        section: 'bagian program',
+        characteristics: 'atribut program',
+        library: 'pustaka',
+        symbol: 'fungsi',
+        count: 'jumlah',
+        offset: 'posisi byte',
+        length: 'panjang',
+        fileSizeBytes: 'ukuran file (byte)',
+        bytesRead: 'byte yang diperiksa',
+        width: 'lebar',
+        height: 'tinggi',
+        bitDepth: 'kedalaman warna (bit)',
+        colorType: 'jenis warna',
+        compressionMethod: 'metode kompresi',
+        filterMethod: 'metode filter',
+        interlaceMethod: 'metode interlace',
+        crcChecked: 'CRC diperiksa',
+        globalColorTablePresent: 'tabel warna global tersedia',
+        colorResolution: 'resolusi warna',
+        backgroundColorIndex: 'indeks warna latar',
+        pixelAspectRatio: 'rasio piksel',
+        precisionBits: 'presisi warna (bit)',
+        frameMarker: 'penanda frame',
+        version: 'versi',
+        machine: 'jenis mesin',
+        status: 'status',
+        peStatus: 'status struktur PE',
+        timeDateStampUnix: 'waktu kompilasi (Unix)',
+        timeDateStampUtc: 'waktu kompilasi (UTC)',
+        optionalHeaderFormat: 'format Optional Header',
+        sizeOfImage: 'ukuran program di memori',
+        sectionCount: 'jumlah bagian program',
+        importLibraryCount: 'jumlah pustaka impor',
+        importSymbolCount: 'jumlah fungsi impor',
+        class: 'kelas ELF',
+        byteOrder: 'urutan byte',
+        abi: 'ABI',
+        entryPoint: 'titik masuk',
+        flags: 'atribut',
+        programHeaderOffset: 'posisi tabel program',
+        programHeaderEntrySize: 'ukuran entri tabel program',
+        programHeaderCount: 'jumlah entri tabel program',
+        programHeaderTypes: 'jenis segmen program',
+        loadableSegmentCount: 'jumlah segmen yang dimuat',
+        sectionTypes: 'jenis bagian',
+        entryCount: 'jumlah entri',
+        centralDirectorySizeBytes: 'ukuran daftar isi arsip (byte)',
+        centralDirectoryOffset: 'posisi daftar isi arsip',
+        commentLengthBytes: 'panjang komentar',
+        sectorSizeBytes: 'ukuran sektor (byte)',
+        miniSectorSizeBytes: 'ukuran sektor kecil (byte)',
+        fatSectorCount: 'jumlah sektor FAT',
+        firstDirectorySector: 'sektor direktori pertama',
+        miniStreamCutoffBytes: 'batas mini-stream (byte)',
+        miniFatSectorCount: 'jumlah sektor mini-FAT',
+        difatSectorCount: 'jumlah sektor DIFAT',
+        minorVersion: 'versi minor',
+        boxSizeBytes: 'ukuran box (byte)',
+        tagSizeBytes: 'ukuran tag (byte)',
+        footerPresent: 'footer tersedia',
+        textFramesParsed: 'frame teks dibaca',
+        ooxml: 'rincian dokumen Office',
+        claimedExtension: 'akhiran nama',
+        contentTypesPartPresent: 'bagian jenis konten ditemukan',
+        mainPartPresent: 'bagian utama ditemukan',
+        macroProjectCountObserved: 'jumlah proyek makro yang tercatat',
+        embeddedObjectCountObserved: 'jumlah objek tertanam yang tercatat',
+        xmlContentsParsed: 'isi XML dibaca',
+        embeddedObjectsInspected: 'objek tertanam diperiksa',
+        type: 'jenis format',
+        entryCountDeclared: 'jumlah entri menurut arsip',
+        entriesParsed: 'jumlah entri yang diperiksa',
+        pathTraversalEntryCount: 'jumlah nama jalur khusus',
+        nestedArchiveNameCandidates: 'jumlah nama arsip di dalam arsip',
+        maxCompressionRatio: 'rasio kompresi tertinggi',
+        maxUncompressedEntryBytes: 'ukuran isi terbesar (byte)',
+        centralDirectoryBytesRead: 'byte daftar isi arsip yang dibaca',
+        nestedArchiveContentsInspected: 'isi arsip di dalam arsip diperiksa',
+        streamContentInspected: 'isi stream diperiksa',
+        objectHeaderCount: 'jumlah penanda objek',
+        xrefTokenCount: 'jumlah penanda xref',
+        streamEncountered: 'stream ditemukan',
+        tokenLimitReached: 'batas jumlah penanda tercapai',
+        malformedLexicalData: 'format penanda tidak sesuai',
+        eofMarkerFoundNearScanEnd: 'penanda akhir ditemukan',
+        bytesScanned: 'byte yang diperiksa',
+        fullFileScanned: 'seluruh file diperiksa',
+        textDecoded: 'teks dibaca',
+        contentExecuted: 'isi file dijalankan'
+    };
+    return labels[key] || 'rincian teknis';
+}
+
+function nilaiAnalyzer(value, field = '') {
+    const kinds = {
+        pdf_name_token: 'penanda pada PDF',
+        archive_entry_path: 'jalur entri arsip',
+        ooxml_entry: 'entri dokumen Office',
+        ooxml_embedded_entry_count: 'jumlah objek tertanam',
+        pe_section_characteristics: 'atribut bagian program',
+        pe_import: 'fungsi impor',
+        script_static_pattern: 'pola teks skrip'
+    };
+    const values = {
+        status: {
+            present_unverified: 'ditemukan, belum diverifikasi',
+            absent: 'tidak ditemukan',
+            partial: 'sebagian',
+            malformed: 'strukturnya tidak sesuai',
+            unknown: 'belum diketahui',
+            completed: 'selesai',
+            unsupported: 'belum bisa diperiksa'
+        },
+        byteOrder: {
+            'little-endian': 'urutan byte kecil',
+            'big-endian': 'urutan byte besar'
+        },
+        format: {
+            'ooxml-zip': 'arsip dokumen Office',
+            pdf: 'PDF',
+            rar: 'RAR',
+            '7z': '7z',
+            script: 'skrip'
+        },
+        type: {
+            'word-processing': 'dokumen Word',
+            'word-processing-macro-enabled': 'dokumen Word dengan makro',
+            spreadsheet: 'lembar kerja',
+            'spreadsheet-macro-enabled': 'lembar kerja dengan makro',
+            presentation: 'presentasi',
+            'presentation-macro-enabled': 'presentasi dengan makro'
+        }
+    };
+    if (value === null || value === undefined) return '';
+    if (Array.isArray(value)) return value.map(item => nilaiAnalyzer(item, field)).filter(Boolean).join(', ');
+    if (typeof value === 'object') {
+        return Object.entries(value)
+            .map(([key, item]) => {
+                const text = key === 'kind' && kinds[item] ? kinds[item] : nilaiAnalyzer(item, key);
+                return `${labelAnalyzerField(key)}: ${text}`;
+            })
+            .filter(part => !part.endsWith(': '))
+            .join('; ');
+    }
+    if (typeof value === 'boolean') return value ? 'ya' : 'tidak';
+    if (values[field] && values[field][value]) return values[field][value];
+    return String(value);
+}
+
+function renderBuktiAnalyzer(analyzers) {
+    if (!Array.isArray(analyzers)) return '<p>Pemeriksaan tambahan sedang berjalan.</p>';
+    const coverageLabels = {
+        completed: 'selesai',
+        partial: 'sebagian',
+        unsupported: 'belum bisa diperiksa',
+        error: 'belum bisa diperiksa'
+    };
+    const e = value => escapeHTML(String(value === undefined || value === null ? '' : value));
+    const items = analyzers.map(analyzer => {
+        const hasil = analyzer && analyzer.hasil ? analyzer.hasil : { status: 'error' };
+        const status = coverageLabels[hasil.status] || 'belum bisa diperiksa';
+        if (hasil.status === 'error' || hasil.status === 'unsupported') {
+            return `<li><strong>${e(analyzer.nama)} · ${status}</strong><p>Belum bisa diperiksa.</p></li>`;
+        }
+
+        const detail = [];
+        (Array.isArray(hasil.anomalies) ? hasil.anomalies : [])
+            .forEach(item => { if (item.message) detail.push(`Catatan struktur: ${item.message}`); });
+        (Array.isArray(hasil.warnings) ? hasil.warnings : [])
+            .forEach(item => { if (item.message) detail.push(`Batas pemeriksaan: ${item.message}`); });
+        if (hasil.headers && hasil.headers.coff) {
+            detail.push(`Header program dibaca; jumlah bagian: ${hasil.headers.coff.numberOfSections}.`);
+        }
+        if (Array.isArray(hasil.sections) && hasil.sections.length) {
+            detail.push(`Bagian program: ${hasil.sections.map(section => section.name).join(', ')}.`);
+        }
+        if (hasil.imports && Array.isArray(hasil.imports.libraries) && hasil.imports.libraries.length) {
+            detail.push(`Pustaka dan fungsi: ${nilaiAnalyzer(hasil.imports.libraries)}.`);
+        }
+        if (hasil.certificate && hasil.certificate.status) {
+            detail.push(`Data tabel sertifikat: ${nilaiAnalyzer(hasil.certificate.status, 'status')}; keabsahan tanda tangan tidak diverifikasi.`);
+        }
+        if (hasil.format) detail.push(`Format yang diperiksa: ${nilaiAnalyzer(hasil.format, 'format')}.`);
+        if (hasil.metadata && typeof hasil.metadata === 'object') {
+            Object.entries(hasil.metadata).forEach(([key, value]) => {
+                if (value !== null && value !== undefined) {
+                    detail.push(`${labelAnalyzerField(key)}: ${nilaiAnalyzer(value, key)}.`);
+                }
+            });
+        }
+        (Array.isArray(hasil.errors) ? hasil.errors : [])
+            .forEach(item => { if (item.message) detail.push(`Catatan pemeriksaan: ${item.message}`); });
+
+        const temuan = (Array.isArray(hasil.findings) ? hasil.findings : []).map(finding => {
+            const evidence = Array.isArray(finding.evidence) && finding.evidence.length
+                ? `<ul>${finding.evidence.map(item => `<li>${e(nilaiAnalyzer(item))}</li>`).join('')}</ul>`
+                : '';
+            const message = finding.message ? `<p>${e(finding.message)}</p>` : '';
+            const level = { low: 'rendah', medium: 'menengah', high: 'tinggi' };
+            const detail = [];
+            if (finding.severity) detail.push(`Tingkat indikator: ${level[finding.severity] || 'belum diketahui'}.`);
+            if (finding.confidence) detail.push(`Keyakinan analyzer: ${level[finding.confidence] || 'belum diketahui'}.`);
+            const rating = detail.length ? `<p>${e(detail.join(' '))}</p>` : '';
+            return `<li><strong>${e(finding.title || 'Temuan tambahan')}</strong>${message}${rating}${evidence}</li>`;
+        });
+        const rincian = detail.map(line => `<li>${e(line)}</li>`);
+        if (!temuan.length && !rincian.length) {
+            rincian.push('<li>Tidak ada temuan tambahan pada bagian yang diperiksa.</li>');
+        }
+        return `<li><strong>${e(analyzer.nama)} · ${status}</strong><ul>${temuan.join('')}${rincian.join('')}</ul></li>`;
+    }).join('');
+    const coverage = coverageLabels[statusCakupanAnalyzer(analyzers)] || 'belum bisa diperiksa';
+    return `<p>Status pemeriksaan tambahan: ${coverage}.</p><ul>${items}</ul>`;
+}
+
 async function hitungSha256(file) {
     const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
     return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -611,10 +926,12 @@ function nilaiRisikoFile(f) {
     tanda.push({ id: 'jenis', nama: 'Jenis file', bobot: BOBOT_FILE.jenis, ...jenis });
 
     let checksum;
+    const shaResmi = typeof f.shaResmi === 'string' ? f.shaResmi.trim() : '';
     if (f.dikenalResmi) checksum = { status: 'aman', teks: 'Kodenya dikenal sebagai file resmi.' };
-    else if (!f.shaResmi) checksum = { status: 'belum', teks: 'Nggak ada kode resmi buat dibandingkan.' };
+    else if (!shaResmi) checksum = { status: 'belum', teks: 'Nggak ada kode resmi buat dibandingkan.' };
+    else if (!/^[0-9a-f]{64}$/i.test(shaResmi)) checksum = { status: 'belum', teks: 'Kode resmi harus berisi 64 digit heksadesimal.' };
     else if (!f.sha) checksum = { status: 'belum', teks: 'Kode file ini nggak bisa dihitung di browser.' };
-    else if (f.sha === f.shaResmi) checksum = { status: 'aman', teks: 'Kode file sama persis dengan kode resmi.' };
+    else if (f.sha.toLowerCase() === shaResmi.toLowerCase()) checksum = { status: 'aman', teks: 'Kode file sama persis dengan kode resmi.' };
     else checksum = { status: 'bahaya', teks: 'Kode file beda dengan kode resmi yang kamu tempel.' };
     tanda.push({ id: 'checksum', nama: 'Checksum', bobot: BOBOT_FILE.checksum, ...checksum });
 
@@ -636,6 +953,7 @@ function temuanTahap1(c) {
     if (a.nama.tersembunyi) daftar.push({ nada: 'bahaya', teks: `Nama file berisi karakter tersembunyi yang membalik urutan teks. Nama aslinya: ${a.nama.bersih}.` });
     if (a.nama.ganda) daftar.push({ nada: 'bahaya', teks: `Namanya punya dua akhiran (${a.nama.ganda}). Akhiran terakhir yang menentukan jenis file.` });
     if (a.nama.spasi) daftar.push({ nada: 'bahaya', teks: 'Ada spasi panjang sebelum akhiran, biasanya supaya akhiran aslinya nggak kelihatan.' });
+    if (a.nama.akhirTitikSpasi) daftar.push({ nada: 'bahaya', teks: 'Nama file berakhir dengan titik atau spasi; sebagian sistem dapat mengubah cara nama itu dibaca.' });
     const kelompokNama = kelompokEkstensi(a.ext);
     const kelompokIsi = a.kelompok === 'arsip-program' ? 'arsip' : (a.kelompok === 'makro' ? 'dokumen' : a.kelompok);
     if (kelompokNama && a.kelompok !== 'lain' && kelompokNama !== kelompokIsi && !(kelompokNama === 'dokumen' && kelompokIsi === 'pdf')) {
@@ -662,7 +980,7 @@ function temuanTahap1(c) {
         daftar.push({ nada: 'bahaya', teks: `Ada desakan: ${huruf(daftarKalimat(desakan))}.` });
     }
     const cs = status('checksum');
-    if (cs === 'belum') daftar.push({ nada: 'info', teks: c.sha ? 'Belum ada kode resmi untuk dicocokkan.' : 'Kode SHA-256 nggak bisa dihitung di browser karena filenya terlalu besar.' });
+    if (cs === 'belum') daftar.push({ nada: 'info', teks: r.tanda.find(t => t.id === 'checksum').teks });
     else if (cs === 'bahaya') daftar.push({ nada: 'bahaya', teks: 'Kode file beda dengan kode resmi. File ini bukan versi aslinya.' });
     else daftar.push({ nada: 'aman', teks: 'Kode file sama persis dengan kode resmi.' });
     if (!daftar.some(t => t.nada === 'bahaya') && !a.nama.ganda && !a.nama.tersembunyi) {
@@ -716,25 +1034,38 @@ function tampilkanKendalaAwal(jenis) {
 
 async function handleLiveFile(file) {
     if (!file) return;
+    const generasi = ++generasiAnalisisFile;
     $('fileKendala').hidden = true;
     let analisis;
     try {
         if (file.size === 0) throw new Error('kosong');
         analisis = await analisisFile(file);
     } catch (e) {
+        if (generasi !== generasiAnalisisFile) return;
         cekFile = null;
         setLangkah('langkahFile', 0);
         tampilkanBagian(BAGIAN_FILE, 'fileLangkah1');
         tampilkanKendalaAwal('baca');
         return;
     }
+    if (generasi !== generasiAnalisisFile) return;
     const form = $('fileLangkah2');
     form.reset();
-    const c = { file, contoh: null, analisis, sha: '', ukuran: file.size, temuanTambahan: [] };
+    const c = {
+        file, contoh: null, analisis, sha: '', ukuran: file.size,
+        temuanTambahan: [], analyzerResults: null
+    };
     cekFile = c;
     isiBarisFile({ nama: analisis.nama.bersih, ukuran: formatUkuran(file.size), kode: analisis.kode, bahaya: analisis.bahayaKode, jenisAsli: analisis.label, sha: 'Menghitung...', contoh: false });
     $('fileSalin').disabled = true;
     bukaLangkahFile2();
+
+    c.janjiAnalyzer = analisisTambahanFile(file, analisis).then((analyzers) => {
+        if (generasi !== generasiAnalisisFile || cekFile !== c) return;
+        c.analyzerResults = analyzers;
+        const panel = $('detailAnalyzerEvidence');
+        if (panel) panel.innerHTML = renderBuktiAnalyzer(analyzers);
+    });
 
     if (file.size > BATAS_SHA_BROWSER) {
         c.janjiSha = Promise.resolve('');
@@ -743,7 +1074,7 @@ async function handleLiveFile(file) {
     }
     c.janjiSha = hitungSha256(file).catch(() => '');
     const sha = await c.janjiSha;
-    if (cekFile !== c) return;
+    if (generasi !== generasiAnalisisFile || cekFile !== c) return;
     c.sha = sha;
     $('fileSha').textContent = sha ? ringkasSha(sha) : 'Nggak bisa dihitung';
     $('fileSha').title = sha;
@@ -751,6 +1082,7 @@ async function handleLiveFile(file) {
 }
 
 function pakaiContohFile(kunci) {
+    generasiAnalisisFile += 1;
     const d = CONTOH_FILE[kunci];
     const form = $('fileLangkah2');
     form.reset();
@@ -803,6 +1135,7 @@ async function lihatHasilFile(e) {
 }
 
 function ulangCekFile() {
+    generasiAnalisisFile += 1;
     cekFile = null;
     $('fileInput').value = '';
     $('fileLangkah2').reset();
@@ -932,6 +1265,9 @@ function renderCekFile() {
                 <p>Magic bytes ${e(a.hex || '-')} · jenis asli ${e(a.label)}${a.pdfSkrip.length ? ` · perintah PDF ${e(a.pdfSkrip.join(', '))}` : ''}</p>
                 ${isiZip}
                 <p>Aturan YARA di browser: belum aktif di versi ini.</p>
+                <div id="detailAnalyzerEvidence">${c.contoh
+        ? '<p>Analyzer tambahan tidak dijalankan pada data contoh.</p>'
+        : renderBuktiAnalyzer(c.analyzerResults)}</div>
                 ${c.sha ? `<p>SHA-256 <span class="mono">${e(c.sha)}</span></p>` : ''}
             </details>
             <div class="aksi-cek"><button type="button" class="btn btn-outline" data-aksi="ulang">Cek file lain</button></div>
@@ -1446,6 +1782,13 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         dz.classList.remove('dragover');
         if (e.dataTransfer.files.length) handleLiveFile(e.dataTransfer.files[0]);
+    });
+
+    const fileInput = $('fileInput');
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        fileInput.value = '';
+        handleLiveFile(file);
     });
 
     const formFile = $('fileLangkah2');

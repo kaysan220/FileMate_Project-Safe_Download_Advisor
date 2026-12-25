@@ -45,6 +45,8 @@ dapat dibuka dan ditutup:
 - **Detail hasil VirusTotal:** status, verdict, jumlah engine per kategori, kode error, waktu cek, dan tautan laporan.
 - **Analyzer lokal:** status `completed`, `partial`, `unsupported`, atau `error`, beserta finding,
   alasan, evidence, severity, dan confidence.
+- Analyzer tambahan ditampilkan sebagai bukti teknis, bukan penentu skor; skor tahap 1 tetap dihitung
+  oleh `nilaiRisikoFile()`.
 - **SHA-256:** dihitung dari byte file pilihan pengguna dengan implementasi SHA-256 streaming di browser (dibaca per chunk 1 MiB; tidak memerlukan Web Crypto).
 - **Pencocokan hash manual:** input harus tepat 64 digit heksadesimal (huruf besar atau kecil
   diterima) sebelum dibandingkan. Pencocokan hanya membuktikan byte file sama dengan kode yang

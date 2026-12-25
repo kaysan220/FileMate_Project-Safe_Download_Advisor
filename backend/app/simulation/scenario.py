@@ -29,6 +29,35 @@ def pilih_skenario():
     terpilih = [copy.deepcopy(random.choice(bank[k])) for k in KATEGORI if bank.get(k)]
     for sken in terpilih:
         random.shuffle(sken["files"])
+        workspace = sken.get("workspace") or {}
+
+        email = workspace.get("email")
+        if email:
+            lama, bebas, datang_kemudian = [], [], []
+            for surat in email:
+                if surat.get("dibaca"):
+                    lama.append(surat)
+                elif surat.get("datangSetelah"):
+                    datang_kemudian.append(surat)
+                else:
+                    bebas.append(surat)
+
+            jam = [surat["jam"] for surat in bebas]
+            random.shuffle(bebas)
+            for surat, waktu in zip(bebas, jam):
+                surat["jam"] = waktu
+            workspace["email"] = lama + bebas + datang_kemudian
+
+        kontak = workspace.get("kontak")
+        if kontak:
+            pengirim, lainnya = [], []
+            for orang in kontak:
+                tujuan = pengirim if any(
+                    p.get("file") for p in orang.get("pesan", [])
+                ) else lainnya
+                tujuan.append(orang)
+            random.shuffle(lainnya)
+            workspace["kontak"] = pengirim + lainnya
     return terpilih
 
 
