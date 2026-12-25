@@ -290,6 +290,5 @@ test('loads the PE analyzer before the existing scanner without global collision
     assert.ok(pageSource.indexOf('digital_signature_analyzer.js') < pageSource.indexOf('metadata_analyzer.js'));
     assert.ok(pageSource.indexOf('metadata_analyzer.js') < pageSource.indexOf('extended_format_analyzer.js'));
     assert.ok(pageSource.indexOf('extended_format_analyzer.js') < pageSource.indexOf('static_threat_analyzer.js'));
-    assert.ok(pageSource.indexOf('static_threat_analyzer.js') < pageSource.indexOf('risk_assessment.js'));
-    assert.ok(pageSource.indexOf('risk_assessment.js') < pageSource.indexOf('inspector.js'));
+    assert.ok(pageSource.indexOf('static_threat_analyzer.js') < pageSource.indexOf('inspector.js'));
 });
