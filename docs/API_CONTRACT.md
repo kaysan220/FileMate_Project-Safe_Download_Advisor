@@ -223,9 +223,13 @@ File yang sudah diputuskan menghasilkan `409`; sesi/file tidak ditemukan menghas
 
 ### 4.2d `POST /api/session/<sid>/leave`
 **Request** `{ "scenario_id": "email_kantor_01" }` menutup workspace aktif.
-**Respons `200`** `{ "scenario_id", "left": true, "undecided_files": <jumlah>, "signs": {sumber, jenis, checksum} }`.
+**Respons `200`** memuat `{ "scenario_id", "left": true, "undecided_files", "interrupted_files", "signs",
+"ending_type", "ending", "lesson_title", "lesson_body", "real_life_tip", "real_case", "filemate" }`.
+Pembahasan ini memakai bentuk yang sama dengan respons `/decide` saat `scenario_done: true`.
 Operasi ini idempoten. Interaksi berikutnya pada skenario yang ditinggalkan menghasilkan `409`.
-File tanpa keputusan tetap tidak diputuskan dan tidak dihitung seolah-olah dibuka.
+Membuka file jebakan (malware) langsung mengakhiri kasus: sisa file yang belum diputuskan dihitung sebagai
+`interrupted`, bukan `undecided`; kasus itu tidak lagi menerima keputusan. File yang sudah dilaporkan tetap
+berstatus `reported`. Tanpa jebakan yang dibuka, file tanpa keputusan tetap dihitung sebagai `undecided`.
 
 ### 4.3 `POST /api/session/<sid>/decide`
 **Request** `{ "file_id": "aw5_f1", "action": "delete" }` — `action` ∈ `open` | `delete`.
@@ -244,6 +248,7 @@ Keputusan untuk file yang belum pernah di-`/inspect` dihitung sebagai keputusan 
 ```
 Untuk `action: "open"`, respons juga menyertakan `real_name` dari data asli file di server.
 Field ini tidak dikirim untuk `action: "delete"`.
+Membuka file jebakan (malware) juga mengakhiri kasus dan membuat `scenario_done: true`.
 Jika `scenario_done: true`, ditambah `ending_type` (`good`/`bad`), `ending`, `lesson_title`,
 `lesson_body`, `real_life_tip`, `signs` (lihat 4.5), dan `real_case` (`{teks, sumber, url}` atau `null`).
 Untuk skenario dengan file utama workspace, respons akhir juga menyertakan `filemate`:
@@ -278,23 +283,28 @@ Sesi dihapus dan nomor pesertanya kosong lagi. **Respons `200`** `{ "cancelled":
 ### 4.5 `POST /api/session/<sid>/finish`
 Menghitung skor akhir dari file yang benar-benar diputuskan. File tanpa keputusan tidak dianggap `open`,
 tidak menambah penalti keputusan, dan dilaporkan pada `undecided_files` di hasil keseluruhan serta tiap skenario.
+Sisa file dalam kasus yang diakhiri jebakan dihitung pada `interrupted_files` dan tidak menahan `/save`.
 **Belum** menyimpan ke leaderboard.
 `participant_code` = nomor yang dipesan saat `/start`.
 **Respons `200`** `{ score, risk_category, time, seconds, malware_opened, false_alarm, hints_used,
-undecided_files, counts, mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...], weakest_rule, participant_code }`.
+undecided_files, interrupted_files, counts, mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...], weakest_rule, participant_code }`.
 
 Tiap isi `scenarios` punya `files_total`, `high_risk_files` (file berkategori risiko TINGGI), dan
 `signs` = `{sumber, jenis, checksum}` yang masing-masing berisi `{found, total}`: tanda bahaya yang sempat dicek pemain dari
 jumlah file yang memilikinya. `total` 0 berarti tanda itu tidak berlaku di kasus tersebut. Desakan/`konteks` tidak dihitung.
 `signs` yang sama dikirim `/decide` saat `scenario_done` bernilai `true`.
-`counts` adalah `{reported, deleted, opened, undecided}` di tingkat hasil dan di tiap skenario.
+`counts` adalah `{reported, deleted, opened, interrupted, undecided}` di tingkat hasil dan di tiap skenario.
 Kategori tersebut saling eksklusif: keputusan `open`/`delete` menjadi status akhir meskipun sebelumnya
 file pernah dilaporkan; `reported` hanya menghitung file yang dilaporkan tetapi belum diputuskan.
-`undecided_files` tetap menghitung semua file tanpa keputusan, termasuk file yang sudah dilaporkan.
-Jumlah empat kategori `counts` harus sama dengan jumlah file. Tiap skenario juga memiliki `filemate` (hasil analisis
+File tersisa yang tidak dilaporkan di kasus yang diakhiri jebakan berstatus `interrupted`; file yang dilaporkan
+tetap `reported`. Pada kasus tanpa jebakan, `undecided_files` menghitung semua file tanpa keputusan, termasuk
+file yang dilaporkan; pada kasus terputus, sisa file itu tidak menambah `undecided_files`.
+`interrupted_files` merinci jumlah file berstatus `interrupted` per kasus dan total. Jumlah lima kategori
+`counts` harus sama dengan jumlah file. Tanda pada file tersisa yang terputus tidak dihitung sebagai terlewat
+di `signs` atau `weakest_rule`. Tiap skenario juga memiliki `filemate` (hasil analisis
 file utama workspace dengan bentuk yang sama seperti respons akhir `/decide`, atau `null`). Data `filemate`
 ini tidak dikirim pada `/start`; data dikirim bersama respons `/decide` terakhir pada skenario dan
-disertakan kembali pada `/result`.
+disertakan kembali pada `/result` dan `/leave`.
 `weakest_rule` = `sumber` | `jenis` | `checksum` yang paling sering terlewat, atau `null` kalau tidak ada.
 
 ### 4.6 `GET /api/session/<sid>/result`
@@ -304,7 +314,8 @@ Hasil `/finish` + `saved`, `masked_name`, `participant_code`, `feedback_sent`. K
 **Request** `{ "username": "Rohit" }` → simpan **1x** ke tabel `scores` dengan skor dari server.
 Yang disimpan: `kode_peserta` (`peserta-001`) + `nama_anonim` pseudo (`R****T`); nama asli tidak disimpan.
 **Respons `201`** `{ participant_code, masked_name, score, time, risk_category }`; kedua kali `409`.
-Jika masih ada file yang belum diputuskan (`undecided_files > 0`), skor tidak disimpan dan server menjawab
+Jika masih ada file yang belum diputuskan (`undecided_files > 0`, tidak termasuk sisa kasus yang diakhiri jebakan),
+skor tidak disimpan dan server menjawab
 `400 "Masih ada file yang belum kamu putuskan, jadi skor ini tidak masuk papan peringkat."`
 
 ### 4.8 `POST /api/session/<sid>/feedback`
