@@ -319,7 +319,38 @@ class TesKontrakFrontend(_DasarServer):
         self.assertNotIn("payload_status", r)
         r = self.sesi(sid, "inspect", {"file_id": "cu1_f1", "tool": "sumber"}).get_json()["data"]
         self.assertEqual(set(r), {"file_id", "tool", "inspected", "source"})
-        
+
+    def test_decide_open_mengirim_nama_asli_dengan_dan_tanpa_properti(self):
+        with open(SKENARIO_JSON, encoding="utf-8") as f:
+            bank = json.load(f)
+        id_per_tempat = {"Kantor": "ek1_f4", "Halte": "cu1_f1", "Kamar": "bt1_f1"}
+        file_per_id = {
+            file["id"]: file
+            for daftar in bank.values() for skenario in daftar for file in skenario["files"]
+        }
+
+        for tempat, file_id in id_per_tempat.items():
+            file_asli = file_per_id[file_id]
+            for periksa_dulu in (False, True):
+                with self.subTest(tempat=tempat, periksa_dulu=periksa_dulu):
+                    sid = self.mulai_sesi()["session_id"]
+                    if periksa_dulu:
+                        properti = self.sesi(
+                            sid, "inspect", {"file_id": file_id, "tool": "properti"}
+                        ).get_json()["data"]
+                        self.assertEqual(properti["real_name"], file_asli["realName"])
+
+                    dibuka = self.sesi(
+                        sid, "decide", {"file_id": file_id, "action": "open"}
+                    ).get_json()["data"]
+                    self.assertEqual(dibuka["real_name"], file_asli["realName"])
+                    if file_id == "ek1_f4":
+                        self.assertNotEqual(dibuka["real_name"], file_asli["shownName"])
+
+        sid = self.mulai_sesi()["session_id"]
+        dihapus = self.sesi(sid, "decide", {"file_id": "ek1_f1", "action": "delete"}).get_json()["data"]
+        self.assertNotIn("real_name", dihapus)
+
     def test_start_tidak_membocorkan_jawaban_workspace(self):
         with open(SKENARIO_JSON, encoding="utf-8") as f:
             bank = json.load(f)

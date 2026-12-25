@@ -396,6 +396,8 @@ def putuskan(sid, file_id, aksi):
         "current_score": skor,
         "scenario_done": skenario_selesai,
     }
+    if aksi == "open":
+        hasil["real_name"] = info["realName"]
     setelah_keputusan = scenario_mod.teks_setelah_keputusan(sken, file_id)
     if setelah_keputusan:
         hasil["after_decision"] = setelah_keputusan

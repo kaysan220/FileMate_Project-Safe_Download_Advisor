@@ -410,12 +410,13 @@ const WorkspaceBrowser = (() => {
     }
 
     // Pemasang dijalankan: akun dipakai orang lain (skor sudah dihitung server)
-    async function adeganAkibat(f) {
-        k.akibat = { nama: f.shownName, notif: [] };
+    async function adeganAkibat(f, realName) {
+        const nama = realName || (f.bukti && f.bukti.real_name) || f.shownName;
+        k.akibat = { nama, notif: [] };
         tutupOv(false);
         el('rzLayar').classList.add('kedip');
         gambar();
-        suara(T().akibat.banner(f.shownName));
+        suara(T().akibat.banner(nama));
         for (const n of k.w.akibat.notif) {
             await tunggu(1600);
             if (k.selesai) return;
@@ -558,7 +559,7 @@ const WorkspaceBrowser = (() => {
             const f = file(id);
             const data = await putuskan(f.id, 'open');
             if (!data) return;
-            if (data.outcome === 'malware_opened') { adeganAkibat(f); return; }   // tidak ditunggu
+            if (data.outcome === 'malware_opened') { adeganAkibat(f, data.real_name); return; }   // tidak ditunggu
             k.gratisTerpasang = true;
             fokus('.rz-file-daftar button, [data-aksi="app"][data-id="download"]');
             toast(k.w.terpasang.judul, k.w.terpasang.teks);

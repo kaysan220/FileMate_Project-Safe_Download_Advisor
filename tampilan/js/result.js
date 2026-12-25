@@ -65,12 +65,9 @@ async function saveScoreToLeaderboard() {
     showToastNotification(`<strong class="toast-judul bahaya">${escapeHTML(pesan)}</strong>`);
 }
 
-// kategori_risiko dari server tetap RENDAH/SEDANG/TINGGI; hanya labelnya yang mengikuti Figma
-const LABEL_HASIL = {
-    RENDAH: ['Baik', 'baik'],
-    SEDANG: ['Perlu latihan', 'latihan'],
-    TINGGI: ['Rawan', 'rawan']
-};
+// risk_category dari server tetap RENDAH/SEDANG/TINGGI; labelnya dibagi dengan papan peringkat
+const LABEL_HASIL = LABEL_KEBIASAAN_AMAN;
+const KELAS_HASIL = { RENDAH: 'baik', SEDANG: 'latihan', TINGGI: 'rawan' };
 
 // [kebiasaan, cara melatihnya, bagian Panduan]
 const KEBIASAAN = {
@@ -175,7 +172,8 @@ async function initResultPage() {
     currentParticipantCode = r.participant_code || '';
 
     scoreEl.textContent = `${finalSessionScore} / 100`;
-    const [nama, kelas] = LABEL_HASIL[r.risk_category] || [r.risk_category, ''];
+    const nama = LABEL_HASIL[r.risk_category] || r.risk_category;
+    const kelas = KELAS_HASIL[r.risk_category] || '';
     const label = document.getElementById('riskCategoryBadge');
     label.textContent = `Kebiasaan amanmu: ${nama}`;
     label.className = `hasil-label ${kelas}`;

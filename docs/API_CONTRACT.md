@@ -242,6 +242,8 @@ Keputusan untuk file yang belum pernah di-`/inspect` dihitung sebagai keputusan 
   }
 }
 ```
+Untuk `action: "open"`, respons juga menyertakan `real_name` dari data asli file di server.
+Field ini tidak dikirim untuk `action: "delete"`.
 Jika `scenario_done: true`, ditambah `ending_type` (`good`/`bad`), `ending`, `lesson_title`,
 `lesson_body`, `real_life_tip`, `signs` (lihat 4.5), dan `real_case` (`{teks, sumber, url}` atau `null`).
 Untuk skenario dengan file utama workspace, respons akhir juga menyertakan `filemate`:

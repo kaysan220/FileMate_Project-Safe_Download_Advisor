@@ -145,6 +145,13 @@ document.addEventListener('keydown', (e) => {
     if (backdrop && backdrop.classList.contains('open') && tutup && tutup.offsetParent !== null) closeModal();
 });
 
+// Label kategori server yang dipakai layar hasil dan papan peringkat
+const LABEL_KEBIASAAN_AMAN = {
+    RENDAH: 'Baik',
+    SEDANG: 'Perlu latihan',
+    TINGGI: 'Rawan'
+};
+
 // Tanda per aturan dari server, dipakai penutup kasus dan halaman hasil
 const NAMA_TANDA = { sumber: 'Sumber', jenis: 'Jenis file', checksum: 'Kode file' };
 

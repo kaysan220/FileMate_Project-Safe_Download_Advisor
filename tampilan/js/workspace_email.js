@@ -307,8 +307,9 @@ const WorkspaceEmail = (() => {
     }
 
     // Lampiran jebakan dibuka: pesan kantor berdatangan (skor sudah dihitung server)
-    async function adeganAkibat(f) {
-        k.akibat = { nama: (f.bukti && f.bukti.real_name) || f.shownName, pesan: [] };
+    async function adeganAkibat(f, realName) {
+        const nama = realName || (f.bukti && f.bukti.real_name) || f.shownName;
+        k.akibat = { nama, pesan: [] };
         k.app = 'pesan';
         gambar();
         el('kzLayar').classList.add('kedip');
@@ -498,7 +499,7 @@ const WorkspaceEmail = (() => {
             const f = file(id);
             const data = await putuskan(f.id, 'open');
             if (!data) return;
-            if (data.outcome === 'malware_opened') return adeganAkibat(f);
+            if (data.outcome === 'malware_opened') return adeganAkibat(f, data.real_name);
             const isi = f.isi;
             bukaOv(`<h3 id="kzOvJudul" class="kz-dok-judul">${escapeHTML(f.shownName)}</h3>
                 <div class="kz-dok">${isi.map(p => `<p>${escapeHTML(p)}</p>`).join('')}</div>
