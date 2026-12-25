@@ -1,0 +1,337 @@
+[
+  {
+    "id": "skor_0",
+    "keterangan": "Semua sesuai, tidak ada kode resmi",
+    "masukan": {
+      "realExt": ".pdf",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": null,
+      "fakta": {
+        "sumber": "dewi@sinarjaya.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Dokumen",
+        "konteks": []
+      }
+    },
+    "harapan": {
+      "skor": 0,
+      "kategori": "RENDAH",
+      "aturan": {
+        "sumber": "tidak",
+        "jenis": "tidak",
+        "checksum": "belum_bisa_dibuktikan",
+        "konteks": "tidak"
+      }
+    }
+  },
+  {
+    "id": "skor_0_kode_sama",
+    "keterangan": "Aplikasi resmi, kode sama persis",
+    "masukan": {
+      "realExt": ".exe",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fakta": {
+        "sumber": "dewi@sinarjaya.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Aplikasi",
+        "konteks": []
+      }
+    },
+    "harapan": {
+      "skor": 0,
+      "kategori": "RENDAH",
+      "aturan": {
+        "sumber": "tidak",
+        "jenis": "tidak",
+        "checksum": "tidak",
+        "konteks": "tidak"
+      }
+    }
+  },
+  {
+    "id": "batas_1",
+    "keterangan": "Hanya ada desakan, masih RENDAH",
+    "masukan": {
+      "realExt": ".pdf",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": null,
+      "fakta": {
+        "sumber": "dewi@sinarjaya.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Dokumen",
+        "konteks": [
+          "Diminta dibuka sebelum rapat"
+        ]
+      }
+    },
+    "harapan": {
+      "skor": 1,
+      "kategori": "RENDAH",
+      "aturan": {
+        "sumber": "tidak",
+        "jenis": "tidak",
+        "checksum": "belum_bisa_dibuktikan",
+        "konteks": "cocok"
+      }
+    }
+  },
+  {
+    "id": "batas_2",
+    "keterangan": "Hanya sumber yang beda, mulai SEDANG",
+    "masukan": {
+      "realExt": ".pdf",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": null,
+      "fakta": {
+        "sumber": "orang@lain.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Dokumen",
+        "konteks": []
+      }
+    },
+    "harapan": {
+      "skor": 2,
+      "kategori": "SEDANG",
+      "aturan": {
+        "sumber": "cocok",
+        "jenis": "tidak",
+        "checksum": "belum_bisa_dibuktikan",
+        "konteks": "tidak"
+      }
+    }
+  },
+  {
+    "id": "batas_3",
+    "keterangan": "Sumber beda dan ada desakan, SEDANG paling atas",
+    "masukan": {
+      "realExt": ".pdf",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": null,
+      "fakta": {
+        "sumber": "orang@lain.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Dokumen",
+        "konteks": [
+          "Diminta dibuka sebelum rapat"
+        ]
+      }
+    },
+    "harapan": {
+      "skor": 3,
+      "kategori": "SEDANG",
+      "aturan": {
+        "sumber": "cocok",
+        "jenis": "tidak",
+        "checksum": "belum_bisa_dibuktikan",
+        "konteks": "cocok"
+      }
+    }
+  },
+  {
+    "id": "batas_4_jenis",
+    "keterangan": "Mengaku dokumen, aslinya aplikasi, mulai TINGGI",
+    "masukan": {
+      "realExt": ".exe",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": null,
+      "fakta": {
+        "sumber": "dewi@sinarjaya.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Dokumen",
+        "konteks": []
+      }
+    },
+    "harapan": {
+      "skor": 4,
+      "kategori": "TINGGI",
+      "aturan": {
+        "sumber": "tidak",
+        "jenis": "cocok",
+        "checksum": "belum_bisa_dibuktikan",
+        "konteks": "tidak"
+      }
+    }
+  },
+  {
+    "id": "batas_4_checksum",
+    "keterangan": "Kode file beda dengan kode resmi, mulai TINGGI",
+    "masukan": {
+      "realExt": ".exe",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "fakta": {
+        "sumber": "dewi@sinarjaya.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Aplikasi",
+        "konteks": []
+      }
+    },
+    "harapan": {
+      "skor": 4,
+      "kategori": "TINGGI",
+      "aturan": {
+        "sumber": "tidak",
+        "jenis": "tidak",
+        "checksum": "cocok",
+        "konteks": "tidak"
+      }
+    }
+  },
+  {
+    "id": "skor_11",
+    "keterangan": "Semua aturan cocok, skor tertinggi",
+    "masukan": {
+      "realExt": ".apk",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "fakta": {
+        "sumber": "orang@lain.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Dokumen",
+        "konteks": [
+          "Diminta dibuka sebelum rapat"
+        ]
+      }
+    },
+    "harapan": {
+      "skor": 11,
+      "kategori": "TINGGI",
+      "aturan": {
+        "sumber": "cocok",
+        "jenis": "cocok",
+        "checksum": "cocok",
+        "konteks": "cocok"
+      }
+    }
+  },
+  {
+    "id": "konteks_banyak",
+    "keterangan": "Tiga desakan tetap dihitung 1",
+    "masukan": {
+      "realExt": ".pdf",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": null,
+      "fakta": {
+        "sumber": "dewi@sinarjaya.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Dokumen",
+        "konteks": [
+          "Diminta dibuka sebelum rapat",
+          "Diancam denda",
+          "Diminta mematikan antivirus"
+        ]
+      }
+    },
+    "harapan": {
+      "skor": 1,
+      "kategori": "RENDAH",
+      "aturan": {
+        "sumber": "tidak",
+        "jenis": "tidak",
+        "checksum": "belum_bisa_dibuktikan",
+        "konteks": "cocok"
+      }
+    }
+  },
+  {
+    "id": "sumber_beda_huruf",
+    "keterangan": "Beda huruf besar dan spasi dianggap sumber yang sama",
+    "masukan": {
+      "realExt": ".pdf",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": null,
+      "fakta": {
+        "sumber": "  Dewi@SinarJaya.example ",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Dokumen",
+        "konteks": []
+      }
+    },
+    "harapan": {
+      "skor": 0,
+      "kategori": "RENDAH",
+      "aturan": {
+        "sumber": "tidak",
+        "jenis": "tidak",
+        "checksum": "belum_bisa_dibuktikan",
+        "konteks": "tidak"
+      }
+    }
+  },
+  {
+    "id": "kode_huruf_besar",
+    "keterangan": "Kode resmi huruf besar dianggap sama",
+    "masukan": {
+      "realExt": ".exe",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "fakta": {
+        "sumber": "dewi@sinarjaya.example",
+        "sumberResmi": "dewi@sinarjaya.example",
+        "jenisDiaku": "Aplikasi",
+        "konteks": []
+      }
+    },
+    "harapan": {
+      "skor": 0,
+      "kategori": "RENDAH",
+      "aturan": {
+        "sumber": "tidak",
+        "jenis": "tidak",
+        "checksum": "tidak",
+        "konteks": "tidak"
+      }
+    }
+  },
+  {
+    "id": "sumber_mirip",
+    "keterangan": "Beda satu huruf tetap dianggap sumber lain",
+    "masukan": {
+      "realExt": ".pdf",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedHash": null,
+      "fakta": {
+        "sumber": "tagihan@mitranlaga.example",
+        "sumberResmi": "tagihan@mitraniaga.example",
+        "jenisDiaku": "Dokumen",
+        "konteks": []
+      }
+    },
+    "harapan": {
+      "skor": 2,
+      "kategori": "SEDANG",
+      "aturan": {
+        "sumber": "cocok",
+        "jenis": "tidak",
+        "checksum": "belum_bisa_dibuktikan",
+        "konteks": "tidak"
+      }
+    }
+  },
+  {
+    "id": "data_kosong",
+    "keterangan": "Data tidak lengkap, belum bisa dibuktikan dan tidak menambah skor",
+    "masukan": {
+      "realExt": "",
+      "hash": "",
+      "expectedHash": null,
+      "fakta": {
+        "sumber": "",
+        "sumberResmi": "",
+        "jenisDiaku": "",
+        "konteks": []
+      }
+    },
+    "harapan": {
+      "skor": 0,
+      "kategori": "RENDAH",
+      "aturan": {
+        "sumber": "belum_bisa_dibuktikan",
+        "jenis": "belum_bisa_dibuktikan",
+        "checksum": "belum_bisa_dibuktikan",
+        "konteks": "tidak"
+      }
+    }
+  }
+]
