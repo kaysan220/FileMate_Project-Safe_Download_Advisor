@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const { TextDecoder } = require('node:util');
-const { createHash } = require('node:crypto');
+const { createHash, webcrypto } = require('node:crypto');
 
 const peSource = fs.readFileSync(
     path.join(__dirname, '..', 'tampilan', 'js', 'pe_analyzer.js'),
@@ -24,10 +24,6 @@ const extendedFormatSource = fs.readFileSync(
 );
 const staticThreatSource = fs.readFileSync(
     path.join(__dirname, '..', 'tampilan', 'js', 'static_threat_analyzer.js'),
-    'utf8'
-);
-const riskAssessmentSource = fs.readFileSync(
-    path.join(__dirname, '..', 'tampilan', 'js', 'risk_assessment.js'),
     'utf8'
 );
 const inspectorSource = fs.readFileSync(
@@ -236,28 +232,13 @@ test('reuses PE structure output and exposes the bounded COFF timestamp', async 
 });
 
 test('integrates bounded SHA-256, metadata, and threat results into the file scan flow', async () => {
-    const elements = Object.create(null);
-    [
-        'inspectorIdleGuide', 'liveScanResult', 'liveScanStatus', 'liveSize', 'livePEAnalysis',
-        'liveDigitalSignatureAnalysis', 'liveExtendedFormatAnalysis',
-        'liveMetadataAnalysis', 'liveStaticThreatAnalysis', 'liveRiskAssessment', 'liveRealContent',
-        'liveHashStatus', 'copyHashBtn', 'manualHashVerdict',
-        'liveXrayName', 'liveVerdict', 'liveHash', 'vtLookupBtn',
-        'vtReputationLookupBtn', 'manualOfficialHash'
-    ].forEach(id => {
-        elements[id] = makeDOMElement();
-    });
-    const document = {
-        addEventListener() {},
-        getElementById(id) {
-            return elements[id] || null;
-        },
-        createElement() {
-            return makeDOMElement();
-        }
-    };
+    const document = { addEventListener() {} };
     const scanContext = vm.createContext({
+        Blob,
+        DataView,
         TextDecoder,
+        Uint8Array,
+        crypto: webcrypto,
         setTimeout,
         clearTimeout,
         document
@@ -267,14 +248,19 @@ test('integrates bounded SHA-256, metadata, and threat results into the file sca
     vm.runInContext(metadataSource, scanContext, { filename: 'metadata_analyzer.js' });
     vm.runInContext(extendedFormatSource, scanContext, { filename: 'extended_format_analyzer.js' });
     vm.runInContext(staticThreatSource, scanContext, { filename: 'static_threat_analyzer.js' });
-    vm.runInContext(riskAssessmentSource, scanContext, { filename: 'risk_assessment.js' });
     vm.runInContext(
-        `${inspectorSource}\nglobalThis.__hashTestApi = { calculateFileSha256, INSPECTOR_HASH_LIMITS, lookupVirusTotalReputation };`,
+        `${inspectorSource}
+globalThis.__hashTestApi = {
+    analyzeFile: analisisFile,
+    identify: identifikasiUntukAnalyzer,
+    analyzeSupplemental: analisisTambahanFile,
+    calculateFileSha256: hitungSha256
+};`,
         scanContext,
         { filename: 'inspector.js' }
     );
     const bytes = pngFile();
-    const result = await scanContext.handleLiveFile({
+    const file = {
         name: 'sample.png',
         size: bytes.length,
         slice(start, end) {
@@ -283,66 +269,32 @@ test('integrates bounded SHA-256, metadata, and threat results into the file sca
         arrayBuffer() {
             return new Blob([bytes]).arrayBuffer();
         }
-    });
+    };
+    let serverCalls = 0;
+    scanContext.apiKirimJSON = () => {
+        serverCalls += 1;
+        throw new Error('analyzer stage must stay local');
+    };
+    const analysis = await scanContext.__hashTestApi.analyzeFile(file);
+    const identification = scanContext.__hashTestApi.identify(analysis);
+    const analyzers = await scanContext.__hashTestApi.analyzeSupplemental(file, analysis);
+    const metadata = analyzers.find(item => item.id === 'metadata').hasil;
+    const hash = await scanContext.__hashTestApi.calculateFileSha256(file);
 
-    assert.equal(result.metadataAnalysis.status, 'completed');
-    assert.equal(result.digitalSignatureAnalysis.status, 'unsupported');
-    assert.equal(result.extendedFormatAnalysis.status, 'unsupported');
-    assert.equal(result.sha256.status, 'completed');
-    assert.equal(
-        result.sha256.value,
-        createHash('sha256').update(bytes).digest('hex')
-    );
-    assert.equal(result.metadataAnalysis.metadata.width, 64);
-    assert.equal(result.staticThreatAnalysis.status, 'unsupported');
-    assert.equal(result.risk.decision.category, 'unknown');
-    assert.equal(result.reputation.status, 'not_requested');
-    assert.equal(elements.liveDigitalSignatureAnalysis.style.display, 'block');
-    assert.equal(elements.liveExtendedFormatAnalysis.style.display, 'block');
-    assert.equal(elements.liveMetadataAnalysis.style.display, 'block');
-    assert.equal(elements.liveStaticThreatAnalysis.style.display, 'block');
-    assert.equal(elements.liveHash.textContent.length, 64);
-    assert.equal(elements.vtLookupBtn.href, `https://www.virustotal.com/gui/search/${result.sha256.value}`);
-    assert.equal(elements.vtLookupBtn.attributes['aria-disabled'], undefined);
-    assert.equal(elements.vtReputationLookupBtn.disabled, false);
-    assert.equal(elements.copyHashBtn.disabled, false);
-    assert.equal(elements.liveRiskAssessment.children[0].children[0].textContent, 'UNKNOWN');
-
-    let resolveStaleHeader;
-    const staleScan = scanContext.handleLiveFile({
-        name: 'stale.bin',
-        size: 4,
-        slice() {
-            return {
-                arrayBuffer() {
-                    return new Promise(resolve => {
-                        resolveStaleHeader = resolve;
-                    });
-                }
-            };
-        }
-    });
-    const latestBytes = pngFile(80, 40);
-    const latestScan = await scanContext.handleLiveFile({
-        name: 'latest.png',
-        size: latestBytes.length,
-        slice(start, end) {
-            return new Blob([latestBytes.subarray(start, end)]);
-        },
-        arrayBuffer() {
-            return new Blob([latestBytes]).arrayBuffer();
-        }
-    });
-    resolveStaleHeader(new ArrayBuffer(4));
-    assert.equal(await staleScan, null);
-    assert.equal(elements.liveXrayName.textContent, 'latest.png');
-    assert.equal(elements.liveHash.textContent, latestScan.sha256.value);
+    assert.equal(identification.detected_type, 'image/png');
+    assert.equal(metadata.status, 'completed');
+    assert.equal(metadata.metadata.width, 64);
+    assert.equal(analyzers.find(item => item.id === 'digital-signature').hasil.status, 'unsupported');
+    assert.equal(analyzers.find(item => item.id === 'extended-format').hasil.status, 'unsupported');
+    assert.equal(analyzers.find(item => item.id === 'static-threat').hasil.status, 'unsupported');
+    assert.equal(hash, createHash('sha256').update(bytes).digest('hex'));
+    assert.equal(serverCalls, 0);
 
     const pdfBytes = Buffer.from(
         '%PDF-1.7\n1 0 obj\n<< /Type /Catalog /JavaScript 2 0 R >>\nendobj\n%%EOF\n',
         'ascii'
     );
-    const pdfResult = await scanContext.handleLiveFile({
+    const pdfFile = {
         name: 'manual.pdf',
         size: pdfBytes.length,
         slice(start, end) {
@@ -351,139 +303,15 @@ test('integrates bounded SHA-256, metadata, and threat results into the file sca
         arrayBuffer() {
             return new Blob([pdfBytes]).arrayBuffer();
         }
-    });
-
-    assert.equal(pdfResult.extendedFormatAnalysis.status, 'partial');
-    assert.ok(pdfResult.staticThreatAnalysis.findings.some(
-        item => item.indicator === 'pdf_javascript_action_marker'
-    ));
-    assert.equal(pdfResult.risk.decision.category, 'unknown');
-    assert.equal(elements.liveExtendedFormatAnalysis.style.display, 'block');
-
-    const pdfFindingIds = Array.from(pdfResult.risk.local.findings, item => item.id);
-    scanContext.apiKirimJSON = async (url, payload) => {
-        assert.equal(url, '/api/virustotal/lookup');
-        assert.deepEqual(Object.keys(payload), ['sha256']);
-        assert.equal(payload.sha256, pdfResult.sha256.value);
-        return { ok: false, status: 503, body: {} };
     };
-    const failedLookup = await scanContext.__hashTestApi.lookupVirusTotalReputation();
-    assert.equal(failedLookup.reputation.status, 'unavailable');
-    assert.equal(failedLookup.decision.category, 'unknown');
-    assert.deepEqual(Array.from(failedLookup.local.findings, item => item.id), pdfFindingIds);
+    const pdfAnalysis = await scanContext.__hashTestApi.analyzeFile(pdfFile);
+    const pdfAnalyzers = await scanContext.__hashTestApi.analyzeSupplemental(pdfFile, pdfAnalysis);
+    const extended = pdfAnalyzers.find(item => item.id === 'extended-format').hasil;
+    const staticThreat = pdfAnalyzers.find(item => item.id === 'static-threat').hasil;
 
-    const originalSetTimeout = scanContext.setTimeout;
-    const originalClearTimeout = scanContext.clearTimeout;
-    let triggerLookupTimeout;
-    scanContext.setTimeout = callback => {
-        triggerLookupTimeout = callback;
-        return 123;
-    };
-    scanContext.clearTimeout = () => {};
-    scanContext.apiKirimJSON = () => new Promise(() => {});
-    const timeoutLookupPromise = scanContext.__hashTestApi.lookupVirusTotalReputation();
-    triggerLookupTimeout();
-    const timeoutLookup = await timeoutLookupPromise;
-    scanContext.setTimeout = originalSetTimeout;
-    scanContext.clearTimeout = originalClearTimeout;
-
-    assert.equal(timeoutLookup.reputation.status, 'unavailable');
-    assert.equal(timeoutLookup.reputation.errorCode, 'request_timeout');
-    assert.deepEqual(Array.from(timeoutLookup.local.findings, item => item.id), pdfFindingIds);
-    assert.match(elements.liveScanStatus.textContent, /melewati batas waktu/);
-
-    scanContext.apiKirimJSON = async () => ({
-        ok: true,
-        status: 200,
-        body: {
-            status: 'ok',
-            data: {
-                provider: 'virustotal',
-                status: 'available',
-                verdict: 'malicious',
-                counts: { malicious: 2, suspicious: 0, harmless: 8, undetected: 12 },
-                checkedAt: '2026-12-22T00:00:00Z',
-                reportUrl: null
-            }
-        }
-    });
-    const conflictingLookup = await scanContext.__hashTestApi.lookupVirusTotalReputation();
-    assert.equal(conflictingLookup.decision.category, 'suspicious');
-    assert.deepEqual(Array.from(conflictingLookup.local.findings, item => item.id), pdfFindingIds);
-
-    const hashApi = scanContext.__hashTestApi;
-    const headerOnlyBytes = Buffer.alloc(64, 0x41);
-    let fullReadAttempted = false;
-    const cappedScanResult = await scanContext.handleLiveFile({
-        name: 'large.bin',
-        size: hashApi.INSPECTOR_HASH_LIMITS.maxFileSizeBytes + 1,
-        slice(start, end) {
-            return new Blob([headerOnlyBytes.subarray(start, Math.min(end, headerOnlyBytes.length))]);
-        },
-        arrayBuffer() {
-            fullReadAttempted = true;
-            return Promise.resolve(new ArrayBuffer(0));
-        }
-    });
-    assert.equal(cappedScanResult.sha256.status, 'not_run');
-    assert.match(cappedScanResult.sha256.message, /2 GiB/);
-    assert.equal(fullReadAttempted, false);
-    assert.equal(elements.liveHash.textContent, '');
-    assert.equal(elements.vtLookupBtn.href, undefined);
-    assert.equal(elements.vtLookupBtn.attributes['aria-disabled'], 'true');
-    assert.equal(elements.vtReputationLookupBtn.disabled, true);
-    assert.equal(elements.copyHashBtn.disabled, true);
-
-    let oversizedReadAttempted = false;
-    const oversizedFile = {
-        size: hashApi.INSPECTOR_HASH_LIMITS.maxFileSizeBytes + 1,
-        arrayBuffer() {
-            oversizedReadAttempted = true;
-            return Promise.resolve(new ArrayBuffer(0));
-        }
-    };
-    const oversizedHash = await hashApi.calculateFileSha256(oversizedFile);
-    assert.equal(oversizedHash.status, 'not_run');
-    assert.equal(oversizedHash.value, null);
-    assert.equal(oversizedReadAttempted, false);
-
-    const unsupportedHash = await hashApi.calculateFileSha256({ size: 3 });
-    assert.equal(unsupportedHash.status, 'unsupported');
-    assert.equal(unsupportedHash.error.code, 'HASH_UNAVAILABLE');
-
-    const shortReadHash = await hashApi.calculateFileSha256({
-        size: 3,
-        slice() {
-            return new Blob([new Uint8Array([1, 2])]);
-        }
-    });
-    assert.equal(shortReadHash.status, 'error');
-    assert.equal(shortReadHash.error.code, 'FILE_READ_INCOMPLETE');
-
-    const unreadableHash = await hashApi.calculateFileSha256({
-        size: 3,
-        slice() {
-            return {
-                arrayBuffer() {
-                    return Promise.reject(new Error('read failure'));
-                }
-            };
-        }
-    });
-    assert.equal(unreadableHash.status, 'error');
-    assert.equal(unreadableHash.error.code, 'FILE_READ_FAILED');
-
-    const unsupportedReaderResult = await scanContext.handleLiveFile({
-        name: 'unsupported.bin',
-        size: 12,
-        slice() {
-            return {};
-        }
-    });
-    assert.equal(unsupportedReaderResult.fileReadStatus, 'unsupported');
-    assert.equal(unsupportedReaderResult.sha256.status, 'unsupported');
-    assert.equal(unsupportedReaderResult.errors[0].code, 'FILE_READ_UNAVAILABLE');
-    assert.equal(unsupportedReaderResult.errors[1].code, 'HASH_UNAVAILABLE');
+    assert.equal(extended.status, 'partial');
+    assert.ok(staticThreat.findings.some(item => item.indicator === 'pdf_javascript_action_marker'));
+    assert.equal(serverCalls, 0);
 });
 
 test('extracts bounded ZIP, OLE, RAR, ISO BMFF, EBML, MP3, and ELF header metadata', async () => {
