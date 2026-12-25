@@ -2,6 +2,12 @@
 
 Dec 24, 2026 · fd
 
+> **Status implementasi (2026-12-25):** pemeriksaan lokal tahap 1 tersedia di beranda. Panggilan
+> tahap 2/3 dari frontend menuju `/api/cek/reputasi-file`, `/api/cek/reputasi-link`,
+> `/api/cek/pindai`, dan `/api/cek/sandbox`, tetapi rute backend tersebut belum tersedia dan saat
+> ini mengembalikan `404`. Frontend tidak mengganti kegagalan itu dengan data contoh. Bagian tahap
+> 2/3 di bawah menjelaskan rancangan/target, bukan layanan yang sudah aktif.
+
 ## Ringkasan
 
 FileMate Check v2 memeriksa file dan link dalam tiga tahap. Tiap tahap lebih akurat dari sebelumnya, dan tiap tahap mengirim data lebih sedikit dari yang orang kira. Isi file pribadi tidak pernah meninggalkan perangkat pengguna.
@@ -162,7 +168,7 @@ Logika inti v2 dikembangkan dari Sprint 1, bukan dibuat dari nol. Status: **Ada*
 | Kaysan | Rumus skor cek link (mirip merek 4, dilaporkan 4, umur domain 2, ciri teknis 2, desakan 1) | Baru | modul baru di `backend/app/scoring/` |
 | Kaysan | Samakan CLI `sprint_logic` dengan aturan web, tes unit dan edge case | Ubah | `sprint_logic/` |
 | Rohit | Fakta tiap file di skenario sebagai masukan rule matching + jawaban yang diharapkan | Ubah | `data/skenario.json` |
-| Rohit | Pindahkan teks sementara ke `skenario.json`, acak urutan isi tiap kasus | Baru | `tampilan/js/data_tampilan_sementara.js` |
+| Rohit | Pindahkan teks workspace ke `skenario.json`, acak urutan isi tiap kasus | Ada | `data/skenario.json`; frontend hanya menyimpan konfigurasi tampilan umum di `tampilan/js/tampilan_config.js` |
 | Rohit | Aturan YARA buatan sendiri (ekstensi ganda, skrip tersembunyi, makro otomatis) | Baru | folder baru `rules/yara/` |
 | Rohit | Data uji: EICAR, dokumen bermakro dummy, arsip berisi program dummy, daftar merek, contoh link `.example` + hasil yang diharapkan | Baru | folder baru `tests/data/` |
 | Yazid | `clamd` + `freshclam` + YARA di server, pindai dari memori, user non-root | Baru | server Linux |

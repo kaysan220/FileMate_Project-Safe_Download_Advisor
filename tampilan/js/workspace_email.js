@@ -5,9 +5,10 @@
      /inspect "sumber"   -> pemain mencatat alamat pengirim, atau melapor ke IT
      /ask                -> balasan orang yang ditanya lewat pesan kantor atau telepon
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
+     /report             -> laporan file ke IT, tanpa menetapkan keputusan
+     /leave              -> menutup workspace kantor di server
      /decide             -> hanya dari tombol Buka dan Hapus
-   Laporkan ke IT tidak mengirim keputusan (lihat docs/TODO-backend-kaysan.md).
-   UI label dan ikon dari data_tampilan_sementara.js; isi kasus dari skenario server.
+   UI aplikasi umum dari tampilan_config.js; teks dan isi kasus dari skenario server.
    Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog,
    tampilkanPenutupHari, nextScenario. Dari peta.js: Peta.temuan.
    ========================================================= */
@@ -15,7 +16,7 @@ const WorkspaceEmail = (() => {
     let k = null;        // keadaan kasus yang sedang dimainkan
     let nomorMain = 0;   // pewaktu dari kasus lama diabaikan
 
-    const T = () => TAMPILAN_SEMENTARA.kantor;
+    const T = () => TAMPILAN_UI.kantor;
     const ASET = '../tampilan/aset/peta/';
     const IKON = {
         email: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="5" fill="#1F3A68"/><rect x="4" y="6" width="12" height="8.5" rx="1.3" fill="#fff"/><path d="M4.6 7l5.4 3.8L15.4 7" fill="none" stroke="#1F3A68" stroke-width=".9"/></svg>',
@@ -66,14 +67,14 @@ const WorkspaceEmail = (() => {
                 <img class="kz-latar" src="${ASET}kantor_wide.png" alt="">
                 <div class="kz-fokus"></div>
                 <section class="kz-layar" id="kzLayar" aria-labelledby="kzJudul">
-                    <header class="kz-atas"><h2 id="kzJudul"></h2><span class="kz-chip">${escapeHTML(T().pengingat)}</span></header>
+                    <header class="kz-atas"><h2 id="kzJudul"></h2><span class="kz-chip">${escapeHTML(k.w.pengingat)}</span></header>
                     <div class="kz-isi" id="kzIsi"></div>
                     <nav class="kz-taskbar" id="kzTaskbar" aria-label="Aplikasi"></nav>
                 </section>
                 <aside class="kz-catatan" aria-labelledby="kzCatatanJudul">
-                    <h2 id="kzCatatanJudul">${escapeHTML(T().catatanJudul)}</h2>
+                    <h2 id="kzCatatanJudul">${escapeHTML(k.w.catatanJudul)}</h2>
                     <ul id="kzCatatan" aria-live="polite"></ul>
-                    ${tombol('keluar', escapeHTML(T().keluar), 'btn btn-primary kz-keluar')}
+                    ${tombol('keluar', escapeHTML(k.w.keluar), 'btn btn-primary kz-keluar')}
                 </aside>
             </div>`;
         layar().onclick = e => {
@@ -101,7 +102,7 @@ const WorkspaceEmail = (() => {
     function gambarCatatan() {
         el('kzCatatan').innerHTML = k.catatan.length
             ? k.catatan.map(c => `<li>${escapeHTML(c)}</li>`).join('')
-            : `<li class="kz-kosong">${escapeHTML(T().catatanKosong)}</li>`;
+            : `<li class="kz-kosong">${escapeHTML(k.w.catatanKosong)}</li>`;
     }
 
     function catat(teks) {
@@ -121,7 +122,7 @@ const WorkspaceEmail = (() => {
                     <span class="kz-baris-subjek">${escapeHTML(x.subjek)}</span>
                 </button></li>`).join('')}
             </ul>
-            <div class="kz-baca" id="kzBaca" tabindex="-1">${s ? gambarBaca(s) : `<p class="kz-kosong-baca">${escapeHTML(T().kosongBaca)}</p>`}</div>`;
+            <div class="kz-baca" id="kzBaca" tabindex="-1">${s ? gambarBaca(s) : `<p class="kz-kosong-baca">${escapeHTML(k.w.kosongBaca)}</p>`}</div>`;
     }
 
     function ketLampiran(f) {
@@ -187,14 +188,14 @@ const WorkspaceEmail = (() => {
             return `<ul class="kz-kontak">${k.w.telepon.map((x, i) => `
                 <li><button type="button" data-aksi="telepon" data-id="${i}"><i aria-hidden="true"></i>
                     <span><strong>${escapeHTML(x.nama)}</strong><span>ekst. ${escapeHTML(x.ekst)}</span></span>
-                    <span class="kz-pil">${escapeHTML(T().teleponPanggil)}</span></button></li>`).join('')}</ul>`;
+                    <span class="kz-pil">${escapeHTML(k.w.teleponPanggil)}</span></button></li>`).join('')}</ul>`;
         }
         const x = k.w.telepon[p.i];
         return `<div class="kz-telepon">
             <p class="kz-telepon-nama"><strong>${escapeHTML(x.nama)} · ekst. ${escapeHTML(x.ekst)}</strong>
-                <span>${p.tersambung ? escapeHTML(T().teleponStatus) : 'Menyambungkan...'}</span></p>
+                <span>${p.tersambung ? escapeHTML(k.w.teleponStatus) : 'Menyambungkan...'}</span></p>
             <div class="kz-gel-daftar">${p.isi.map(gelembung).join('')}</div>
-            <div class="kz-saran-daftar">${p.tersambung ? tombolTanya(x.ke, 'telepon') : ''}${tombol('tutup-telepon', escapeHTML(T().teleponTutup), 'kz-pil bahaya')}</div>
+            <div class="kz-saran-daftar">${p.tersambung ? tombolTanya(x.ke, 'telepon') : ''}${tombol('tutup-telepon', escapeHTML(k.w.teleponTutup), 'kz-pil bahaya')}</div>
         </div>`;
     }
 
@@ -331,6 +332,10 @@ const WorkspaceEmail = (() => {
             const t = teksUmum.keluarKasus;
             if (!await tanyaDialog({ judul: t.email.judul, teks: t.email.teks, batal: t.kembali, ya: t.email.lanjut })) return;
         }
+        const hasilKeluar = await withGameLock(() =>
+            sessionRequest('leave', { scenario_id: k.kasus.id })
+        );
+        if (!hasilKeluar) return;
         k.selesai = true;
         nomorMain++;   // pesan dan email yang masih tertunda dibatalkan
         belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
@@ -341,22 +346,16 @@ const WorkspaceEmail = (() => {
             <img class="kz-latar-penuh" src="${ASET}kantor_wide.png" alt="Kantor, jam 10.00">
             <p class="kz-jam" role="status">${escapeHTML(k.w.rapat.chip)}</p></div>`;
         await tunggu(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 2200);
-        penutup(belum.length);
+        penutup(hasilKeluar.undecided_files, hasilKeluar.signs);
     }
 
-    function penutup(jumlahBelum) {
+    function penutup(jumlahBelum, tandaBackend) {
         const a = k.akhir;
         const files = k.kasus.files;
         const bahaya = files.some(f => f.status === 'INFECTED');
-        const hitung = kunci => files.filter(f => kunci(k.cek[f.id], f)).length;
-        // Tanpa jawaban server (keluar lebih dulu), tanda dihitung dari pemeriksaan di layar ini
-        const signs = a ? a.signs : {
-            sumber: { found: hitung(c => c.sumber || c.tanya), total: files.length },
-            jenis: { found: hitung(c => c.jenis), total: files.length },
-            checksum: { found: 0, total: 0 }
-        };
+        const signs = (a && a.signs) || tandaBackend;
         let judul = a ? a.lesson_title : k.w.penutup.awal;
-        let teks = a ? a.lesson_body : `${jumlahBelum} ${T().penutupBelum}`;
+        let teks = a ? a.lesson_body : `${jumlahBelum} ${k.w.penutup.belum}`;
         if (bahaya) {
             judul = k.w.penutup.bahaya;
             teks = a ? a.ending : teks;
@@ -365,6 +364,7 @@ const WorkspaceEmail = (() => {
             wadah: layar().querySelector('.kz'),
             judul, teks, bahaya, signs,
             berita: a && a.real_case,
+            filemate: a && a.filemate,
             lanjut: k.w.penutup.lanjut
         });
     }
@@ -487,12 +487,12 @@ const WorkspaceEmail = (() => {
             catat(`${f.shownName}: nama lengkap ${b.real_name}, jenis ${b.file_type}`);
             const baris = d => d.map(([judul, isi]) => `<div><dt>${judul}</dt><dd>${escapeHTML(isi)}</dd></div>`).join('');
             bukaOv(`
-                <h3 id="kzOvJudul">${escapeHTML(T().properti)}</h3>
+                <h3 id="kzOvJudul">${escapeHTML(k.w.properti)}</h3>
                 <dl class="kz-fakta">${baris([['Nama file', b.real_name], ['Jenis', b.file_type], ['Ukuran', b.size],
                     ['Izin file', b.permission], ['Dikirim dari', s ? s.alamat : '-']])}</dl>
                 <details><summary>Detail teknis</summary>
                     <dl class="kz-fakta">${baris([['Isi awal file', b.magic_bytes], ['Kode SHA-256', b.sha256]])}</dl></details>
-                <p class="kz-ov-catatan">${escapeHTML(T().tutupKlik)}</p>`);
+                <p class="kz-ov-catatan">${escapeHTML(k.w.tutupKlik)}</p>`);
         },
         async buka(id) {
             const f = file(id);
@@ -502,21 +502,22 @@ const WorkspaceEmail = (() => {
             const isi = f.isi;
             bukaOv(`<h3 id="kzOvJudul" class="kz-dok-judul">${escapeHTML(f.shownName)}</h3>
                 <div class="kz-dok">${isi.map(p => `<p>${escapeHTML(p)}</p>`).join('')}</div>
-                <p class="kz-ov-catatan">${escapeHTML(T().tutupKlik)}</p>`, 'dokumen');
+                <p class="kz-ov-catatan">${escapeHTML(k.w.tutupKlik)}</p>`, 'dokumen');
         },
         async hapus(id) {
             if (await putuskan(id, 'delete')) {
-                toast(T().dihapus);
-                suara(T().dihapus);
+                toast(k.w.dihapus);
+                suara(k.w.dihapus);
                 fokus('#kzSubjek');
             }
         },
         async lapor(id) {
             const f = file(id);
             if (!f || f.status || f.dilaporkan) return;
-            // Laporan dicatat sebagai cek sumber, bukan keputusan hapus atau buka
-            if (!await periksa(f.id, 'sumber')) return;
+            const data = await sessionRequest('report', { file_id: f.id });
+            if (!data) return;
             f.dilaporkan = true;
+            f.inspected = true;
             k.cek[f.id].sumber = true;
             catat(`${f.shownName} dilaporkan ke IT`);
             gambar();

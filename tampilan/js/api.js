@@ -10,18 +10,29 @@ try {
         .forEach(k => localStorage.removeItem(k));
 } catch (e) { /* abaikan (mode privat / storage diblokir) */ }
 
-/** GET/POST sederhana: mengembalikan JSON, atau null jika gagal. */
-async function apiFetchJSON(url, options = {}) {
+/** GET JSON dengan status/error untuk layar yang perlu membedakan API dari koneksi. */
+async function apiFetchJSONDetailed(url, options = {}) {
     try {
         const res = await fetch(url, {
             headers: { 'Content-Type': 'application/json' },
             ...options
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return await res.json();
+        let body;
+        try {
+            body = await res.json();
+        } catch (err) {
+            return { ok: false, status: res.status, body: null, errorCode: 'invalid_json' };
+        }
+        return { ok: res.ok, status: res.status, body: body || {}, errorCode: res.ok ? null : 'http_error' };
     } catch (err) {
-        return null;
+        return { ok: false, status: 0, body: null, errorCode: 'network_error' };
     }
+}
+
+/** GET sederhana: mengembalikan JSON, atau null jika gagal. */
+async function apiFetchJSON(url, options = {}) {
+    const hasil = await apiFetchJSONDetailed(url, options);
+    return hasil.ok ? hasil.body : null;
 }
 
 /** Kirim JSON dan kembalikan status serta body respons. */
@@ -50,7 +61,7 @@ async function apiKirimJSON(url, data, requestOptions = {}) {
     }
 }
 
-// Tahap 2 dan 3 FileMate Check. Endpoint ini belum ada (TODO Kaysan #20, #21).
+// Tahap lanjutan FileMate Check. Tidak ada fallback contoh untuk hasil layanan.
 const ENDPOINT_CEK = {
     'reputasi-file': '/api/cek/reputasi-file',
     'reputasi-link': '/api/cek/reputasi-link',
@@ -58,11 +69,20 @@ const ENDPOINT_CEK = {
     'sandbox': '/api/cek/sandbox'
 };
 
-/** Satu pintu ke tahap 2/3. Mengembalikan {ok, contoh, data}.
- *  CONTOH — menunggu backend: belum memanggil ENDPOINT_CEK, jawaban `contoh` dikembalikan apa adanya. */
-async function cekLanjut(jenis, data, contoh) {
-    if (!ENDPOINT_CEK[jenis]) return { ok: false };
-    await new Promise(r => setTimeout(r, 700));
-    if (navigator.onLine === false) return { ok: false };
-    return { ok: true, contoh: true, data: contoh };
+/** Satu pintu ke tahap 2/3. Hasil hanya berasal dari respons backend. */
+async function cekLanjut(jenis, data) {
+    const endpoint = ENDPOINT_CEK[jenis];
+    if (!endpoint) return { ok: false, errorCode: 'unsupported_endpoint' };
+    const hasil = await apiKirimJSON(endpoint, data);
+    if (!hasil.ok) {
+        return {
+            ok: false,
+            status: hasil.status,
+            errorCode: hasil.errorCode || (hasil.status ? 'http_error' : 'network_error')
+        };
+    }
+    if (hasil.body.status !== 'ok' || !hasil.body.data || typeof hasil.body.data !== 'object') {
+        return { ok: false, status: hasil.status, errorCode: 'invalid_response' };
+    }
+    return { ok: true, data: hasil.body.data };
 }

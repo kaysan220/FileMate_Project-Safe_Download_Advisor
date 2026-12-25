@@ -703,7 +703,10 @@ FUNGSI selesaikan(sid) -> kamus
     UNTUK SETIAP sken DALAM data.urutan:
         salah <- 0
         UNTUK SETIAP f DALAM sken.files:
-            aksi    <- data.keputusan[f.id], atau "open" jika belum diputuskan
+            JIKA f.id tidak ada di data.keputusan MAKA
+                LANJUTKAN                       // belum diputuskan: netral, bukan "open"
+            AKHIR JIKA
+            aksi    <- data.keputusan[f.id]
             outcome <- hasil_keputusan(f.isMalware, aksi)
             JIKA outcome = "malware_opened" MAKA
                 malware_dibuka <- malware_dibuka + 1 ; salah <- salah + 1

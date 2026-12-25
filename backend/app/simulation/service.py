@@ -45,6 +45,11 @@ def _ambil(sid):
     return data
 
 
+def _pastikan_skenario_aktif(data, scenario_id):
+    if str(scenario_id or "") in data["skenario_ditinggalkan"]:
+        raise SesiError("Skenario ini sudah ditinggalkan.", 409)
+
+
 def _nomor_terpakai():
     """Nomor di leaderboard + nomor yang dipesan sesi berjalan / hasil yang belum disimpan.
     Hasil yang sudah disimpan cukup dihitung dari database, jadi setelah Reset Leaderboard
@@ -145,7 +150,8 @@ def _aturan_terlemah(terlewat):
 def _pembahasan_skenario(data, sken):
     """Ending + pembahasan 1 skenario. Ending buruk jika ada malware yang dibuka."""
     ada_insiden = any(
-        _hasil_keputusan(bool(f.get("isMalware")), data["keputusan"].get(f["id"], "open")) == "malware_opened"
+        f["id"] in data["keputusan"]
+        and _hasil_keputusan(bool(f.get("isMalware")), data["keputusan"][f["id"]]) == "malware_opened"
         for f in sken["files"]
     )
     return {
@@ -155,6 +161,54 @@ def _pembahasan_skenario(data, sken):
         "lesson_body": sken.get("lessonBody", ""),
         "real_life_tip": sken.get("realLifeTip", ""),
     }
+
+
+def _hasil_filemate(sken):
+    """Analisis FileMate untuk file utama workspace; hanya kirim di pembahasan."""
+    workspace = sken.get("workspace")
+    if not workspace:
+        return None
+    file_id = workspace.get("filePenipu")
+    file = next((f for f in sken.get("files", []) if f["id"] == file_id), None)
+    if file is None:
+        files = sken.get("files", [])
+        if not files:
+            return None
+        file = max(files, key=lambda f: nilai_risiko_file(f)["skor"])
+        file_id = file["id"]
+
+    analisis = nilai_risiko_file(file)
+    return {
+        "file": file.get("realName", file_id),
+        "risk_score": analisis["skor"],
+        "risk_category": analisis["kategori"],
+        "checks": [
+            {
+                "rule": aturan["nama"],
+                "weight": aturan["bobot"],
+                "status": aturan["status"],
+                "reason": aturan["alasan"],
+            }
+            for aturan in analisis["aturan"]
+        ],
+    }
+
+
+def _hitung_status_file(data, sken):
+    """Setiap file hanya masuk satu kategori status akhir."""
+    counts = {"reported": 0, "deleted": 0, "opened": 0, "undecided": 0}
+    for file in sken["files"]:
+        file_id = file["id"]
+        aksi = data["keputusan"].get(file_id)
+        if aksi == "delete":
+            counts["deleted"] += 1
+        elif aksi == "open":
+            counts["opened"] += 1
+        elif file_id in data["laporan"]:
+            counts["reported"] += 1
+        else:
+            counts["undecided"] += 1
+    return counts
 
 
 # API layanan.
@@ -191,6 +245,8 @@ def mulai_sesi(username=""):
             "keputusan": {},      # file_id -> "open"/"delete"
             "urutan_keputusan": [],  # file_id sesuai urutan diputuskan (untuk riwayat)
             "diperiksa": set(),   # file_id yang sudah diperiksa (dicatat server, bukan kata browser)
+            "laporan": set(),     # file_id yang dilaporkan ke IT
+            "skenario_ditinggalkan": set(),
             "aturan_dicek": {},   # file_id -> aturan yang dicek sebelum file diputuskan
             "impulsif": 0,        # keputusan tanpa memeriksa file lebih dulu
             "hint": set(),        # scenario_id yang hint-nya sudah dibuka
@@ -219,6 +275,7 @@ def periksa(sid, file_id, alat):
         info = data["file"].get(file_id)
         if info is None:
             raise SesiError("File tidak ada di sesi ini.", 404)
+        _pastikan_skenario_aktif(data, info["scenario_id"])
         _catat_periksa(data, file_id, ATURAN_ALAT[alat])
         sken = data["skenario"][info["scenario_id"]]
 
@@ -246,6 +303,7 @@ def tanya(sid, scenario_id, id_orang, pilihan=None):
         jawaban = scenario_mod.jawaban_orang(sken, id_orang, pilihan) if sken else None
         if jawaban is None:
             raise SesiError("Pertanyaan tidak ada di sesi ini.", 404)
+        _pastikan_skenario_aktif(data, sken["id"])
         if jawaban["checked_file"]:
             _catat_periksa(data, jawaban["checked_file"], "sumber")
     return jawaban
@@ -259,8 +317,43 @@ def coba_buka(sid, file_id):
         info = data["file"].get(file_id)
         if info is None:
             raise SesiError("File tidak ada di sesi ini.", 404)
+        _pastikan_skenario_aktif(data, info["scenario_id"])
         file = next(f for f in data["skenario"][info["scenario_id"]]["files"] if f["id"] == file_id)
     return {"file_id": file_id, "needs_install": file.get("realExt") == ".apk"}
+
+
+def laporkan(sid, file_id):
+    file_id = str(file_id or "")
+    with _kunci:
+        data = _ambil(sid)
+        info = data["file"].get(file_id)
+        if info is None:
+            raise SesiError("File tidak ada di sesi ini.", 404)
+        if file_id in data["laporan"]:
+            return {"file_id": file_id, "reported": True, "inspected": True}
+        _pastikan_skenario_aktif(data, info["scenario_id"])
+        if file_id in data["keputusan"]:
+            raise SesiError("File ini sudah diputuskan.", 409)
+        data["laporan"].add(file_id)
+        _catat_periksa(data, file_id, "sumber")
+    return {"file_id": file_id, "reported": True, "inspected": True}
+
+
+def tinggalkan_skenario(sid, scenario_id):
+    scenario_id = str(scenario_id or "")
+    with _kunci:
+        data = _ambil(sid)
+        sken = data["skenario"].get(scenario_id)
+        if sken is None:
+            raise SesiError("Skenario tidak ada di sesi ini.", 404)
+        data["skenario_ditinggalkan"].add(scenario_id)
+        belum_diputuskan = sum(f["id"] not in data["keputusan"] for f in sken["files"])
+    return {
+        "scenario_id": scenario_id,
+        "left": True,
+        "undecided_files": belum_diputuskan,
+        "signs": _temuan_skenario(data, sken)[0]["signs"],
+    }
 
 
 def putuskan(sid, file_id, aksi):
@@ -272,6 +365,7 @@ def putuskan(sid, file_id, aksi):
         info = data["file"].get(file_id)
         if info is None:
             raise SesiError("File tidak ada di sesi ini.", 404)
+        _pastikan_skenario_aktif(data, info["scenario_id"])
         if file_id in data["keputusan"]:
             raise SesiError("Keputusan untuk file ini sudah dikunci.", 409)
         data["keputusan"][file_id] = aksi
@@ -288,6 +382,7 @@ def putuskan(sid, file_id, aksi):
                 **_pembahasan_skenario(data, sken),
                 "signs": _temuan_skenario(data, sken)[0]["signs"],
                 "real_case": sken.get("workspace", {}).get("kasusNyata"),
+                "filemate": _hasil_filemate(sken),
             }
 
     malware = info["isMalware"]
@@ -315,6 +410,7 @@ def minta_hint(sid, scenario_id):
         sken = data["skenario"].get(str(scenario_id or ""))
         if sken is None:
             raise SesiError("Skenario tidak ada di sesi ini.", 404)
+        _pastikan_skenario_aktif(data, sken["id"])
         data["hint"].add(sken["id"])
         jumlah = len(data["hint"])
         skor = _skor_saat_ini(data)
@@ -343,8 +439,10 @@ def selesaikan(sid):
         sken = data["skenario"][scen_id]
         salah = 0
         for f in sken["files"]:
-            # File yang belum diputuskan dianggap dibuka.
-            outcome = _hasil_keputusan(bool(f.get("isMalware")), data["keputusan"].get(f["id"], "open"))
+            aksi = data["keputusan"].get(f["id"])
+            if aksi is None:
+                continue
+            outcome = _hasil_keputusan(bool(f.get("isMalware")), aksi)
             if outcome == "malware_opened":
                 malware_dibuka += 1
                 salah += 1
@@ -355,13 +453,18 @@ def selesaikan(sid):
             kesalahan[sken["type"]] += salah
         temuan, terlewat = _temuan_skenario(data, sken)
         semua_terlewat += terlewat
+        counts = _hitung_status_file(data, sken)
+        belum_diputuskan = sum(f["id"] not in data["keputusan"] for f in sken["files"])
         ringkasan.append({
             "scenario_id": scen_id,
             "type": sken.get("type", ""),
             "title": sken.get("title", ""),
             "mistakes": salah,
+            "undecided_files": belum_diputuskan,
+            "counts": counts,
             **temuan,
             **_pembahasan_skenario(data, sken),
+            "filemate": _hasil_filemate(sken),
         })
 
     riwayat = []
@@ -380,6 +483,11 @@ def selesaikan(sid):
 
     skor, kategori = nilai(malware_dibuka, salah_hapus, len(data["hint"]))
     durasi = int(sekarang - data["mulai"])
+    jumlah_belum_diputuskan = sum(s["undecided_files"] for s in ringkasan)
+    counts = {
+        status: sum(s["counts"][status] for s in ringkasan)
+        for status in ("reported", "deleted", "opened", "undecided")
+    }
     hasil = {
         "score": skor,
         "risk_category": kategori,
@@ -387,6 +495,8 @@ def selesaikan(sid):
         "seconds": durasi,
         "malware_opened": malware_dibuka,
         "false_alarm": salah_hapus,
+        "undecided_files": jumlah_belum_diputuskan,
+        "counts": counts,
         "hints_used": len(data["hint"]),
         "mistakes": kesalahan,
         "history": riwayat,
@@ -431,6 +541,8 @@ def simpan_hasil(sid, username):
         data = _ambil_hasil(sid)
         if data["nama"] is not None:
             raise SesiError("Skor sesi ini sudah disimpan ke leaderboard.", 409)
+        if data["hasil"]["undecided_files"] > 0:
+            raise SesiError("Masih ada file yang belum kamu putuskan, jadi skor ini tidak masuk papan peringkat.", 400)
         data["nama"] = sensor_nama(username)
         skor = data["hasil"]["score"]
         return {

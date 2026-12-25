@@ -53,8 +53,9 @@ const STATUS_PROSES = { menunggu: 'Menunggu', sedang: 'Sedang dicek', selesai: '
 const KENDALA = {
     besar: { judul: 'File terlalu besar untuk pindai mendalam', teks: 'Batas tahap 3 adalah 20 MB. Tahap 1 dan 2 tetap bisa dipakai untuk file ini.', tombol: 'Pakai tahap 1 dan 2', aksi: 'tutup-kendala' },
     baca: { judul: 'File nggak bisa dibaca', teks: 'File mungkin rusak atau masih diunduh. Coba pilih ulang setelah unduhan selesai.', tombol: 'Pilih file lagi', aksi: 'pilih-ulang' },
-    reputasi: { judul: 'Cek reputasi lagi nggak tersedia', teks: 'Layanan sedang sibuk atau kuotanya habis. Hasil tahap 1 tetap berlaku.', tombol: 'Coba lagi nanti', aksi: 'tutup-kendala' },
-    pindai: { judul: 'Pindai mendalam lagi nggak tersedia', teks: 'Server pindai sedang sibuk atau penuh. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Coba lagi nanti', aksi: 'tutup-kendala' },
+    reputasi: { judul: 'Cek reputasi belum tersedia', teks: 'Layanan reputasi belum tersedia atau tidak dapat dihubungi. Hasil tahap 1 tetap berlaku.', tombol: 'Tutup', aksi: 'tutup-kendala' },
+    pindai: { judul: 'Pindai mendalam belum tersedia', teks: 'Layanan pindai belum tersedia atau tidak dapat dihubungi. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Tutup', aksi: 'tutup-kendala' },
+    sandbox: { judul: 'Sandbox belum tersedia', teks: 'Layanan sandbox belum tersedia atau tidak dapat dihubungi. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Tutup', aksi: 'tutup-kendala' },
     pisah: { judul: 'Bagian berisiko nggak bisa dipisah', teks: 'Browser ini belum bisa membuka isi arsip itu, atau arsipnya dikunci kata sandi. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Oke', aksi: 'tutup-kendala' }
 };
 
@@ -64,9 +65,7 @@ const LANGKAH_AMAN = {
     rendah: ['Tanda yang kelihatan wajar, tapi risiko rendah bukan jaminan aman.', 'Jangan matikan antivirus saat membuka atau memasang.']
 };
 
-/* CONTOH — menunggu backend item #20 dan #21. Jawaban reputasi dan pindai di bawah
-   dipakai cekLanjut() sampai endpoint server ada. Materi_Rapat.zip mewakili demo
-   arsip berisi file uji EICAR; file aslinya tidak disimpan di repo. */
+/* Data lokal untuk tombol demo; hasil reputasi dan pindai selalu diminta dari backend. */
 const CONTOH_FILE = {
     materi: {
         nama: 'Materi_Rapat.zip', ukuran: 2411724, asalTeks: 'dari chat grup kantor',
@@ -85,22 +84,7 @@ const CONTOH_FILE = {
             }
         },
         jawaban: { dugaan: 'Dokumen', asal: 'Pesan atau chat', desakan: ['Disuruh cepat dibuka'], sha: '' },
-        temuanTambahan: [],
-        reputasi: {
-            terdeteksi: true, dikenalResmi: false,
-            sumber: [
-                { nama: 'MalwareBazaar (abuse.ch)', hasil: 'Dikenal: file uji EICAR', status: 'bahaya' },
-                { nama: 'VirusTotal', hasil: '61 dari 66 mesin menandai', status: 'bahaya' },
-                { nama: 'CIRCL hashlookup', hasil: 'Tidak dikenal sebagai file resmi', status: 'belum' }
-            ]
-        },
-        pindai: {
-            terdeteksi: true, dihapus: true,
-            hasil: [
-                { nama: 'ClamAV', hasil: 'Eicar-Test-Signature', status: 'bahaya' },
-                { nama: 'YARA', hasil: '1 aturan cocok: program di dalam arsip', status: 'bahaya' }
-            ]
-        }
+        temuanTambahan: []
     },
     undangan: {
         nama: 'Undangan_Pernikahan.pdf', ukuran: 5347738, asalTeks: 'dari chat nomor baru',
@@ -122,16 +106,7 @@ const CONTOH_FILE = {
         temuanTambahan: [
             { nada: 'bahaya', teks: 'Aplikasinya minta izin membaca dan menerima SMS. Izin ini biasa dipakai buat mencuri kode OTP.' },
             { nada: 'bahaya', teks: 'Aplikasinya minta akses aksesibilitas, yang bisa dipakai buat mengendalikan layar HP.' }
-        ],
-        reputasi: {
-            terdeteksi: false, dikenalResmi: false,
-            sumber: [
-                { nama: 'MalwareBazaar (abuse.ch)', hasil: 'Tidak dikenal', status: 'belum' },
-                { nama: 'VirusTotal', hasil: 'Belum pernah dilaporkan', status: 'belum' },
-                { nama: 'CIRCL hashlookup', hasil: 'Tidak dikenal sebagai file resmi', status: 'belum' }
-            ]
-        },
-        pindai: { terdeteksi: false, dihapus: true, hasil: [{ nama: 'ClamAV dan YARA', hasil: 'Tidak terdeteksi', status: 'belum' }] }
+        ]
     },
     editvideo: {
         nama: 'Setup_EditVideo_Gratis.exe', ukuran: 82837504, asalTeks: 'dari situs resmi pembuatnya',
@@ -149,39 +124,8 @@ const CONTOH_FILE = {
             }
         },
         jawaban: { dugaan: 'Aplikasi', asal: 'Situs resmi pembuatnya', desakan: ['Nggak ada'], sha: '8ac3dd64f0e2b6a1c77d5e91a0b3f2c4d68e1a9b5c0f7d2e4a8b3c6d6b4c2416' },
-        temuanTambahan: [],
-        reputasi: {
-            terdeteksi: false, dikenalResmi: true,
-            sumber: [
-                { nama: 'MalwareBazaar (abuse.ch)', hasil: 'Tidak dikenal', status: 'belum' },
-                { nama: 'VirusTotal', hasil: '0 dari 70 mesin menandai', status: 'belum' },
-                { nama: 'CIRCL hashlookup', hasil: 'Dikenal sebagai file resmi EditVideo', status: 'aman' }
-            ]
-        },
-        pindai: { terdeteksi: false, dihapus: true, hasil: [{ nama: 'ClamAV dan YARA', hasil: 'Tidak terdeteksi', status: 'belum' }] }
+        temuanTambahan: []
     }
-};
-
-// CONTOH — menunggu backend item #20 dan #21: jawaban untuk file sungguhan
-const CONTOH_LANJUT_UMUM = {
-    reputasiFile: {
-        terdeteksi: false, dikenalResmi: false,
-        sumber: [
-            { nama: 'MalwareBazaar (abuse.ch)', hasil: 'Tidak dikenal', status: 'belum' },
-            { nama: 'VirusTotal', hasil: 'Belum pernah dilaporkan', status: 'belum' },
-            { nama: 'CIRCL hashlookup', hasil: 'Tidak dikenal sebagai file resmi', status: 'belum' }
-        ]
-    },
-    pindai: { terdeteksi: false, dihapus: true, hasil: [{ nama: 'ClamAV dan YARA', hasil: 'Tidak terdeteksi', status: 'belum' }] },
-    reputasiLink: {
-        dilaporkan: false, umurHari: null, umurKet: 'Umur tidak tersedia',
-        sumber: [
-            { nama: 'Daftar phishing (OpenPhish, URLhaus) di server FileMate', hasil: 'Tidak tercatat', status: 'belum' },
-            { nama: 'Google Safe Browsing (potongan hash URL)', hasil: 'Tidak ditandai', status: 'belum' },
-            { nama: 'Umur domain (RDAP)', hasil: 'Umur tidak tersedia', status: 'belum' }
-        ]
-    },
-    sandbox: { teks: 'Screenshot halaman tampil di sini setelah server tersedia.' }
 };
 
 // CONTOH — daftar merek menunggu data dari Rohit (TODO data)
@@ -224,16 +168,6 @@ const CONTOH_LINK = {
             detail: 'Domain mitranlaga.example · path /bayar-tagihan · HTTPS aktif · bagian ?id=8812 dan #email=andi dibuang sebelum dicek',
             penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko rendah bukan jaminan link pasti aman.'
         },
-        // CONTOH — menunggu backend item #20
-        reputasi: {
-            dilaporkan: true, umurHari: 3, umurKet: 'Didaftarkan 21 Desember 2026',
-            sumber: [
-                { nama: 'Daftar phishing (OpenPhish, URLhaus) di server FileMate', hasil: 'Tercatat sebagai phishing', status: 'bahaya' },
-                { nama: 'Google Safe Browsing (potongan hash URL)', hasil: 'Ditandai situs penipuan', status: 'bahaya' },
-                { nama: 'Umur domain (RDAP)', hasil: 'Terdaftar 3 hari lalu', status: 'bahaya' }
-            ]
-        },
-        sandbox: { teks: 'Halamannya meniru tagihan PT Mitra Niaga dan meminta nomor kartu serta kode OTP.' }
     },
     'editvideo.example': {
         link: 'https://editvideo.example/unduh',
@@ -269,16 +203,6 @@ const CONTOH_LINK = {
             detail: 'Domain editvideo.example · path /unduh · HTTPS aktif · nggak ada pengalihan',
             penutup: 'FileMate menilai dari tanda yang kelihatan. Risiko rendah bukan jaminan link pasti aman.'
         },
-        // CONTOH — menunggu backend item #20
-        reputasi: {
-            dilaporkan: false, umurHari: 4380, umurKet: 'Didaftarkan 2014',
-            sumber: [
-                { nama: 'Daftar phishing (OpenPhish, URLhaus) di server FileMate', hasil: 'Tidak tercatat', status: 'belum' },
-                { nama: 'Google Safe Browsing (potongan hash URL)', hasil: 'Tidak ditandai', status: 'belum' },
-                { nama: 'Umur domain (RDAP)', hasil: 'Terdaftar sejak 2014', status: 'aman' }
-            ]
-        },
-        sandbox: { teks: 'Halaman unduhan EditVideo dengan tombol Unduh dan kode SHA-256 resmi.' }
     }
 };
 
@@ -907,7 +831,6 @@ function tabelSumber(judulKolom, baris) {
 function renderPanelFile(c) {
     const e = escapeHTML;
     const a = c.analisis;
-    const contoh = c.contoh ? '' : ' <span class="tag-contoh">Contoh, menunggu server</span>';
     const kendala = c.kendala ? kotakKendala(c.kendala) : '';
     const bisaTahap3 = !!a.bagian && !c.pindai && !c.terlaluBesar;
     const kartuTahap2 = `
@@ -937,7 +860,7 @@ function renderPanelFile(c) {
 
     const rep = c.reputasi ? `
         <section class="blok-lanjut" aria-labelledby="judulReputasi">
-            <h3 class="judul-panel" id="judulReputasi">Tahap 2 · Cek reputasi${contoh}</h3>
+            <h3 class="judul-panel" id="judulReputasi">Tahap 2 · Cek reputasi</h3>
             ${tabelSumber('Basis data', c.reputasi.sumber)}
             ${c.reputasi.terdeteksi ? '' : '<p class="kotak-status warning"><strong>Tidak dikenal bukan berarti aman</strong>Artinya kode ini belum pernah tercatat. File penipuan yang baru dibuat sering belum masuk daftar.</p>'}
             <p class="cek-catatan">Yang dikirim: kode SHA-256 (${e(ringkasSha(c.sha))}). Isi file tetap di perangkatmu. Server FileMate nggak menyimpan kode ini.</p>
@@ -945,7 +868,7 @@ function renderPanelFile(c) {
 
     const pindai = c.pindai ? `
         <section class="blok-lanjut" aria-labelledby="judulPindai">
-            <h3 class="judul-panel" id="judulPindai">Tahap 3 · Pindai mendalam${contoh}</h3>
+            <h3 class="judul-panel" id="judulPindai">Tahap 3 · Pindai mendalam</h3>
             ${tabelSumber('Pemindai', c.pindai.hasil)}
             ${c.pindai.terdeteksi ? '' : `<p class="kotak-status warning"><strong>Tidak terdeteksi, bukan berarti aman</strong>Artinya belum dikenal. Malware baru bisa lolos dari antivirus mana pun.</p>
             <p class="cek-catatan">${e(alasanTetap(c))}</p>`}
@@ -1037,8 +960,7 @@ async function jalankanReputasiFile() {
     c.kendala = '';
     aturTahap('tahapFile', [1], 2);
     panel.innerHTML = '<h3 class="judul-panel">Tahap 2 · Cek reputasi</h3><div class="kotak-proses"></div>';
-    const contoh = c.contoh ? CONTOH_FILE[c.contoh].reputasi : CONTOH_LANJUT_UMUM.reputasiFile;
-    const jawab = await prosesDanTunggu(panel.querySelector('.kotak-proses'), 'reputasiFile', cekLanjut('reputasi-file', { sha256: c.sha }, contoh));
+    const jawab = await prosesDanTunggu(panel.querySelector('.kotak-proses'), 'reputasiFile', cekLanjut('reputasi-file', { sha256: c.sha }));
     if (cekFile !== c) return;
     if (!jawab.ok) c.kendala = 'reputasi';
     else { c.reputasi = jawab.data; hitungTahap1(c); }
@@ -1101,8 +1023,7 @@ async function jalankanPindai() {
         langkah: [`Mengirim ${namaKirim}`, 'Memindai dengan ClamAV', 'Mencocokkan aturan YARA', 'Menghapus dari server'],
         catatan: 'Biasanya selesai dalam beberapa detik.'
     };
-    const contoh = c.contoh ? CONTOH_FILE[c.contoh].pindai : CONTOH_LANJUT_UMUM.pindai;
-    const jawab = await prosesDanTunggu(panel.querySelector('.kotak-proses'), proses, cekLanjut('pindai', { bagian }, contoh));
+    const jawab = await prosesDanTunggu(panel.querySelector('.kotak-proses'), proses, cekLanjut('pindai', { bagian }));
     if (cekFile !== c) return;
     if (!jawab.ok) c.kendala = 'pindai';
     else c.pindai = jawab.data;
@@ -1340,7 +1261,6 @@ function lihatHasilLink(e) {
 
 function renderPanelLink(c) {
     const e = escapeHTML;
-    const contoh = c.contoh ? '' : ' <span class="tag-contoh">Contoh, menunggu server</span>';
     const kendala = c.kendala ? kotakKendala(c.kendala) : '';
     const kartuSandbox = `
         <div class="kartu-lanjut">
@@ -1363,14 +1283,14 @@ function renderPanelLink(c) {
     }
     const sandbox = c.sandbox ? `
         <section class="blok-lanjut" aria-labelledby="judulSandbox">
-            <h3 class="judul-panel" id="judulSandbox">Tahap 3 · Hasil sandbox${contoh}</h3>
+            <h3 class="judul-panel" id="judulSandbox">Tahap 3 · Hasil sandbox</h3>
             <p class="kotak-status ${c.contoh === 'mitranlaga.example' ? 'danger' : 'warning'}"><strong>Screenshot halaman</strong>${e(c.sandbox.teks)}</p>
             <p class="cek-catatan">Dibuka di urlscan.io mode unlisted. Server FileMate nggak membuka link-nya.</p>
         </section>` : '';
     return `
         ${kendala}
         <section class="blok-lanjut" aria-labelledby="judulReputasiLink">
-            <h3 class="judul-panel" id="judulReputasiLink">Tahap 2 · Cek reputasi${contoh}</h3>
+            <h3 class="judul-panel" id="judulReputasiLink">Tahap 2 · Cek reputasi</h3>
             ${tabelSumber('Sumber', c.reputasi.sumber)}
             ${c.reputasi.dilaporkan ? '' : '<p class="kotak-status warning"><strong>Tidak tercatat bukan berarti aman</strong>Link penipuan yang baru dibuat biasanya belum masuk daftar laporan.</p>'}
             <p class="cek-catatan">Yang dikirim: ${e(c.r.tampil)}. Query string dibuang sebelum dicek.</p>
@@ -1403,8 +1323,7 @@ async function jalankanReputasiLink() {
     c.kendala = '';
     aturTahap('tahapLink', [1], 2);
     panel.innerHTML = '<h3 class="judul-panel">Tahap 2 · Cek reputasi</h3><div class="kotak-proses"></div>';
-    const contoh = c.contoh ? CONTOH_LINK[c.contoh].reputasi : CONTOH_LANJUT_UMUM.reputasiLink;
-    const jawab = await prosesDanTunggu(panel.querySelector('.kotak-proses'), 'reputasiLink', cekLanjut('reputasi-link', { host: c.r.host, path: c.r.path }, contoh));
+    const jawab = await prosesDanTunggu(panel.querySelector('.kotak-proses'), 'reputasiLink', cekLanjut('reputasi-link', { host: c.r.host, path: c.r.path }));
     if (cekLink !== c) return;
     if (!jawab.ok) c.kendala = 'reputasi';
     else c.reputasi = jawab.data;
@@ -1418,10 +1337,9 @@ async function jalankanSandbox() {
     const wadah = document.createElement('div');
     wadah.className = 'kotak-proses';
     panel.querySelector('.daftar-lanjut').replaceWith(wadah);
-    const contoh = c.contoh ? CONTOH_LINK[c.contoh].sandbox : CONTOH_LANJUT_UMUM.sandbox;
-    const jawab = await prosesDanTunggu(wadah, 'sandbox', cekLanjut('sandbox', { host: c.r.host, path: c.r.path }, contoh));
+    const jawab = await prosesDanTunggu(wadah, 'sandbox', cekLanjut('sandbox', { host: c.r.host, path: c.r.path }));
     if (cekLink !== c) return;
-    if (!jawab.ok) c.kendala = 'reputasi';
+    if (!jawab.ok) c.kendala = 'sandbox';
     else c.sandbox = jawab.data;
     perbaruiPanelLink(jawab.ok ? 'judulSandbox' : 'panelLanjutLink');
 }

@@ -212,6 +212,10 @@
                 "diKontak": "Tersimpan di kontak",
                 "mengirimFile": "Mengirim file",
                 "memanggil": "Memanggil",
+                "rinaTanya": [
+                    "Undangannya udah kamu lihat?",
+                    "Kalau belum sempat, acaranya Sabtu jam 10 di Gedung Serbaguna ya"
+                ],
                 "tutupTelepon": "Tutup",
                 "infoKontak": "Info kontak",
                 "infoFile": "Info file",
@@ -324,6 +328,7 @@
                     "nanti": "Nanti aja"
                 },
                 "pencarian": {
+                    "alamat": "cari.example",
                     "saran": [
                         "aplikasi edit video gratis",
                         "aplikasi edit video full version",
@@ -437,7 +442,7 @@
                         },
                         {
                             "nama": "EditVideo Pro",
-                            "harga": "Rp99.000 per bulan",
+                            "harga": "Rp99 rb/bulan",
                             "ket": "Tanpa tanda air, ditambah efek dan musik latar.",
                             "file": "Setup_EditVideo_Pro.exe",
                             "ukuran": "84 MB",
