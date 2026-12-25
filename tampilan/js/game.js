@@ -1,19 +1,4 @@
-/* =========================================================
-   GAME.JS — Alur Lab Simulasi: nama (S0), prolog, peta, workspace, hasil
-
-   Kunci jawaban & skor HANYA ada di server (/api/session/*):
-     GET  /api/session/next-participant -> pratinjau nomor peserta di form nama
-     POST /api/session/start            -> 3 skenario TANPA kunci jawaban + nomor peserta
-     POST /api/session/<sid>/cancel     -> keluar sebelum selesai: nomor peserta dilepas
-     POST /api/session/<sid>/inspect    -> bukti X-Ray 1 file (setelah diperiksa)
-     POST /api/session/<sid>/report     -> laporan file tanpa menetapkan keputusan
-     POST /api/session/<sid>/leave      -> menutup workspace aktif; file tanpa keputusan tetap netral
-     POST /api/session/<sid>/decide     -> benar/salah, skor terbaru, ending kasus
-     POST /api/session/<sid>/hint       -> teks hint (penalti dihitung server)
-     POST /api/session/<sid>/finish     -> skor akhir (dibaca result.js)
-   Browser hanya menampilkan hasil dari server.
-   Teks umum dimuat dari endpoint baca-saja sebelum simulasi ditampilkan.
-   ========================================================= */
+// Alur simulasi; kunci jawaban dan skor hanya di server, browser cuma menampilkan.
 
 let sessionId = null;
 let sessionScenarios = {};
@@ -37,10 +22,8 @@ function maskAgentName(raw) {
         : `${clean.toUpperCase()}****`;
 }
 
-// =========================================================
-// KONEKSI KE SERVER SESI SIMULASI
-// =========================================================
-/** POST ke /api/session/<sid>/<aksi>. Mengembalikan data, atau null jika gagal (pesan sudah ditampilkan). */
+// Koneksi ke server sesi
+// Null kalau gagal; pesan errornya sudah ditampilkan di sini.
 async function sessionRequest(aksi, data = {}) {
     const hasil = await apiKirimJSON(`/api/session/${encodeURIComponent(sessionId)}/${aksi}`, data);
     if (hasil.ok) return hasil.body.data;
@@ -70,7 +53,7 @@ function showSessionExpired(pesan) {
     document.getElementById('modalBackdrop').classList.add('open');
 }
 
-/** Mencegah klik ganda selama menunggu jawaban server. */
+// Mencegah klik ganda selama menunggu jawaban server.
 async function withGameLock(fn) {
     if (gameRequestBusy) return;
     gameRequestBusy = true;
@@ -89,21 +72,19 @@ function startSessionTimer() {
     sessionTimerInterval = setInterval(() => { secondsElapsed++; }, 1000);
 }
 
-// =========================================================
 // PANGGUNG: layar aktif, HUD, dialog
-// =========================================================
 function gantiLayar(nama) {
     document.getElementById('sim').dataset.layar = nama;
 }
 
-/** Warna perpanjangan di luar safe area 16:9 (aturan [data-latar] di peta.css). */
+// Warna perpanjangan di luar safe area 16:9 (aturan [data-latar] di peta.css).
 function aturLatar(nama) {
     document.getElementById('sim').dataset.latar = nama;
 }
 
 const gerakDikurangi = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Dipanggil peta.js; workspace tetap boleh menimpa #wsWaktu dengan jam dari skenario. */
+// Dipanggil peta.js; workspace tetap boleh menimpa #wsWaktu dengan jam dari skenario.
 function aturHud(tempat) {
     aturJamHud(tempat.waktu);
     document.getElementById('hudTempat').textContent = tempat.nama;
@@ -111,7 +92,7 @@ function aturHud(tempat) {
         `<li${i === tempat.bagian ? ' aria-current="step"' : ''}>${escapeHTML(h)}</li>`).join('');
 }
 
-/** Angka jam yang berubah bergulir masuk; panjang teks berbeda atau gerak dikurangi langsung diganti. */
+// Panjang teks berbeda atau gerak dikurangi: angka langsung diganti tanpa bergulir.
 function aturJamHud(teks) {
     const el = document.getElementById('wsWaktu');
     const lama = el.textContent;
@@ -120,7 +101,7 @@ function aturJamHud(teks) {
     el.innerHTML = [...teks].map((c, i) => c === lama[i] ? escapeHTML(c) : `<span class="jam-ganti">${escapeHTML(c)}</span>`).join('');
 }
 
-/** Dialog di atas panggung. Hasilnya true kalau pemain memilih tombol "ya". */
+// Hasilnya true kalau pemain memilih tombol "ya".
 function tanyaDialog({ judul, teks, batal, ya }) {
     const latar = document.getElementById('dialogKeluar');
     const asal = document.activeElement;
@@ -161,9 +142,7 @@ async function bukaKeluarSimulasi() {
     }
 }
 
-// =========================================================
-// S0: NAMA PANGGILAN
-// =========================================================
+// S0: nama panggilan
 function tampilkanLayarNama() {
     const t = teksUmum.nama;
     const isi = (id, teks) => { document.getElementById(id).textContent = teks; };
@@ -186,7 +165,7 @@ function tampilkanLayarNama() {
     setTimeout(() => inp.focus(), 60);
 }
 
-/** Pratinjau nomor peserta; nomor baru benar-benar dipesan saat klik Mulai. */
+// Pratinjau nomor peserta; nomor baru benar-benar dipesan saat klik Mulai.
 async function loadNextParticipantCode() {
     const el = document.getElementById('nextParticipantCode');
     if (!el) return;
@@ -196,7 +175,7 @@ async function loadNextParticipantCode() {
     updateLiveMaskedPreview(document.getElementById('startAgentInput').value);
 }
 
-/** Pemain keluar/refresh/tutup tab sebelum selesai -> nomor pesertanya dilepas di server. */
+// Keluar, refresh, atau tutup tab sebelum selesai: nomor peserta dilepas di server.
 function cancelActiveSession() {
     if (!sessionId || sessionFinished) return;
     const sid = sessionId;
@@ -208,7 +187,7 @@ function cancelActiveSession() {
 
 let kodePesertaBerikut = '–';
 
-/** Pratinjau berisi "—" dan tombol Mulai nonaktif selama kolom nama kosong. */
+// Pratinjau berisi "—" dan tombol Mulai nonaktif selama kolom nama kosong.
 function updateLiveMaskedPreview(val) {
     const ada = (val || '').trim() !== '';
     document.getElementById('liveMaskedPreview').textContent = ada ? maskAgentName(val) : '—';
@@ -299,9 +278,7 @@ function showParticipantLimitPopup(pesan) {
     document.getElementById('modalBackdrop').classList.add('open');
 }
 
-// =========================================================
-// PROLOG P1–P6
-// =========================================================
+// Prolog P1–P6
 const PROLOG_JEDA = 1400;
 const PROLOG_KETIK = 35;
 const PROLOG_JEMBATAN = 1700;
@@ -313,7 +290,7 @@ function bunyiBerhenti(nama) { if (window.Suara) window.Suara.berhenti(nama); }
 function adeganProlog(a) {
     const aset = '../tampilan/aset/peta/';
     const klik = a.lanjut === 'klik' ? `<span class="prolog-klik" aria-hidden="true">${escapeHTML(teksUmum.prologKlik)}</span>` : '';
-    // Teks utuh untuk pembaca layar; huruf yang belum diketik tetap memakan tempat supaya kotak tidak melebar-lebar
+    // Teks utuh untuk pembaca layar; huruf yang belum diketik tetap memakan tempat agar kotak tidak melebar
     const isiNarasi = a.ketik === false
         ? `<span>${escapeHTML(a.narasi || '')}</span>`
         : `<span class="ws-suara">${escapeHTML(a.narasi || '')}</span><span aria-hidden="true"><span class="ketik-isi"></span><span class="ketik-sisa">${escapeHTML(a.narasi || '')}</span></span>`;
@@ -475,9 +452,7 @@ function mulaiProlog(selesai) {
     tampil(adegan[0]);
 }
 
-// =========================================================
-// M0: MINTA HP DIPUTAR
-// =========================================================
+// M0: minta HP diputar
 function initLayarPutar() {
     const t = teksUmum.putar;
     document.getElementById('putarJudul').textContent = t.judul;
@@ -551,7 +526,7 @@ function switchScenario(num) {
     Peta.tampilkan(c, num, semua, () => ws.mulai(c, num, semua.length));
 }
 
-/** Layar antara saat bagian hari berganti; tempat baru disiapkan di belakangnya saat layar tertutup penuh. */
+// Tempat baru disiapkan di belakang layar antara selagi layarnya tertutup penuh.
 function transisiHari(dari, ke, ganti) {
     const tujuan = TAMPILAN_UI.tempat[ke.workspace.jenis];
     const el = document.createElement('div');
@@ -567,7 +542,7 @@ function transisiHari(dari, ke, ganti) {
     setTimeout(() => el.remove(), gerakDikurangi() ? 900 : 1500);
 }
 
-/** Pemain wajib mengisi nama (= sesi dibuat di server) sebelum bisa berinteraksi. */
+// Mengisi nama = membuat sesi di server, jadi wajib sebelum bisa berinteraksi.
 function ensureSessionStarted() {
     if (sessionId) return true;
     tampilkanLayarNama();
@@ -597,14 +572,14 @@ function showHint() {
     });
 }
 
-/** Skor selalu berasal dari server (current_score), browser hanya menampilkan. */
+// Skor selalu berasal dari server (current_score), browser hanya menampilkan.
 function setScore(nilai) {
     currentScore = Math.max(0, Number(nilai) || 0);
     const elWs = document.getElementById('wsSkor');
     if (elWs) elWs.textContent = `Skor ${currentScore}`;
 }
 
-/** Penutup kasus gaya Figma (Kpen/Hpen/Rpen), tampil di atas adegan dalam wadah. */
+// Penutup kasus (Kpen/Hpen/Rpen) tampil di atas adegan.
 function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, filemate, lanjut }) {
     const t = teksUmum.penutupHari;
     const baris = Object.keys(NAMA_TANDA).map(nama => {

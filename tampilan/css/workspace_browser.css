@@ -1,5 +1,4 @@
-/* Laptop di kamar (frame Figma Rz1–Rz7d, Ra, Rout); catatan, overlay, dan toast memakai .kz-* dari workspace_email.css.
-   --u = 1px frame 960x540 untuk letak; --p = 1px layar laptop selebar 600 untuk isi layar */
+/* Laptop di kamar: --u = 1px frame 960x540, --p = 1px layar laptop 600; .kz-* dari workspace_email.css */
 
 /* Latar: adegan peta Kamar diperbesar seperti Rz2 */
 .rz-dunia {

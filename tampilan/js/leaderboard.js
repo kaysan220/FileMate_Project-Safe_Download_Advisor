@@ -1,9 +1,4 @@
-/* =========================================================
-   LEADERBOARD.JS — Tabel papan peringkat di Beranda
-   Data HANYA dari server (GET /api/leaderboard). Tidak ada salinan di
-   localStorage, jadi semua pengunjung melihat papan peringkat yang sama.
-   Menampilkan 15 skor terbesar dengan nama peserta-001, peserta-002, dst.
-   ========================================================= */
+// Data hanya dari server supaya semua pengunjung melihat papan peringkat yang sama.
 
 const LEADERBOARD_LIMIT = 15; // sama dengan LIMIT_LEADERBOARD di backend/app/leaderboard/repository.py
 

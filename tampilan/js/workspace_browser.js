@@ -1,17 +1,4 @@
-/* =========================================================
-   WORKSPACE_BROWSER.JS — Laptop di kamar (frame Figma Rz1–Rz7d, Ra, Rout, Rpen)
-   Dipanggil switchScenario() di game.js lewat Peta, kalau workspace.jenis === 'browser'.
-   Kunci jawaban tetap di server:
-     /inspect "properti" -> fakta file (termasuk kode), dihitung sebagai cek jenis
-     /inspect "sumber"   -> asal unduhan, dikirim bersama Properti
-     /inspect "hash"     -> dari Bandingkan dengan kode resmi atau Terminal, dihitung sebagai cek checksum
-     /decide             -> dari Jalankan, Hapus, dan Langganan
-   Langganan hanya menghapus pemasang yang diunduh dari luar situs aplikasinya.
-   UI umum dari tampilan_config.js; teks dan isi kasus dari skenario server.
-   Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog, aturLatar,
-   tampilkanPenutupHari. Dari peta.js: Peta.adegan, Peta.temuan.
-   Gaya catatan, overlay, toast, dan adegan keluar memakai kelas .kz-* dari workspace_email.css.
-   ========================================================= */
+// Laptop di kamar; Properti dihitung cek jenis, Bandingkan kode dihitung cek checksum.
 const WorkspaceBrowser = (() => {
     let k = null;        // keadaan kasus yang sedang dimainkan
     let nomorMain = 0;   // pewaktu dari kasus lama diabaikan
@@ -32,7 +19,7 @@ const WorkspaceBrowser = (() => {
     const domain = alamat => alamat.split('/')[0];
     const domainResmi = () => domain(k.w.situs.alamat);
     const versiResmi = f => k.w.situs.versi.find(v => v.file === f.shownName);
-    // Asal unduhan disembunyikan server sampai dicek, jadi pemasang Pro dikenali dari versi berbayar di situs
+    // Asal unduhan disembunyikan sampai dicek, jadi pemasang Pro dikenali dari versi berbayar di situs
     const versiBerbayar = () => k.w.situs.versi.find(v => !/gratis/i.test(v.harga)) || k.w.situs.versi[k.w.situs.versi.length - 1];
     const fileLuar = () => k.kasus.files.find(f => f.shownName === (versiBerbayar() || {}).file);
     const tombol = (aksi, teks, kelas = '', id = '') =>
@@ -53,9 +40,7 @@ const WorkspaceBrowser = (() => {
         if (b && !b.disabled) b.focus({ preventScroll: true });
     };
 
-    // ---------------------------------------------------------
     // Mulai kasus
-    // ---------------------------------------------------------
     function mulai(kasus, nomor, total) {
         nomorMain++;
         k = {
@@ -105,9 +90,7 @@ const WorkspaceBrowser = (() => {
         gambar();
     }
 
-    // ---------------------------------------------------------
     // Menggambar layar laptop
-    // ---------------------------------------------------------
     function gambar() {
         const ingat = kunciFokus();
         el('rzTaskbar').innerHTML = APP.map(a => `<button type="button" data-aksi="app" data-id="${a}"
@@ -157,7 +140,7 @@ const WorkspaceBrowser = (() => {
         </div>`;
     }
 
-    // ---------- Browser ----------
+    // Browser
     function gambarBrowser() {
         const h = k.halaman;
         const v = k.w.video;
@@ -273,7 +256,7 @@ const WorkspaceBrowser = (() => {
         </div>`;
     }
 
-    // ---------- Download ----------
+    // Download
     function gambarDownload() {
         const d = k.w.download;
         const baris = k.w.unduhan.map(u => {
@@ -315,7 +298,7 @@ const WorkspaceBrowser = (() => {
         </div>`;
     }
 
-    // ---------- Overlay di dalam layar laptop ----------
+    // Overlay di dalam layar laptop
     // Menu ditutup dulu supaya fokus kembali ke baris file saat overlay ditutup
     function tutupMenu(f) {
         k.menu = null;
@@ -353,9 +336,7 @@ const WorkspaceBrowser = (() => {
         ini.remove();
     }
 
-    // ---------------------------------------------------------
     // Server: pemeriksaan dan keputusan
-    // ---------------------------------------------------------
     async function periksa(idFile, alat) {
         const data = await sessionRequest('inspect', { file_id: idFile, tool: alat });
         if (data) file(idFile).inspected = true;
@@ -437,9 +418,7 @@ const WorkspaceBrowser = (() => {
         fokus('.rz-kembali');
     }
 
-    // ---------------------------------------------------------
     // Tutup laptop, lampu dimatikan, penutup
-    // ---------------------------------------------------------
     async function tutupLaptop() {
         const belum = k.kasus.files.filter(f => !f.status);
         if (belum.length) {
@@ -483,9 +462,7 @@ const WorkspaceBrowser = (() => {
         });
     }
 
-    // ---------------------------------------------------------
     // Semua tombol lewat sini
-    // ---------------------------------------------------------
     const aksi = {
         app(id) {
             if (!APP.includes(id) || id === 'file' || k.akibat) return;

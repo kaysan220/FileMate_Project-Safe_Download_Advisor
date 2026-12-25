@@ -1,16 +1,13 @@
-/* =========================================================
-   API.JS — Wrapper Fetch ke Backend Python Flask
-   ========================================================= */
+// Pembungkus fetch ke backend Flask.
 
-// Key lama dari versi yang menyimpan leaderboard, masukan & hasil game di browser.
-// Data itu sekarang HANYA ada di server, jadi salinan lama dibersihkan.
+// Key lama dari versi yang menyimpan data di browser; datanya sekarang hanya di server.
 try {
     ['filemate_leaderboard', 'filemate_feedbacks', 'filemate_final_score', 'filemate_seconds',
      'filemate_mistakes', 'filemate_history', 'filemate_session_saved']
         .forEach(k => localStorage.removeItem(k));
 } catch (e) { /* abaikan (mode privat / storage diblokir) */ }
 
-/** GET JSON dengan status/error untuk layar yang perlu membedakan API dari koneksi. */
+// Untuk layar yang perlu membedakan error API dari error koneksi.
 async function apiFetchJSONDetailed(url, options = {}) {
     try {
         const res = await fetch(url, {
@@ -29,13 +26,13 @@ async function apiFetchJSONDetailed(url, options = {}) {
     }
 }
 
-/** GET sederhana: mengembalikan JSON, atau null jika gagal. */
+// Null kalau gagal.
 async function apiFetchJSON(url, options = {}) {
     const hasil = await apiFetchJSONDetailed(url, options);
     return hasil.ok ? hasil.body : null;
 }
 
-/** Kirim JSON dan kembalikan status serta body respons. */
+// Status ikut dikembalikan supaya pemanggil bisa membedakan 4xx.
 async function apiKirimJSON(url, data, requestOptions = {}) {
     try {
         const fetchOptions = {
@@ -69,7 +66,7 @@ const ENDPOINT_CEK = {
     'sandbox': '/api/cek/sandbox'
 };
 
-/** Satu pintu ke tahap 2/3. Hasil hanya berasal dari respons backend. */
+// Satu pintu ke tahap 2/3; hasil hanya berasal dari respons backend.
 async function cekLanjut(jenis, data) {
     const endpoint = ENDPOINT_CEK[jenis];
     if (!endpoint) return { ok: false, errorCode: 'unsupported_endpoint' };

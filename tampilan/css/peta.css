@@ -1,9 +1,8 @@
-/* Panggung simulasi layar penuh (play.html): S0, prolog, peta, workspace.
-   Area main (safe area) tetap 16:9 di tengah; --u = 1px frame Figma 960 x 540. */
+/* Panggung play.html; safe area tetap 16:9, --u = 1px frame Figma 960 x 540 */
 .halaman-sim { overflow: hidden; background: var(--bg-hover); }
 
 .sim {
-    /* Di layar pendek HUD minimal 44px lebih tinggi dari proporsi Figma; panggung turun sebesar selisihnya */
+    /* Layar pendek: HUD minimal 44px lebih tinggi dari Figma, panggung turun sebesar selisihnya */
     --geser: max(0px, calc((540px - 100dvh) * 0.0887));
     --sw: min(100vw, calc((100dvh - var(--geser)) * 16 / 9));
     --sh: calc(var(--sw) * 9 / 16);
@@ -29,7 +28,7 @@
     background: var(--bg-hover);
 }
 
-/* Sisa layar di luar safe area: warna tepi adegan ditarik keluar; tiap jalur +2px (hanya kalau ada celah) supaya celah subpiksel di tepi panggung tertutup */
+/* Warna tepi adegan ditarik keluar safe area; +2px per jalur (kalau ada celah) menutup celah subpiksel */
 .sim-latar { position: absolute; inset: 0; background: var(--bg-hover); }
 .sim-latar::after {
     content: "";
