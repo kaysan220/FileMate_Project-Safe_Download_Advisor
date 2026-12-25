@@ -47,7 +47,9 @@ async function renderHomeLeaderboard() {
             </tr>
         `;
     }).join('');
-    if (catatan) catatan.textContent = `Menampilkan ${baris.length} dari ${LEADERBOARD_LIMIT}`;
+    if (catatan) catatan.textContent = baris.length < LEADERBOARD_LIMIT
+        ? `Menampilkan ${baris.length} skor`
+        : `Menampilkan ${baris.length} dari ${LEADERBOARD_LIMIT}`;
 }
 
 document.addEventListener('DOMContentLoaded', () => {
