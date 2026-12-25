@@ -1,19 +1,19 @@
 // Efek suara simulasi. Sumber dan lisensi tiap file dicatat di CREDITS.md.
 const Suara = (() => {
     const FOLDER = '../tampilan/aset/suara/';
-    // Isi nama file setelah filenya ada di tampilan/aset/suara/; nama kosong dilewati supaya tidak ada 404 di console
+    // Nama file di tampilan/aset/suara/; nama kosong dilewati supaya tidak ada 404 di console
     const FILE_SUARA = {
-        alarm: '',          // contoh: 'alarm.mp3'
-        getar: '',
-        'notif-email': '',
-        'notif-chat': '',
-        ketuk: '',
-        kertas: '',
-        masuk: '',
-        keluar: '',
-        hapus: '',
-        'nada-rendah': '',
-        ting: ''
+        alarm: 'alarm.mp3',
+        getar: 'getar.mp3',
+        'notif-email': 'notif-email.mp3',
+        'notif-chat': 'notif-chat.mp3',
+        ketuk: 'ketuk.mp3',
+        kertas: 'kertas.mp3',
+        masuk: 'masuk.mp3',
+        keluar: 'keluar.mp3',
+        hapus: 'hapus.mp3',
+        'nada-rendah': 'nada-rendah.mp3',
+        ting: 'ting.mp3'
     };
     const VOLUME = 0.4;
     const KUNCI = 'filemate_suara';

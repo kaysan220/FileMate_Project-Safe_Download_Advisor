@@ -21,18 +21,22 @@ Catatan: strip kiri `kantor_wide.png` dan `halte_wide.png` sudah disesuaikan war
 
 ## Suara
 
-Suara hanya dipakai di simulasi. Taruh file di `tampilan/aset/suara/`, lalu isi namanya di `FILE_SUARA` di `tampilan/js/suara.js`. Usahakan tiap file di bawah ±50 KB. Kolom sumber, pembuat, dan lisensi diisi setelah filenya dipilih.
+Suara hanya dipakai di simulasi. Filenya ada di `tampilan/aset/suara/` dan namanya didaftarkan di `FILE_SUARA` di `tampilan/js/suara.js`.
 
-| Dipakai untuk | Nama file | Durasi saran | Sumber | Pembuat / penerbit | Lisensi |
+| Dipakai untuk | Nama file | Durasi | Sumber | Pembuat / penerbit | Lisensi |
 |---|---|---|---|---|---|
-| Alarm pagi di prolog, diulang sampai Matikan | `alarm.mp3` | 1–2 detik, bisa disambung | | | |
-| HP bergetar di prolog | `getar.mp3` | < 1 detik | | | |
-| Email masuk | `notif-email.mp3` | < 1 detik | | | |
-| Pesan chat masuk (beda dari email) | `notif-chat.mp3` | < 1 detik | | | |
-| Mengetuk benda di peta | `ketuk.mp3` | < 0,3 detik | | | |
-| Membuka notes, amplop, atau poster | `kertas.mp3` | < 0,5 detik | | | |
-| Mendekat ke HP atau laptop (whoosh pelan) | `masuk.mp3` | < 0,5 detik | | | |
-| Kembali dari HP atau laptop (whoosh pelan) | `keluar.mp3` | < 0,5 detik | | | |
-| File dihapus | `hapus.mp3` | < 0,5 detik | | | |
-| Membuka file jebakan: nada pendek dan rendah, bukan sirene | `nada-rendah.mp3` | < 1 detik | | | |
-| Kartu penutup dan layar hari selesai (ting lembut) | `ting.mp3` | < 1 detik | | | |
+| Alarm pagi, diulang sampai Matikan | `alarm.mp3` | 1,2 detik | https://github.com/aosp-mirror/platform_frameworks_base (`data/sounds/Alarm_Beep_03.ogg`) | Android Open Source Project | Apache 2.0 |
+| HP bergetar di prolog | `getar.mp3` | 0,8 detik | Dibuat sendiri dengan kode (sintesis nada) | Tim FileMate | Karya sendiri |
+| Email masuk | `notif-email.mp3` | 1,0 detik | https://github.com/aosp-mirror/platform_frameworks_base (`data/sounds/notifications/material/ogg/Ceres.ogg`) | Android Open Source Project | Apache 2.0 |
+| Pesan chat masuk | `notif-chat.mp3` | 1,1 detik | https://github.com/aosp-mirror/platform_frameworks_base (`data/sounds/notifications/material/ogg/Tethys.ogg`) | Android Open Source Project | Apache 2.0 |
+| Mengetuk benda di peta | `ketuk.mp3` | 0,3 detik | https://kenney.nl/assets/impact-sounds (`impactWood_light_001.mp3`) | Kenney (kenney.nl) | CC0 1.0 (Public Domain) |
+| Membuka notes, amplop, atau poster | `kertas.mp3` | 0,5 detik | https://kenney.nl/assets/rpg-audio (`bookFlip2.mp3`) | Kenney (kenney.nl) | CC0 1.0 (Public Domain) |
+| Mendekat ke HP atau laptop | `masuk.mp3` | 0,4 detik | https://kenney.nl/assets/interface-sounds (`maximize_006.wav`) | Kenney (kenney.nl) | CC0 1.0 (Public Domain) |
+| Kembali dari HP atau laptop | `keluar.mp3` | 0,4 detik | https://kenney.nl/assets/interface-sounds (`minimize_006.wav`) | Kenney (kenney.nl) | CC0 1.0 (Public Domain) |
+| File dihapus | `hapus.mp3` | 0,2 detik | https://github.com/aosp-mirror/platform_frameworks_base (`data/sounds/effects/ogg/KeypressDelete.ogg`) | Android Open Source Project | Apache 2.0 |
+| File jebakan dibuka | `nada-rendah.mp3` | 0,9 detik | https://github.com/aosp-mirror/platform_frameworks_base (`data/sounds/effects/ogg/NFCFailure.ogg`) | Android Open Source Project | Apache 2.0 |
+| Kartu penutup dan hari selesai | `ting.mp3` | 1,1 detik | https://people.freedesktop.org/~mccann/dist/ (`complete.oga`) | Dr. Richard Boulanger dkk., lewat sound-theme-freedesktop | CC BY 3.0 |
+
+Perubahan yang kami buat: suara dipotong, volumenya disamakan, lalu diubah ke MP3 mono.
+
+Lisensi: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), dan [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) (salinannya di `tampilan/aset/suara/LISENSI-Android.txt`).
