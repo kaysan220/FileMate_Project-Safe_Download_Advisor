@@ -862,8 +862,8 @@ function renderPanelFile(c) {
         <section class="blok-lanjut" aria-labelledby="judulReputasi">
             <h3 class="judul-panel" id="judulReputasi">Tahap 2 · Cek reputasi</h3>
             ${tabelSumber('Basis data', c.reputasi.sumber)}
-            ${c.reputasi.terdeteksi ? '' : '<p class="kotak-status warning"><strong>Tidak dikenal bukan berarti aman</strong>Artinya kode ini belum pernah tercatat. File penipuan yang baru dibuat sering belum masuk daftar.</p>'}
-            <p class="cek-catatan">Yang dikirim: kode SHA-256 (${e(ringkasSha(c.sha))}). Isi file tetap di perangkatmu. Server FileMate nggak menyimpan kode ini.</p>
+            ${c.reputasi.terdeteksi ? '' : '<p class="kotak-status warning"><strong>Belum terdeteksi bukan berarti aman</strong>Kode ini belum tercatat, atau baru sedikit mesin yang menandainya. File penipuan yang baru dibuat sering belum masuk daftar.</p>'}
+            <p class="cek-catatan">Yang dikirim: kode SHA-256 (${e(ringkasSha(c.sha))}). Isi file tetap di perangkatmu. Server FileMate cuma menyimpan kode ini sementara.</p>
         </section>` : '';
 
     const pindai = c.pindai ? `
