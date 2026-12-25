@@ -27,7 +27,15 @@ from backend.app.common import kiriman, waktu  # noqa: E402
 from backend.app.common.sanitize import sanitasi_teks_csv, sensor_nama  # noqa: E402
 from backend.app.feedback import repository as feedback_repo  # noqa: E402
 from backend.app.leaderboard import repository as skor_repo  # noqa: E402
-from backend.app.scoring.calculator import kategori_risiko, kategori_risiko_file, nilai, nilai_risiko_file  # noqa: E402
+from backend.app.scoring.calculator import (
+    BOBOT_ATURAN,
+    COCOK,
+    URUTAN_ATURAN,
+    kategori_risiko,
+    kategori_risiko_file,
+    nilai,
+    nilai_risiko_file,
+)  # noqa: E402
 from backend.app.simulation import linux_utils, service  # noqa: E402
 
 SKENARIO_JSON = os.path.join(ROOT, "data", "skenario.json")
@@ -62,9 +70,10 @@ class _DasarServer(unittest.TestCase):
     def putuskan_semua_file(self, sid, scenarios):
         for skenario in scenarios:
             for file in skenario["files"]:
+                action = "delete" if service._sesi[sid]["file"][file["id"]]["isMalware"] else "open"
                 r = self.client.post(
                     f"/api/session/{sid}/decide",
-                    json={"file_id": file["id"], "action": "open"},
+                    json={"file_id": file["id"], "action": action},
                 )
                 self.assertEqual(r.status_code, 200)
 
@@ -102,6 +111,13 @@ class TesKontrakFrontend(_DasarServer):
 
     def sesi(self, sid, aksi, body=None):
         return self.client.post(f"/api/session/{sid}/{aksi}", json=body or {})
+
+    def putuskan_kasus_dengan_benar(self, sid, sken):
+        state = service._sesi[sid]
+        for file in sken["files"]:
+            aksi = "delete" if state["file"][file["id"]]["isMalware"] else "open"
+            respons = self.sesi(sid, "decide", {"file_id": file["id"], "action": aksi})
+            self.assertEqual(respons.status_code, 200)
 
     # Endpoint lama.
     def test_endpoint_lama_sudah_dihapus(self):
@@ -440,6 +456,12 @@ class TesKontrakFrontend(_DasarServer):
             data_ditinggalkan["signs"],
             service._temuan_skenario(service._sesi[sid], service._sesi[sid]["skenario"][sken["id"]])[0]["signs"],
         )
+        self.assertEqual(data_ditinggalkan["interrupted_files"], 0)
+        self.assertEqual(data_ditinggalkan["undecided_files"], len(sken["files"]))
+        for field in ("ending_type", "ending", "lesson_title", "lesson_body", "real_life_tip",
+                      "signs", "real_case", "filemate"):
+            self.assertIn(field, data_ditinggalkan)
+        self.assertEqual(data_ditinggalkan["ending_type"], "good")
         self.assertEqual(self.sesi(sid, "leave", {"scenario_id": "tidak-ada"}).status_code, 404)
         self.assertEqual(self.sesi(sid, "decide", {"file_id": file_id, "action": "open"}).status_code, 409)
         self.assertEqual(self.sesi(sid, "inspect", {"file_id": file_id, "tool": "sumber"}).status_code, 409)
@@ -450,6 +472,119 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual((hasil["score"], hasil["malware_opened"], hasil["false_alarm"]), (100, 0, 0))
         self.assertEqual(hasil["history"], [])
         self.assertEqual(sum(s["undecided_files"] for s in hasil["scenarios"]), jumlah_file)
+
+    def test_jebakan_memutus_kasus_dan_sisa_tidak_menghalangi_simpan(self):
+        self.assertEqual(os.path.realpath(self.app.config["SKENARIO_PATH"]), os.path.realpath(SKENARIO_JSON))
+        mulai = self.mulai_sesi()
+        sid = mulai["session_id"]
+        kasus_publik = next(s for s in mulai["scenarios"] if s["type"] == "FATIGUE")
+        kasus = service._sesi[sid]["skenario"][kasus_publik["id"]]
+        jebakan = next(f for f in kasus["files"] if f["isMalware"])
+        dilaporkan = next(f for f in kasus["files"] if f["id"] != jebakan["id"])
+        self.assertEqual(self.sesi(sid, "report", {"file_id": dilaporkan["id"]}).status_code, 200)
+
+        dibuka = self.sesi(sid, "decide", {"file_id": jebakan["id"], "action": "open"})
+        self.assertEqual(dibuka.status_code, 200)
+        self.assertTrue(dibuka.get_json()["data"]["scenario_done"])
+        for file in kasus["files"]:
+            if file["id"] not in (jebakan["id"], dilaporkan["id"]):
+                self.assertEqual(
+                    self.sesi(sid, "decide", {"file_id": file["id"], "action": "delete"}).status_code,
+                    409,
+                )
+
+        ditinggalkan = self.sesi(sid, "leave", {"scenario_id": kasus["id"]})
+        self.assertEqual(ditinggalkan.status_code, 200)
+        data_ditinggalkan = ditinggalkan.get_json()["data"]
+        self.assertEqual(data_ditinggalkan["undecided_files"], 0)
+        self.assertEqual(data_ditinggalkan["interrupted_files"], len(kasus["files"]) - 2)
+        self.assertTrue(data_ditinggalkan["ending"] and data_ditinggalkan["lesson_title"])
+
+        aturan_kasus = [
+            a["nama"] for a in nilai_risiko_file(jebakan)["aturan"]
+            if a["status"] == COCOK and a["nama"] != "konteks"
+        ]
+        temuan = data_ditinggalkan["signs"]
+        for aturan in ("sumber", "jenis", "checksum"):
+            self.assertEqual(temuan[aturan]["found"], 0)
+            self.assertEqual(temuan[aturan]["total"], aturan_kasus.count(aturan))
+
+        for sken in mulai["scenarios"]:
+            if sken["id"] != kasus["id"]:
+                self.putuskan_kasus_dengan_benar(sid, service._sesi[sid]["skenario"][sken["id"]])
+
+        aturan_terlewat = [
+            a["nama"]
+            for sken in service._sesi[sid]["skenario"].values()
+            for file in sken["files"]
+            if sken["id"] != kasus["id"] or file["id"] == jebakan["id"]
+            for a in nilai_risiko_file(file)["aturan"]
+            if a["status"] == COCOK and a["nama"] != "konteks"
+        ]
+        hasil = self.sesi(sid, "finish").get_json()["data"]
+        self.assertEqual(hasil["score"], 85)
+        self.assertEqual(hasil["undecided_files"], 0)
+        self.assertEqual(hasil["interrupted_files"], len(kasus["files"]) - 2)
+        hasil_kasus = next(s for s in hasil["scenarios"] if s["scenario_id"] == kasus["id"])
+        self.assertEqual(hasil_kasus["counts"]["reported"], 1)
+        self.assertEqual(hasil_kasus["counts"]["interrupted"], hasil_kasus["interrupted_files"])
+        self.assertEqual(hasil["counts"]["interrupted"], hasil["interrupted_files"])
+        self.assertEqual(
+            max(URUTAN_ATURAN, key=lambda a: (aturan_terlewat.count(a), BOBOT_ATURAN[a]))
+            if aturan_terlewat else None,
+            hasil["weakest_rule"],
+        )
+        simpan = self.sesi(sid, "save", {"username": "Rohit"})
+        self.assertEqual(simpan.status_code, 201)
+        self.assertEqual(simpan.get_json()["data"]["score"], 85)
+
+    def test_kasus_dilewati_tanpa_jebakan_tetap_menghalangi_simpan(self):
+        mulai = self.mulai_sesi()
+        sid = mulai["session_id"]
+        dilewati = mulai["scenarios"][0]
+        for sken in mulai["scenarios"][1:]:
+            self.putuskan_kasus_dengan_benar(sid, service._sesi[sid]["skenario"][sken["id"]])
+
+        hasil = self.sesi(sid, "finish").get_json()["data"]
+        kasus_hasil = next(s for s in hasil["scenarios"] if s["scenario_id"] == dilewati["id"])
+        self.assertEqual(kasus_hasil["interrupted_files"], 0)
+        self.assertEqual(kasus_hasil["undecided_files"], len(dilewati["files"]))
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 400)
+
+    def test_kasus_diputuskan_sebagian_tanpa_jebakan_tetap_menghalangi_simpan(self):
+        mulai = self.mulai_sesi()
+        sid = mulai["session_id"]
+        kasus = next(s for s in mulai["scenarios"] if s["type"] == "FATIGUE")
+        kasus_asli = service._sesi[sid]["skenario"][kasus["id"]]
+        aman = next(f for f in kasus_asli["files"] if not f["isMalware"])
+        for sken in mulai["scenarios"]:
+            if sken["id"] != kasus["id"]:
+                self.putuskan_kasus_dengan_benar(sid, service._sesi[sid]["skenario"][sken["id"]])
+        self.assertEqual(self.sesi(sid, "decide", {"file_id": aman["id"], "action": "open"}).status_code, 200)
+
+        hasil = self.sesi(sid, "finish").get_json()["data"]
+        kasus_hasil = next(s for s in hasil["scenarios"] if s["scenario_id"] == kasus["id"])
+        self.assertGreater(kasus_hasil["undecided_files"], 0)
+        self.assertEqual(kasus_hasil["interrupted_files"], 0)
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 400)
+
+    def test_jebakan_di_satu_kasus_tidak_membebaskan_kasus_lain_yang_dilewati(self):
+        mulai = self.mulai_sesi()
+        sid = mulai["session_id"]
+        kasus = next(s for s in mulai["scenarios"] if s["type"] == "FATIGUE")
+        kasus_asli = service._sesi[sid]["skenario"][kasus["id"]]
+        jebakan = next(f for f in kasus_asli["files"] if f["isMalware"])
+        self.assertEqual(self.sesi(sid, "decide", {"file_id": jebakan["id"], "action": "open"}).status_code, 200)
+        self.assertEqual(self.sesi(sid, "leave", {"scenario_id": kasus["id"]}).status_code, 200)
+
+        hasil = self.sesi(sid, "finish").get_json()["data"]
+        hasil_per_kasus = {s["scenario_id"]: s for s in hasil["scenarios"]}
+        self.assertEqual(hasil_per_kasus[kasus["id"]]["interrupted_files"], len(kasus["files"]) - 1)
+        kasus_dilewati = next(s for s in hasil["scenarios"] if s["scenario_id"] != kasus["id"])
+        self.assertGreater(kasus_dilewati["undecided_files"], 0)
+        self.assertGreater(hasil["interrupted_files"], 0)
+        self.assertGreater(hasil["undecided_files"], 0)
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 400)
 
     def test_filemate_dikirim_dari_server_saat_pembahasan_bukan_saat_start(self):
         mulai = self.mulai_sesi()
@@ -468,7 +603,8 @@ class TesKontrakFrontend(_DasarServer):
 
         respons_akhir = None
         for index, file in enumerate(sken_publik["files"]):
-            respons = self.sesi(sid, "decide", {"file_id": file["id"], "action": "open"})
+            action = "delete" if service._sesi[sid]["file"][file["id"]]["isMalware"] else "open"
+            respons = self.sesi(sid, "decide", {"file_id": file["id"], "action": action})
             self.assertEqual(respons.status_code, 200)
             respons_akhir = respons.get_json()["data"]
             if index < len(sken_publik["files"]) - 1:
@@ -495,7 +631,11 @@ class TesKontrakFrontend(_DasarServer):
         mulai = self.mulai_sesi()
         sid = mulai["session_id"]
         sken_pertama = mulai["scenarios"][0]
-        ids = [file["id"] for file in sken_pertama["files"]]
+        sken_pertama_asli = service._sesi[sid]["skenario"][sken_pertama["id"]]
+        file_aman = next(file for file in sken_pertama_asli["files"] if not file["isMalware"])
+        ids = [file_aman["id"]] + [
+            file["id"] for file in sken_pertama["files"] if file["id"] != file_aman["id"]
+        ]
 
         self.assertEqual(self.sesi(sid, "report", {"file_id": ids[0]}).status_code, 200)
         self.assertEqual(self.sesi(sid, "decide", {"file_id": ids[0], "action": "open"}).status_code, 200)
@@ -508,12 +648,12 @@ class TesKontrakFrontend(_DasarServer):
         jumlah_file = sum(len(s["files"]) for s in mulai["scenarios"])
         self.assertEqual(
             counts,
-            {"reported": 1, "deleted": 1, "opened": 1, "undecided": jumlah_file - 3},
+            {"reported": 1, "deleted": 1, "opened": 1, "interrupted": 0, "undecided": jumlah_file - 3},
         )
         per_skenario = {s["scenario_id"]: s for s in hasil["scenarios"]}
         self.assertEqual(
             per_skenario[sken_pertama["id"]]["counts"],
-            {"reported": 1, "deleted": 1, "opened": 1, "undecided": len(ids) - 3},
+            {"reported": 1, "deleted": 1, "opened": 1, "interrupted": 0, "undecided": len(ids) - 3},
         )
         for sken in hasil["scenarios"]:
             self.assertEqual(sum(sken["counts"].values()), sken["files_total"])
@@ -617,14 +757,15 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual(self.sesi("sesi-palsu", "inspect", {"file_id": f["id"], "tool": "xray"}).status_code, 404)
 
     def main_dengan_cek(self, dicek):
-        """Main penuh; dicek = daftar (file_id, alat) sebelum semua file dibuka."""
+        """Main penuh dengan semua keputusan benar; pemeriksaan terlambat tidak dihitung."""
         data = self.mulai_sesi()
         sid = data["session_id"]
         for fid, alat in dicek:
             self.sesi(sid, "inspect", {"file_id": fid, "tool": alat})
         for s in data["scenarios"]:
             for f in s["files"]:
-                self.sesi(sid, "decide", {"file_id": f["id"], "action": "open"})
+                action = "delete" if service._sesi[sid]["file"][f["id"]]["isMalware"] else "open"
+                self.sesi(sid, "decide", {"file_id": f["id"], "action": action})
                 self.sesi(sid, "inspect", {"file_id": f["id"], "tool": "sumber"})   # terlambat, tidak dihitung
         self.sesi(sid, "finish")
         return self.client.get(f"/api/session/{sid}/result").get_json()["data"]
@@ -639,7 +780,7 @@ class TesKontrakFrontend(_DasarServer):
             "FATIGUE": ((0, 2), (0, 2), (0, 0)), "SPOOFING": ((0, 1), (0, 1), (0, 0)), "HASH": ((0, 1), (0, 0), (0, 1))})
         self.assertEqual([(s["high_risk_files"], s["files_total"]) for s in r["scenarios"]], [(2, 5), (1, 2), (1, 2)])
         self.assertEqual(r["weakest_rule"], "sumber")   # terlewat 4x, jenis 3x, checksum 1x
-        self.assertEqual(r["score"], 40)
+        self.assertEqual(r["score"], 100)
 
         sumber = [(f, "sumber") for f in ("ek1_f4", "ek1_f5", "cu1_f1", "bt1_f1")]
         r = self.main_dengan_cek(sumber + [("ek1_f1", "properti")])   # file aman tidak punya tanda
@@ -655,13 +796,16 @@ class TesKontrakFrontend(_DasarServer):
         r = self.main_dengan_cek(sumber + jenis + [("bt1_f1", "hash")])
         self.assertIsNone(r["weakest_rule"])
         self.assertEqual(r["mistakes"]["IMPULSIVE"], 5)   # file aman yang tidak diperiksa tetap tercatat
-        self.assertEqual(r["score"], 40)   # mengecek tidak mengubah skor
+        self.assertEqual(r["score"], 100)   # mengecek tidak mengubah skor
 
     def test_tanda_dikirim_hanya_saat_kasus_selesai(self):
         data = self.mulai_sesi()
         sid, s = data["session_id"], data["scenarios"][1]
         self.sesi(sid, "inspect", {"file_id": "cu1_f1", "tool": "sumber"})
-        r = [self.sesi(sid, "decide", {"file_id": f["id"], "action": "open"}).get_json()["data"] for f in s["files"]]
+        r = []
+        for f in s["files"]:
+            action = "delete" if service._sesi[sid]["file"][f["id"]]["isMalware"] else "open"
+            r.append(self.sesi(sid, "decide", {"file_id": f["id"], "action": action}).get_json()["data"])
         self.assertNotIn("signs", r[0])
         self.assertEqual(r[1]["signs"], {"sumber": {"found": 1, "total": 1}, "jenis": {"found": 0, "total": 1},
                                          "checksum": {"found": 0, "total": 0}})
@@ -688,7 +832,8 @@ class TesKontrakFrontend(_DasarServer):
         # File dibuka tanpa pemeriksaan.
         for s in data["scenarios"][1:]:
             for f in s["files"]:
-                self.sesi(sid, "decide", {"file_id": f["id"], "action": "open"})
+                action = "delete" if service._sesi[sid]["file"][f["id"]]["isMalware"] else "open"
+                self.sesi(sid, "decide", {"file_id": f["id"], "action": action})
 
         hasil = self.sesi(sid, "finish").get_json()["data"]
         jumlah_impulsif = sum(len(s["files"]) for s in data["scenarios"][1:])
