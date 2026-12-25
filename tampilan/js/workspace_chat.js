@@ -410,9 +410,9 @@ const WorkspaceChat = (() => {
 
     // Masukin HP, bus datang, penutup
     async function masukinHp() {
-        const terlihat = id => k.kontak.some(x => x.pesan.some(p => p.file === id));
         const belum = k.kasus.files.filter(f => !f.status);
-        if (belum.some(f => terlihat(f.id))) {
+        // Jebakan terbuka sudah mengakhiri kasus di server, jadi tidak perlu ditanya lagi
+        if (belum.length && !k.akibat) {
             const t = teksUmum.keluarKasus;
             if (!await tanyaDialog({ judul: t.chat.judul, teks: t.chat.teks, batal: t.kembali, ya: t.chat.lanjut })) return;
         }
@@ -429,23 +429,25 @@ const WorkspaceChat = (() => {
             <img class="kz-latar-penuh" src="${ASET}halte_wide.png" alt="Halte, bus datang">
             <p class="kz-jam hz-bus-datang" role="status">${escapeHTML(k.w.busDatang)}</p></div>`;
         await tunggu(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 2200);
-        penutup(hasilKeluar.undecided_files, hasilKeluar.signs);
+        penutup(hasilKeluar);
     }
 
-    function penutup(jumlahBelum, tandaBackend) {
-        const a = k.akhir;
+    function penutup(hasilKeluar) {
+        const a = k.akhir || (hasilKeluar.lesson_title !== undefined ? hasilKeluar : null);
+        const jumlahBelum = Number(hasilKeluar.undecided_files) || 0;
         const files = k.kasus.files;
         const bahaya = files.some(f => f.status === 'INFECTED');
-        const signs = (a && a.signs) || tandaBackend;
+        const signs = (a && a.signs) || hasilKeluar.signs;
         let judul = a ? a.lesson_title : k.w.penutup.awal;
         let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${k.w.penutup.belum}` : '');
         if (bahaya) {
             judul = k.w.penutup.bahaya;
             teks = a ? a.ending : `${k.w.akibat.banner}.`;
         }
+        const catatan = !bahaya && a && jumlahBelum ? `${k.w.penutup.awal} ${jumlahBelum} ${k.w.penutup.belum}` : '';
         tampilkanPenutupHari({
             wadah: layar().querySelector('.kz'),
-            judul, teks, bahaya, signs,
+            judul, teks, catatan, bahaya, signs,
             berita: a && a.real_case,
             filemate: a && a.filemate,
             lanjut: k.w.penutup.lanjut

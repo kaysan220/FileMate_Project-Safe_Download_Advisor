@@ -421,7 +421,8 @@ const WorkspaceBrowser = (() => {
     // Tutup laptop, lampu dimatikan, penutup
     async function tutupLaptop() {
         const belum = k.kasus.files.filter(f => !f.status);
-        if (belum.length) {
+        // Jebakan terbuka sudah mengakhiri kasus di server, jadi tidak perlu ditanya lagi
+        if (belum.length && !k.akibat) {
             const t = teksUmum.keluarKasus;
             if (!await tanyaDialog({ judul: t.browser.judul, teks: t.browser.teks, batal: t.kembali, ya: t.browser.lanjut })) return;
         }
@@ -439,23 +440,25 @@ const WorkspaceBrowser = (() => {
             <div class="rz-gelap" aria-hidden="true"></div>
             <p class="kz-jam rz-lampu" role="status">${escapeHTML(k.w.lampu)}</p></div>`;
         await tunggu(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 2200);
-        penutup(hasilKeluar.undecided_files, hasilKeluar.signs);
+        penutup(hasilKeluar);
     }
 
-    function penutup(jumlahBelum, tandaBackend) {
-        const a = k.akhir;
+    function penutup(hasilKeluar) {
+        const a = k.akhir || (hasilKeluar.lesson_title !== undefined ? hasilKeluar : null);
+        const jumlahBelum = Number(hasilKeluar.undecided_files) || 0;
         const files = k.kasus.files;
         const bahaya = files.some(f => f.status === 'INFECTED');
-        const signs = (a && a.signs) || tandaBackend;
+        const signs = (a && a.signs) || hasilKeluar.signs;
         let judul = a ? a.lesson_title : k.w.penutup.awal;
         let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${k.w.penutup.belum}` : '');
         if (bahaya) {
             judul = k.w.penutup.bahaya;
             teks = a ? a.ending : `${T().akibat.banner(files.find(f => f.status === 'INFECTED').shownName)}.`;
         }
+        const catatan = !bahaya && a && jumlahBelum ? `${k.w.penutup.awal} ${jumlahBelum} ${k.w.penutup.belum}` : '';
         tampilkanPenutupHari({
             wadah: layar().querySelector('.kz'),
-            judul, teks, bahaya, signs,
+            judul, teks, catatan, bahaya, signs,
             berita: a && a.real_case,
             filemate: a && a.filemate,
             lanjut: k.w.penutup.lanjut

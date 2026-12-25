@@ -96,17 +96,17 @@
     "keluarKasus": {
         "email": {
             "judul": "Masih ada email yang belum kamu putuskan",
-            "teks": "Lampiran yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+            "teks": "Kalau keluar sekarang, skormu nggak masuk papan peringkat.",
             "lanjut": "Tetap ke ruang rapat"
         },
         "chat": {
             "judul": "Masih ada file di chat yang belum kamu putuskan",
-            "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+            "teks": "Kalau keluar sekarang, skormu nggak masuk papan peringkat.",
             "lanjut": "Tetap masukin HP"
         },
         "browser": {
             "judul": "Masih ada file di Download yang belum kamu putuskan",
-            "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+            "teks": "Kalau keluar sekarang, skormu nggak masuk papan peringkat.",
             "lanjut": "Tetap tutup laptop"
         },
         "kembali": "Kembali"

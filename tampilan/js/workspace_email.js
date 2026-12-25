@@ -311,7 +311,8 @@ const WorkspaceEmail = (() => {
     // Keluar ke ruang rapat dan penutup
     async function keRuangRapat() {
         const belum = k.kasus.files.filter(f => !f.status);
-        if (belum.length) {
+        // Jebakan terbuka sudah mengakhiri kasus di server, jadi tidak perlu ditanya lagi
+        if (belum.length && !k.akibat) {
             const t = teksUmum.keluarKasus;
             if (!await tanyaDialog({ judul: t.email.judul, teks: t.email.teks, batal: t.kembali, ya: t.email.lanjut })) return;
         }
@@ -329,23 +330,25 @@ const WorkspaceEmail = (() => {
             <img class="kz-latar-penuh" src="${ASET}kantor_wide.png" alt="Kantor, jam 10.00">
             <p class="kz-jam" role="status">${escapeHTML(k.w.rapat.chip)}</p></div>`;
         await tunggu(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 2200);
-        penutup(hasilKeluar.undecided_files, hasilKeluar.signs);
+        penutup(hasilKeluar);
     }
 
-    function penutup(jumlahBelum, tandaBackend) {
-        const a = k.akhir;
+    function penutup(hasilKeluar) {
+        const a = k.akhir || (hasilKeluar.lesson_title !== undefined ? hasilKeluar : null);
+        const jumlahBelum = Number(hasilKeluar.undecided_files) || 0;
         const files = k.kasus.files;
         const bahaya = files.some(f => f.status === 'INFECTED');
-        const signs = (a && a.signs) || tandaBackend;
+        const signs = (a && a.signs) || hasilKeluar.signs;
         let judul = a ? a.lesson_title : k.w.penutup.awal;
         let teks = a ? a.lesson_body : `${jumlahBelum} ${k.w.penutup.belum}`;
         if (bahaya) {
             judul = k.w.penutup.bahaya;
             teks = a ? a.ending : teks;
         }
+        const catatan = !bahaya && a && jumlahBelum ? `${k.w.penutup.awal} ${jumlahBelum} ${k.w.penutup.belum}` : '';
         tampilkanPenutupHari({
             wadah: layar().querySelector('.kz'),
-            judul, teks, bahaya, signs,
+            judul, teks, catatan, bahaya, signs,
             berita: a && a.real_case,
             filemate: a && a.filemate,
             lanjut: k.w.penutup.lanjut
@@ -479,7 +482,7 @@ const WorkspaceEmail = (() => {
             const f = file(id);
             const data = await putuskan(f.id, 'open');
             if (!data) return;
-            if (data.outcome === 'malware_opened') return adeganAkibat(f, data.real_name);
+            if (data.outcome === 'malware_opened') { adeganAkibat(f, data.real_name); return; }   // tidak ditunggu
             const isi = f.isi;
             bukaOv(`<h3 id="kzOvJudul" class="kz-dok-judul">${escapeHTML(f.shownName)}</h3>
                 <div class="kz-dok">${isi.map(p => `<p>${escapeHTML(p)}</p>`).join('')}</div>
