@@ -270,9 +270,10 @@ class TesKontrakFrontend(_DasarServer):
         # Field yang digunakan game.js.
         for s in data["scenarios"]:
             self.assertTrue({"id", "type", "title", "story", "path", "hintAuthor", "files"} <= set(s))
+            self.assertIn(sum("isi" in f for f in s["files"]), (0, len(s["files"])))
             for f in s["files"]:
                 if "workspace" in s:   # bukti file baru dikirim setelah pemain mengecek
-                    self.assertEqual(set(f), {"id", "shownName", "size"})
+                    self.assertEqual(set(f) - {"isi"}, {"id", "shownName", "size"})
                     continue
                 self.assertTrue({"id", "shownName", "realName", "fakeExt", "realExt", "mime",
                                  "magicBytes", "perm", "size", "hash", "expectedHash"} <= set(f))
@@ -300,7 +301,7 @@ class TesKontrakFrontend(_DasarServer):
         kiriman = json.dumps(self.mulai_sesi()["scenarios"], ensure_ascii=False)
         for teks in rahasia:
             self.assertNotIn(json.dumps(teks, ensure_ascii=False), kiriman)
-        for kunci in ("filePenipu", "fileAsli", "kasusNyata", "kirimAsli", "balas", "jawab"):
+        for kunci in ("filePenipu", "fileAsli", "kasusNyata", "setelahKeputusan", "kirimAsli", "balas", "jawab"):
             self.assertNotIn(f'"{kunci}"', kiriman)
         self.assertNotIn("penipu", kiriman)
         unduhan = next(s for s in json.loads(kiriman) if s["type"] == "HASH")["workspace"]["unduhan"]

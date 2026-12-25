@@ -1,0 +1,145 @@
+{
+    "nama": {
+        "judul": "Sebelum mulai",
+        "teks": "Masukkan nama panggilan. Demi privasi, namamu disamarkan, dan di papan peringkat kamu tampil sebagai nomor peserta.",
+        "label": "Nama panggilan",
+        "petunjuk": "Jangan pakai nama lengkap. Maksimal 18 karakter.",
+        "disimpan": "Yang disimpan",
+        "peringkat": "Di papan peringkat",
+        "catatan": "Kalau keluar sebelum selesai, nomornya dipakai peserta berikutnya.",
+        "tombol": "Mulai hari",
+        "kembali": "Ke beranda",
+        "kosong": "Isi nama panggilan dulu, minimal satu huruf."
+    },
+    "suara": {
+        "nyala": "Suara nyala",
+        "mati": "Suara mati"
+    },
+    "prolog": [
+        {
+            "id": "kamar",
+            "narasi": "Senin, 06.45"
+        },
+        {
+            "id": "alarm",
+            "label": "Alarm",
+            "jam": "06.45",
+            "hari": "Senin",
+            "tunda": "Tunda",
+            "matikan": "Matikan"
+        },
+        {
+            "id": "peran",
+            "narasi": "Kamu staf admin di sebuah kantor. Hari ini ada rapat jam 10."
+        },
+        {
+            "id": "jadwal",
+            "judul": "Jadwal hari ini",
+            "kartu": [
+                {
+                    "jam": "08.10",
+                    "tempat": "Kantor",
+                    "teks": "Rapikan berkas sebelum rapat 10.00"
+                },
+                {
+                    "jam": "16.10",
+                    "tempat": "Halte",
+                    "teks": "Pulang naik bus"
+                },
+                {
+                    "jam": "22.40",
+                    "tempat": "Kamar",
+                    "teks": "Edit video liburan"
+                }
+            ]
+        },
+        {
+            "id": "jembatan",
+            "dari": "06.50",
+            "ke": "08.10",
+            "narasi": "Satu jam kemudian, di kantor."
+        },
+        {
+            "id": "notifikasi",
+            "jam": "08.10",
+            "app": "Email · baru saja",
+            "isi": "1 email baru",
+            "ajakan": "Ketuk notifikasinya",
+            "narasi": "Hari ini kelihatan biasa aja."
+        }
+    ],
+    "prologTunda": {
+        "jam": "06.50",
+        "narasi": "Lima menit lagi… alarmnya bunyi lagi."
+    },
+    "prologKlik": "Klik untuk lanjut ›",
+    "lewatiProlog": "Lewati prolog",
+    "hari": [
+        "Pagi",
+        "Sore",
+        "Malam"
+    ],
+    "petunjukAwal": {
+        "judul": "Klik benda yang ada titiknya",
+        "teks": "Petunjuk ini cuma muncul sekali."
+    },
+    "keluarKasus": {
+        "judul": "Masih ada file yang belum kamu putuskan",
+        "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+        "kembali": "Kembali",
+        "perKasus": {
+            "email": {
+                "judul": "Masih ada email yang belum kamu putuskan",
+                "teks": "Lampiran yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+                "lanjut": "Tetap ke ruang rapat"
+            },
+            "chat": {
+                "judul": "Masih ada file di chat yang belum kamu putuskan",
+                "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+                "lanjut": "Tetap masukin HP"
+            },
+            "browser": {
+                "judul": "Masih ada file di Download yang belum kamu putuskan",
+                "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+                "lanjut": "Tetap tutup laptop"
+            }
+        }
+    },
+    "keluarSimulasi": {
+        "judul": "Keluar dari simulasi?",
+        "teks": "Progres hari ini nggak disimpan, dan nomor pesertamu dipakai peserta berikutnya.",
+        "batal": "Lanjut main",
+        "keluar": "Keluar"
+    },
+    "mulaiUlang": {
+        "judul": "Mulai ulang simulasi?",
+        "teks": "Progres hari ini nggak disimpan, dan skormu kembali ke 100.",
+        "batal": "Lanjut main",
+        "keluar": "Mulai ulang"
+    },
+    "putar": {
+        "judul": "Putar HP kamu ke posisi miring",
+        "teks": "Simulasi ini dibuat lebar supaya meja, laptop, dan layar HP kebaca jelas. Cukup putar HP, nanti langsung lanjut.",
+        "tombol": "Sudah, lanjutkan"
+    },
+    "penutupHari": {
+        "tanda": "Tanda yang kamu cek",
+        "tanpaKode": "bukan tanda di kasus ini",
+        "berita": "Ini pernah terjadi",
+        "sumber": "Sumber",
+        "filemate": {
+            "judul": "Hasil cek FileMate",
+            "contoh": "Contoh, menunggu data server",
+            "risiko": {
+                "TINGGI": "Risiko tinggi",
+                "SEDANG": "Risiko sedang",
+                "RENDAH": "Risiko rendah"
+            },
+            "cocok": "Cocok"
+        }
+    },
+    "selesai": {
+        "judul": "Hari selesai",
+        "teks": "Lanjut ke halaman hasil"
+    }
+}
