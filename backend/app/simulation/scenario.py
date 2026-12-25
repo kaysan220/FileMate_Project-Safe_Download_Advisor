@@ -52,8 +52,9 @@ def pilih_skenario():
         if kontak:
             pengirim, lainnya = [], []
             for orang in kontak:
-                pilihan = orang.get("pilihan") or []
-                tujuan = pengirim if any(p.get("kirimAsli") for p in pilihan) else lainnya
+                tujuan = pengirim if any(
+                    p.get("file") for p in orang.get("pesan", [])
+                ) else lainnya
                 tujuan.append(orang)
             random.shuffle(lainnya)
             workspace["kontak"] = pengirim + lainnya

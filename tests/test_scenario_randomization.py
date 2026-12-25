@@ -80,26 +80,36 @@ def _bank_fixture():
     kontak = [
         {
             "id": "rina",
-            "pesan": "pesan Rina",
-            "pilihan": [{"teks": "tanya Rina", "balas": ["jawaban Rina"]}],
+            "pesan": [{"dari": "rina", "teks": "pesan Rina"}],
+            "pilihan": [{
+                "teks": "tanya Rina",
+                "balas": ["jawaban Rina"],
+                "kirimAsli": True,
+            }],
         },
         {
             "id": "keluarga",
-            "pesan": "pesan keluarga",
+            "pesan": [{"dari": "keluarga", "teks": "pesan keluarga"}],
             "pilihan": [{"teks": "tanya keluarga", "balas": ["jawaban keluarga"]}],
         },
         {
             "id": "ibu",
-            "pesan": "pesan Ibu",
+            "pesan": [{"dari": "ibu", "teks": "pesan Ibu"}],
             "pilihan": [{"teks": "tanya Ibu", "balas": ["jawaban Ibu"]}],
         },
         {
             "id": "nomor_baru",
-            "pesan": "pesan nomor baru",
+            "pesan": [
+                {"dari": "nomor_baru", "teks": "pesan nomor baru"},
+                {
+                    "dari": "nomor_baru",
+                    "teks": "file terlampir",
+                    "file": "RAHASIA_FILE_CHAT",
+                },
+            ],
             "pilihan": [{
                 "teks": "kirim file",
                 "balas": ["RAHASIA_JAWABAN_CHAT"],
-                "kirimAsli": True,
             }],
         },
     ]
@@ -197,6 +207,65 @@ class TesPengacakanSkenario(unittest.TestCase):
         finally:
             random.setstate(state)
         self.assertGreater(len(urutan), 1)
+
+    def test_bank_asli_50_sesi_mempertahankan_urutan_dan_konten(self):
+        path_bank = os.path.join(ROOT, "data", "skenario.json")
+        with open(path_bank, encoding="utf-8") as file:
+            bank_asli = json.load(file)
+        skenario_asli = {
+            sken["id"]: sken
+            for daftar in bank_asli.values()
+            for sken in daftar
+        }
+        chat_asli = skenario_asli["chat_undangan_01"]["workspace"]["kontak"]
+        email_asli = skenario_asli["email_kantor_01"]["workspace"]
+        pesan_dewi_asli = next(
+            pesan for pesan in email_asli["desakan"]
+            if pesan.get("dari") == "Bu Dewi"
+        )
+        self.assertEqual(pesan_dewi_asli["setelah"], 1)
+
+        app = Flask(__name__)
+        app.config["SKENARIO_PATH"] = path_bank
+        state = random.getstate()
+        random.seed(20261225)
+        urutan_kontak_lain = set()
+        try:
+            with app.app_context():
+                for _ in range(50):
+                    terpilih = scenario.pilih_skenario()
+                    chat = next(s for s in terpilih if s["id"] == "chat_undangan_01")
+                    kontak = chat["workspace"]["kontak"]
+                    self.assertEqual(len(kontak), 4)
+                    self.assertEqual(kontak[0]["id"], "nomor_baru")
+                    urutan_kontak_lain.add(tuple(c["id"] for c in kontak[1:]))
+                    self.assertEqual(
+                        {c["id"]: c["pesan"] for c in kontak},
+                        {c["id"]: c["pesan"] for c in chat_asli},
+                    )
+
+                    kantor = next(
+                        s for s in terpilih if s["id"] == "email_kantor_01"
+                    )["workspace"]
+                    email = kantor["email"]
+                    self.assertEqual(email[0]["id"], "e0")
+                    self.assertEqual(email[-1]["id"], "e5")
+                    self.assertEqual(
+                        [surat["jam"] for surat in email[1:5]],
+                        ["08.12", "08.20", "08.31", "08.40"],
+                    )
+                    pesan_dewi = next(
+                        pesan for pesan in kantor["desakan"]
+                        if pesan.get("dari") == "Bu Dewi"
+                    )
+                    self.assertEqual(pesan_dewi["setelah"], 1)
+                    self.assertEqual(kantor["desakan"], email_asli["desakan"])
+        finally:
+            random.setstate(state)
+
+        self.assertGreater(len(urutan_kontak_lain), 1)
+        with open(path_bank, encoding="utf-8") as file:
+            self.assertEqual(json.load(file), bank_asli)
 
     def test_sesi_menyembunyikan_jawaban_dan_mengirim_pesan_setelah_keputusan(self):
         app = Flask(__name__)
