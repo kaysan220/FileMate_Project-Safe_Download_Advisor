@@ -1,0 +1,146 @@
+[
+  {
+    "id": "domain_resmi",
+    "keterangan": "Domain resmi yang ada di daftar merek",
+    "link": "https://mitraniaga.example/tagihan",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 3000
+    },
+    "harapan": {
+      "skor": 0,
+      "kategori": "RENDAH"
+    }
+  },
+  {
+    "id": "mirip_satu_huruf",
+    "keterangan": "Beda satu huruf dengan mitraniaga.example, sudah dilaporkan, dan ada desakan",
+    "link": "https://mitranlaga.example/bayar",
+    "desakan": [
+      "Ada batas waktu"
+    ],
+    "reputasi": {
+      "dilaporkan": true,
+      "umurHari": 3
+    },
+    "harapan": {
+      "skor": 11,
+      "kategori": "TINGGI"
+    }
+  },
+  {
+    "id": "merek_tambah_kata",
+    "keterangan": "Nama merek ditambah kata lain",
+    "link": "https://mitraniaga-bayar.example",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 900
+    },
+    "harapan": {
+      "skor": 4,
+      "kategori": "TINGGI"
+    }
+  },
+  {
+    "id": "link_pendek",
+    "keterangan": "Pemendek link, tujuannya tidak kelihatan",
+    "link": "https://bit.ly/contoh",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 5000
+    },
+    "harapan": {
+      "skor": 2,
+      "kategori": "SEDANG"
+    }
+  },
+  {
+    "id": "alamat_ip",
+    "keterangan": "Alamat berupa angka IP dan bukan HTTPS, tetap dihitung satu tanda",
+    "link": "http://192.0.2.10/login",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": null
+    },
+    "harapan": {
+      "skor": 2,
+      "kategori": "SEDANG"
+    }
+  },
+  {
+    "id": "punycode",
+    "keterangan": "Huruf non-Latin yang menyerupai huruf biasa, domain baru 10 hari",
+    "link": "https://xn--mitraniag-8yh.example",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 10
+    },
+    "harapan": {
+      "skor": 4,
+      "kategori": "TINGGI"
+    }
+  },
+  {
+    "id": "umur_tidak_diketahui",
+    "keterangan": "Umur domain tidak tersedia, tidak menambah skor",
+    "link": "https://tokobuku.example",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": null
+    },
+    "harapan": {
+      "skor": 0,
+      "kategori": "RENDAH"
+    }
+  },
+  {
+    "id": "umur_29_hari",
+    "keterangan": "Batas umur domain, masih dianggap baru",
+    "link": "https://tokobuku.example",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 29
+    },
+    "harapan": {
+      "skor": 2,
+      "kategori": "SEDANG"
+    }
+  },
+  {
+    "id": "umur_30_hari",
+    "keterangan": "Batas umur domain, sudah tidak dianggap baru",
+    "link": "https://tokobuku.example",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 30
+    },
+    "harapan": {
+      "skor": 0,
+      "kategori": "RENDAH"
+    }
+  },
+  {
+    "id": "hanya_desakan",
+    "keterangan": "Hanya ada desakan, masih RENDAH",
+    "link": "https://tokobuku.example",
+    "desakan": [
+      "Ada batas waktu"
+    ],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 900
+    },
+    "harapan": {
+      "skor": 1,
+      "kategori": "RENDAH"
+    }
+  }
+]
