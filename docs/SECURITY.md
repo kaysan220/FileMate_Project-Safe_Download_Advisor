@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum kontrol keamanan FileMate untuk bahan sidang **Dasar Keamanan Siber (DKS)**.
 Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
-*(Diperbarui 01/12/2026 — disesuaikan dengan kode di `backend/`, satu-satunya server.)*
+*(Diperbarui 22/12/2026 — mencakup analyzer scanner browser dan lookup reputasi hash-only.)*
 
 ---
 
@@ -15,6 +15,7 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 | Leaderboard | Integritas skor |
 | Server & file sistem | Perintah Linux dijalankan dari input pengguna |
 | Password admin & data ekspor | Akses ke seluruh feedback dan reset data |
+| API key VirusTotal | Akses ke kuota reputasi eksternal |
 
 | Pelaku | Kemampuan |
 |--------|-----------|
@@ -28,7 +29,7 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 
 | Prinsip | Kontrol di FileMate |
 |---------|---------------------|
-| **Confidentiality** | Nama disensor `R****T`; `data/` tidak disajikan ke browser; hash PBKDF2 password admin & `SECRET_KEY` hanya di `.env`; scanner beranda tidak mengunggah file; `/api/session/*` tidak mengirim kunci jawaban |
+| **Confidentiality** | Nama disensor `R****T`; `data/` tidak disajikan ke browser; hash PBKDF2 password admin, `SECRET_KEY`, dan API key VirusTotal hanya di server; scanner tidak mengunggah file asli; lookup reputasi hanya mengirim SHA-256 ke VirusTotal; `/api/session/*` tidak mengirim kunci jawaban |
 | **Integrity** | Skor hanya dihitung server dari keputusan yang tersimpan; keputusan tiap file dikunci 1x; query SQL berparameter; constraint `CHECK` di tabel; verifikasi SHA-256 sebagai materi |
 | **Availability** | Batas body 16 KB; batas 500 sesi aktif; TTL sesi 1 jam; timeout 3 detik & batas ukuran 50 MB untuk perintah Linux; batas kiriman skor/feedback per IP; penundaan login admin bertahap |
 
@@ -144,15 +145,23 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - `debug=True` hanya jika `FLASK_DEBUG=1` (`backend/wsgi.py`).
 
 ### S-13 Rahasia & konfigurasi
-- `SECRET_KEY` dan `ADMIN_PASSWORD_HASH` di `.env` (tidak di-commit; lihat `.env.example`).
+- `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, dan `VIRUSTOTAL_API_KEY` di `.env` (tidak di-commit; lihat `.env.example`).
   Isi lewat `python backend/atur_password_admin.py`.
 - Jika `SECRET_KEY` kosong, dibuat acak setiap start (sesi admin hilang saat restart — aman, tidak bocor).
 - IP asli di balik Nginx/Cloudflare: `PROXY_COUNT` + ProxyFix (`_pasang_proxy_fix()` di `__init__.py`);
   kosong saat di laptop.
 
 ### S-14 Privasi scanner beranda
-- `inspector.js` membaca file pengguna dan menghitung SHA-256 **di browser** (Web Crypto).
-  File tidak pernah dikirim ke server FileMate.
+- `inspector.js` membaca file pengguna dan menghitung SHA-256 **di browser** (implementasi JavaScript yang dibaca per chunk).
+- Byte file tidak dikirim ke server FileMate. Lookup reputasi hanya berlangsung setelah pengguna
+  memilih tombolnya dan hanya mengirim SHA-256; hash tersebut dapat diketahui VirusTotal.
+- Hasil lokal, reputasi eksternal, dan keputusan risiko ditampilkan terpisah. Kegagalan lookup
+  tidak menghapus temuan lokal; kategori `safe` bukan bukti keamanan mutlak.
+- Analyzer membaca struktur/pola secara statis, tidak mengeksekusi executable, macro, atau script.
+  Cakupan terbatas ditandai `partial`, `unsupported`, atau `unknown`; limit per format ada di
+  [SCANNER.md](SCANNER.md).
+- Hash browser dibatasi 2 GiB. Hash dihitung per chunk 1 MiB, sehingga memori tetap terbatas;
+  file yang lebih besar tidak di-hash dan tidak dapat di-lookup, dan analyzer lokal yang relevan tetap mematuhi limitnya.
 
 ### S-15 Isolasi data
 - Folder `data/` tidak pernah disajikan sebagai statis (hanya `/page`, `/tampilan`, `/image`).
@@ -168,6 +177,23 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - **Bukti uji:** `test_batas_simpan_skor_per_ip`, `test_sesi_palsu_tidak_memakai_jatah_kiriman`,
   `test_endpoint_lama_sudah_dihapus`.
 
+### S-17 Lookup reputasi VirusTotal hanya dengan hash
+- **Ancaman:** API key bocor ke browser/log, file pengguna terunggah, atau endpoint dipakai untuk
+  menghabiskan kuota provider.
+- **Kontrol:** `VIRUSTOTAL_API_KEY` hanya dibaca di backend; rute menerima satu nilai SHA-256
+  64-hex dan service hanya membuat GET ke host VirusTotal resmi dengan key di header `x-apikey`.
+  Redirect tidak diikuti,   respons/error tidak memuat key, file, atau body upstream. Timeout 5 detik,
+  respons dibatasi 1 MiB, cache sukses/not-found 15 menit (maks. 1.000 hash), rate limit lokal
+  4 request/IP/60 detik, serta batas cache miss global per proses 4/menit dan 100/24 jam.
+  Cache hit tidak memakai jatah upstream. Provider 404 menghasilkan `not_found`/`unknown`;
+  provider rate-limit atau kegagalan menjadi `unavailable`/`unknown`, terpisah dari temuan lokal.
+- **Kode:** `virustotal/routes.py`, `virustotal/service.py`, `config.py`, `common/kiriman.py`.
+- **Bukti uji:** `tests/test_virustotal.py` menguji validasi, header, respons 404/429/timeout,
+  cache, pembatasan request, dan redirect.
+
+Konfigurasi dan nilai default tanpa rahasia ada di [PANDUAN_KONFIGURASI.md](PANDUAN_KONFIGURASI.md).
+Pengujian regresi dan known limitations dicatat di [TESTING.md](TESTING.md).
+
 ---
 
 ## 4. Celah yang Diketahui (Known Issues)
@@ -181,7 +207,7 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 | K-05 | Sedang | Ditutup | Di balik Nginx, `remote_addr` selalu IP proxy. | Sudah: ProxyFix + `PROXY_COUNT` (`__init__.py`), langkah server ada di panduan Nginx tim (dibagikan langsung, tidak di repo). |
 | K-06 | Sedang | Ditutup | Leaderboard & feedback pernah disalin ke `localStorage`. | Sudah: frontend hanya memakai server; `api.js` membersihkan key lama. |
 | K-07 | Rendah | Terbuka | Belum ada Content-Security-Policy. | Tambahkan CSP setelah inline script/style dipindah ke file. |
-| K-08 | Rendah | Diterima | Sesi simulasi & batas kiriman disimpan di memori → hilang saat restart, tidak bisa >1 worker. | Gunicorn `-w 1 --threads N`. |
+| K-08 | Rendah | Diterima | Sesi simulasi, rate limiter, dan cache VirusTotal disimpan di memori → hilang saat restart dan berbeda per worker. | Gunicorn `-w 1 --threads N`; rate limit tambahan di Nginx bila multi-worker. |
 | K-09 | Sedang | Terbuka | Saat user testing, semua laptop di Wi-Fi kampus keluar lewat **satu IP publik** → simpan skor ke-6 dst. dalam 10 menit ditolak `429`. | Naikkan `SUBMIT_BATAS_PER_IP` (mis. 60) selama sesi uji; Nginx `limit_req` tetap jadi lapis pertama. |
 | K-10 | Rendah | Ditutup | Pernah ada dua implementasi utilitas Linux; versi `backend/` lebih lemah (nama dibersihkan, fallback diam-diam). | Sudah (01/12/2026): hanya satu implementasi, versi yang lengkap & teruji, di `simulation/linux_utils.py`. |
 | K-11 | Rendah | Ditutup | `data/admin_password.json`, `data/filemate.db`, `data/hasil.csv`, `data/feedback_user.csv` dan `__pycache__/` pernah terlacak git. | Sudah: dihapus dari git + `.gitignore`. Hash lama masih ada di riwayat git → ganti password admin. |
@@ -191,6 +217,7 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 ## 5. Checklist Deploy Aman
 
 - [ ] `.env` berisi `SECRET_KEY` acak panjang (`python -c "import secrets;print(secrets.token_hex(32))"`)
+- [ ] `VIRUSTOTAL_API_KEY` disimpan hanya di `.env` server (atau dibiarkan kosong); tidak ditaruh di frontend/log
 - [ ] `ADMIN_PASSWORD_HASH` diisi lewat `python backend/atur_password_admin.py` (min. 8 karakter) dan `.env` yang sama disalin ke setiap server
 - [ ] Password admin dibuat ulang di server (segera setelah server jalan, sebelum link disebar)
 - [ ] `COOKIE_SECURE=1` dan situs memakai HTTPS

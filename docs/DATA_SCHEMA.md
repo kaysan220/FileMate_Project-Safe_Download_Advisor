@@ -2,11 +2,12 @@
 
 Dokumen ini menjelaskan semua data yang dipakai FileMate *(diperbarui 01/12/2026)*:
 
-1. **`data/skenario.json`** — bank soal (dibaca saja, dikelola tim).
-2. **`data/filemate.db`** — database SQLite untuk skor & feedback.
-3. **State di memori** — sesi simulasi & batas kiriman per IP.
-4. **Data admin** — file JSON password & penundaan login.
-5. **CSV ekspor** — dibuat saat admin mengunduh data.
+1. **`data/skenario.json`** — bank soal dan isi kasus (dibaca saja, dikelola tim).
+2. **`data/teks_umum.json`** — teks umum UI, dikirim lewat `GET /api/simulation/texts`.
+3. **`data/filemate.db`** — database SQLite untuk skor & feedback.
+4. **State di memori** — sesi simulasi & batas kiriman per IP.
+5. **Data admin** — file JSON password & penundaan login.
+6. **CSV ekspor** — dibuat saat admin mengunduh data.
 
 ---
 
@@ -71,9 +72,23 @@ Isi saat ini: SPOOFING 4, HASH 3, FATIGUE 3 skenario (47 file, 23 malware).
 | `size`          | string        |       | ✔      | Ukuran tampilan, mis. `"24.5 MB"` |
 | `hash`          | string (64 hex)| ✔    | ✔      | SHA-256 **asli** file dummy, ditulis oleh `buat_dummy.py` (sama dengan hasil `/api/hash`) |
 | `expectedHash`  | string\|null  |       | ✔      | SHA-256 "resmi developer". File aman: sama dengan `hash`. Malware: sengaja berbeda 8 karakter. `null` = tidak ada kode resmi untuk dicocokkan |
+| `isi`           | string[]      |       | ✔      | Isi dokumen yang ditampilkan saat file dibuka; pada kasus Kantor wajib ada untuk semua file, termasuk jebakan |
 | `isMalware`     | boolean       | ✔     | ✘      | **Kunci jawaban** — hanya di server |
 
-### 1.4 Contoh
+### 1.4 Workspace
+
+`workspace` menyimpan isi kasus yang diperlukan UI dan dikirim publik saat `/api/session/start`.
+`tempat` berisi nama, tugas, dan `benda[]`; setiap `benda.id` dicocokkan UI dengan koordinat di JavaScript.
+Field per kasus seperti `bukuKontak`, `pesanKantor`, `telepon`, `balasanLapor`, `akibat`, dan `penutup`
+juga publik. Isi dokumen `files[].isi` tetap publik untuk semua file agar isi tidak membocorkan mana yang jebakan.
+
+`workspace.setelahKeputusan` bersifat rahasia dan dibuang oleh `versi_publik()`. Server hanya
+mengirim kontennya sebagai `after_decision` pada respons `decide` untuk file yang terkait.
+
+Teks umum (layar nama, prolog, dialog, dan petunjuk peta) berada di `data/teks_umum.json`, bukan di
+bank skenario. UI mengambilnya lewat `GET /api/simulation/texts`.
+
+### 1.5 Contoh
 
 ```json
 {
@@ -109,7 +124,7 @@ Isi saat ini: SPOOFING 4, HASH 3, FATIGUE 3 skenario (47 file, 23 malware).
 }
 ```
 
-### 1.5 Aturan penulisan skenario
+### 1.6 Aturan penulisan skenario
 - `id` skenario dan `id` file **harus unik** di seluruh bank (state sesi memakai `id` sebagai kunci).
 - `realName` harus ada sebagai file di `data/dummy_files/` agar `/api/inspect` & `/api/hash` berhasil.
 - `python data/buat_dummy.py` menghapus isi `data/dummy_files/`, membuat ulang file dummy aman berisi
@@ -242,9 +257,12 @@ _hasil[session_id] = {                          # setelah /finish, menunggu /sav
 - `/finish` memindahkan sesi dari `_sesi` ke `_hasil`.
 
 ### 3.2 Batas kiriman per IP
-`backend/app/common/kiriman.py` menyimpan `_riwayat[(jenis, ip)] = [timestamp, ...]` untuk
-`/api/session/<sid>/save` (`jenis="skor"`) dan `/api/session/<sid>/feedback` (`jenis="feedback"`).
-Hilang saat restart.
+`backend/app/common/kiriman.py` menyimpan `_riwayat[(jenis, ip)] = [timestamp, ...]` dan
+`_jendela_por_kunci[(jenis, ip)] = window_seconds` untuk menjaga retensi timestamp saat cleanup
+menghapus key melewati ambang ukuran tabel. Batas skor dan feedback berlaku terpisah.
+Rate limit per-IP VirusTotal memakai mekanisme yang sama. Cache miss VirusTotal juga memiliki
+batas global per proses (default 4 per menit dan 100 per 24 jam); hitungan ini disimpan di memori
+service VirusTotal. Seluruh limit berbasis memori hilang saat restart dan tidak dibagi antar-worker.
 
 ---
 

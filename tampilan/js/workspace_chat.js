@@ -8,7 +8,7 @@
      /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
      /decide             -> dari Buka, Pasang, Hapus, dan Blokir & laporkan
    Blokir & laporkan hanya ada di chat nomor yang tidak tersimpan, jadi boleh mengirim "delete".
-   Memakai dari common.js: escapeHTML. Dari data_tampilan_sementara.js: TAMPILAN_SEMENTARA.
+   UI label dan ikon dari data_tampilan_sementara.js; isi kasus dari skenario server.
    Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog,
    tampilkanPenutupHari, nextScenario. Dari peta.js: Peta.temuan.
    Gaya catatan, toast, dan adegan keluar memakai kelas .kz-* dari workspace_email.css.
@@ -68,7 +68,7 @@ const WorkspaceChat = (() => {
             cek: Object.fromEntries(kasus.files.map(f => [f.id, { sumber: false, jenis: false, tanya: false }])),
             catatan: Peta.temuan(),
             asliTerkirim: false, sudahDitagih: false, akibat: null, akhir: null, selesai: false,
-            bus: T().busMenit
+            bus: w.busMenit
         };
         el('wsKasus').textContent = `Kasus ${nomor} dari ${total}`;
         el('wsSkor').textContent = `Skor ${currentScore}`;
@@ -80,7 +80,7 @@ const WorkspaceChat = (() => {
                 <div class="kz-fokus"></div>
                 <img class="hz-tangan" src="${ASET}tangan_hp.png" alt="">
                 <section class="hz-layar" id="hzLayar" aria-label="Layar HP">
-                    <div class="hz-status"><span>${escapeHTML(T().jam)}</span><span id="hzBus"></span></div>
+                    <div class="hz-status"><span>${escapeHTML(w.waktu.split(', ').pop())}</span><span id="hzBus"></span></div>
                     <div class="hz-isi" id="hzIsi"></div>
                     <nav class="hz-taskbar" id="hzTaskbar" aria-label="Aplikasi"></nav>
                 </section>
@@ -217,7 +217,7 @@ const WorkspaceChat = (() => {
 
     function gambarKontak() {
         return `<h2 class="hz-judul">${escapeHTML(T().app.kontak)}</h2>
-            <ul class="hz-daftar">${T().kontak.map((x, i) => `
+        <ul class="hz-daftar">${k.w.bukuKontak.map((x, i) => `
                 <li><button type="button" class="hz-baris" data-aksi="kontak" data-id="${i}"><i aria-hidden="true"></i>
                     <span><strong>${escapeHTML(x.nama)}</strong><span>${escapeHTML(x.isi)}</span></span></button></li>`).join('')}
             </ul>`;
@@ -227,12 +227,12 @@ const WorkspaceChat = (() => {
         const p = k.panggilan;
         if (!p) {
             return `<h2 class="hz-judul">${escapeHTML(T().app.telepon)}</h2>
-                <ul class="hz-daftar">${T().telepon.map((x, i) => `
+                <ul class="hz-daftar">${k.w.telepon.map((x, i) => `
                     <li><button type="button" class="hz-baris" data-aksi="telepon" data-id="${i}"><i aria-hidden="true"></i>
                         <span><strong>${escapeHTML(x.nama)}</strong><span>${escapeHTML(T().app.telepon)}</span></span></button></li>`).join('')}
                 </ul>`;
         }
-        const x = T().telepon[p.i];
+        const x = k.w.telepon[p.i];
         return `<div class="hz-panggil">
             <p class="hz-panggil-nama"><span>${escapeHTML(T().memanggil)}</span><strong>${escapeHTML(x.nama)}</strong></p>
             <div class="hz-gel-daftar">${p.isi.map(gelembung).join('')}</div>
@@ -241,9 +241,9 @@ const WorkspaceChat = (() => {
     }
 
     function gambarAkibat() {
-        const x = kontak(T().akibat.kontak);
+        const x = kontak(k.w.akibat.kontak);
         return `${kepala(x)}
-            <p class="kz-banner hz-akibat-banner" role="alert">${escapeHTML(T().akibat.banner)}</p>
+            <p class="kz-banner hz-akibat-banner" role="alert">${escapeHTML(k.w.akibat.banner)}</p>
             <div class="hz-gel-daftar" id="hzObrolan">${k.akibat.pesan.map(p => gelembung({ ...p, dari: p.saya ? 'saya' : 'dia' })).join('')}</div>`;
     }
 
@@ -337,6 +337,7 @@ const WorkspaceChat = (() => {
             || (aksiFile === 'open' ? 'OPENED_SAFE' : 'QUARANTINED_CORRECT');
         setScore(data.current_score);
         if (data.scenario_done) k.akhir = data;
+        k.teksSetelahKeputusan = data.after_decision || null;
         tutupOv(false);
         gambar();
         return data;
@@ -356,14 +357,15 @@ const WorkspaceChat = (() => {
         if (!belum() || k.sudahDitagih) return;
         k.sudahDitagih = true;
         await tunggu(1500);
-        if (belum()) ketikLalu(k.pengirim, [{ dari: 'dia', teks: T().tagih }]);
+        if (belum()) ketikLalu(k.pengirim, [{ dari: 'dia', teks: k.w.tagih }]);
     }
 
     async function setelahFileNomorBaru() {
         await tunggu(900);
         if (!file(k.fileAwal).jebakan) return;
-        if (!k.asliTerkirim) await kirimAsli(T().rinaPeringatan);
-        else await ketikLalu('rina', [{ dari: 'dia', teks: T().rinaMakasih }]);
+        const teks = k.teksSetelahKeputusan || {};
+        if (!k.asliTerkirim && teks.rinaPeringatan) await kirimAsli(teks.rinaPeringatan);
+        else if (k.asliTerkirim && teks.rinaMakasih) await ketikLalu('rina', [{ dari: 'dia', teks: teks.rinaMakasih }]);
     }
 
     // Pilihan bertanya ke Rina dipakai sekali, lewat chat atau telepon
@@ -413,12 +415,12 @@ const WorkspaceChat = (() => {
         if (k.selesai) return;
         k.akibat = { pesan: [] };
         k.app = 'pesan';
-        k.aktif = T().akibat.kontak;
+        k.aktif = k.w.akibat.kontak;
         k.info = false;
         el('hzLayar').classList.add('kedip');
         gambar();
-        suara(T().akibat.banner);
-        for (const p of T().akibat.pesan) {
+        suara(k.w.akibat.banner);
+        for (const p of k.w.akibat.pesan) {
             await tunggu(1600);
             if (k.selesai) return;
             k.akibat.pesan.push({ ...p, segar: true });
@@ -435,7 +437,7 @@ const WorkspaceChat = (() => {
         const terlihat = id => k.kontak.some(x => x.pesan.some(p => p.file === id));
         const belum = k.kasus.files.filter(f => !f.status);
         if (belum.some(f => terlihat(f.id))) {
-            const t = TAMPILAN_SEMENTARA.keluarKasus;
+            const t = teksUmum.keluarKasus;
             if (!await tanyaDialog({ judul: t.chat.judul, teks: t.chat.teks, batal: t.kembali, ya: t.chat.lanjut })) return;
         }
         k.selesai = true;
@@ -461,17 +463,17 @@ const WorkspaceChat = (() => {
             jenis: { found: hitung(c => c.jenis), total: files.length },
             checksum: { found: 0, total: 0 }
         };
-        let judul = a ? a.lesson_title : T().penutup.awal;
-        let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${T().penutup.belum}` : '');
+        let judul = a ? a.lesson_title : k.w.penutup.awal;
+        let teks = a ? a.lesson_body : (jumlahBelum ? `${jumlahBelum} ${T().penutupBelum}` : '');
         if (bahaya) {
-            judul = T().penutup.bahaya;
-            teks = a ? a.ending : `${T().akibat.banner}.`;
+            judul = k.w.penutup.bahaya;
+            teks = a ? a.ending : `${k.w.akibat.banner}.`;
         }
         tampilkanPenutupHari({
             wadah: layar().querySelector('.kz'),
             judul, teks, bahaya, signs,
             berita: a && a.real_case,
-            lanjut: T().penutup.lanjut
+            lanjut: k.w.penutup.lanjut
         });
     }
 
@@ -517,7 +519,7 @@ const WorkspaceChat = (() => {
             }
         },
         kontak(i) {
-            const x = T().kontak[Number(i)];
+            const x = k.w.bukuKontak[Number(i)];
             if (x) catat(`${x.nama} di kontak: ${x.isi}`);
         },
         async balas(i) {
@@ -536,7 +538,7 @@ const WorkspaceChat = (() => {
             else ketikLalu(x.id, data.replies.map(teks => ({ dari: 'dia', teks })));
         },
         telepon(i) {
-            const x = T().telepon[Number(i)];
+            const x = k.w.telepon[Number(i)];
             if (!x) return;
             k.panggilan = { i: Number(i), isi: [] };
             gambar();
@@ -572,13 +574,13 @@ const WorkspaceChat = (() => {
             k.fileAktif = f.id;
             if (cek.needs_install) {
                 // Seperti di HP asli: membuka APK belum memasang apa pun
-                const t = T().pasang;
+                const t = k.w.dialogPasang;
                 bukaOv(`<h3 id="hzOvJudul">${escapeHTML(t.judul)}</h3><p>${escapeHTML(t.teks)}</p>
                     <div class="hz-ov-aksi">${tombol('tutup-ov', escapeHTML(t.batal), 'kz-pil')}${tombol('pasang', escapeHTML(t.ya), 'kz-pil utama', f.id)}</div>`, 'tengah');
                 return;
             }
             if (!await putuskan(f.id, 'open')) return;
-            const u = T().undangan;
+            const u = k.w.undangan;
             bukaOv(`<p class="hz-undangan-kecil">${escapeHTML(u.judul)}</p>
                 <h3 id="hzOvJudul" class="hz-undangan-nama">${escapeHTML(u.nama)}</h3>
                 <p>${escapeHTML(u.isi)}</p>

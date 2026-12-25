@@ -5,7 +5,7 @@
    teks tanpa skor dan tanpa request ke server.
    Posisi diambil dari frame Figma 960 x 540, ditulis dalam persen.
    Memakai dari common.js: escapeHTML. Dari game.js: currentScore, aturHud.
-   Teks dan posisi: TAMPILAN_SEMENTARA.tempat (data_tampilan_sementara.js).
+   Posisi dan gambar dari TAMPILAN_SEMENTARA; teks tempat dari API skenario.
    ========================================================= */
 const Peta = (() => {
     const ASET = '../tampilan/aset/peta/';
@@ -47,19 +47,38 @@ const Peta = (() => {
 
     // Gambar tempat tanpa hotspot; workspace memakainya lagi sebagai latar yang diperbesar
     function isiAdegan(t) {
-        return `<img class="peta-latar" src="${ASET}${t.latar}" alt="${escapeHTML(t.nama)}">
+        return `<img class="peta-latar" src="${ASET}${t.latar}" alt="">
                 ${t.malam ? '<div class="peta-gelap" aria-hidden="true"></div><div class="peta-meja" aria-hidden="true"></div>' : ''}
                 ${(t.gambar || []).map(gambarBenda).join('')}
                 ${layarMini(t.layar)}`;
     }
 
-    function adegan(jenis) {
-        const t = TAMPILAN_SEMENTARA.tempat[jenis];
+    function adegan(jenis, kasus) {
+        const statis = TAMPILAN_SEMENTARA.tempat[jenis];
+        const t = kasus ? {
+            ...statis,
+            gambar: statis.gambar.map(g => Number.isInteger(g.untuk) && kasus.workspace.tempat.benda[g.untuk]
+                ? { ...g, isi: kasus.workspace.tempat.benda[g.untuk].isi }
+                : g)
+        } : statis;
         return `<div class="peta-gambar ${t.malam ? 'malam' : ''}" aria-hidden="true">${isiAdegan(t)}</div>`;
     }
 
     function tampilkan(kasus, nomor, semuaKasus, bukaWorkspace) {
-        const t = TAMPILAN_SEMENTARA.tempat[kasus.workspace.jenis];
+        const statis = TAMPILAN_SEMENTARA.tempat[kasus.workspace.jenis];
+        const w = kasus.workspace;
+        const t = {
+            ...statis,
+            ...w.tempat,
+            waktu: w.waktu,
+            gambar: statis.gambar.map(g => Number.isInteger(g.untuk) && w.tempat.benda[g.untuk]
+                ? { ...g, isi: w.tempat.benda[g.untuk].isi }
+                : g),
+            benda: w.tempat.benda.map(b => ({
+                ...statis.benda.find(x => x.id === b.id),
+                ...b
+            }))
+        };
         buka = bukaWorkspace;
         jenis = kasus.workspace.jenis;
         sedangMasuk = false;
@@ -75,7 +94,7 @@ const Peta = (() => {
         const hotspot = (b, i) => `<button type="button" class="peta-hotspot${labelAtas(b.kotak)}${adaGambar(i)}" data-benda="${i}" data-label="${escapeHTML(b.label)}"
             style="${posisi(b.kotak)}" aria-label="${escapeHTML(b.label)}" aria-expanded="false"></button>`;
         const daftarTempat = semuaKasus.map((s, i) => {
-            const nama = TAMPILAN_SEMENTARA.tempat[s.workspace.jenis].nama;
+            const nama = s.workspace.tempat.nama;
             if (i + 1 < nomor) return `<li><span>${escapeHTML(nama)}</span><small>Selesai</small></li>`;
             if (i + 1 > nomor) return `<li><span>${escapeHTML(nama)}</span><small>Nanti</small></li>`;
             return `<li><button type="button" class="peta-tempat" data-perangkat>
@@ -85,7 +104,7 @@ const Peta = (() => {
         let petunjuk = '';
         try {
             if (!localStorage.getItem(KUNCI_PETUNJUK)) {
-                const p = TAMPILAN_SEMENTARA.petunjukAwal;
+                const p = teksUmum.petunjukAwal;
                 petunjuk = `<div class="peta-petunjuk" id="petaPetunjuk" role="note"><strong>${escapeHTML(p.judul)}</strong><span>${escapeHTML(p.teks)}</span></div>`;
                 localStorage.setItem(KUNCI_PETUNJUK, '1');
             }

@@ -18,6 +18,11 @@ def muat_bank():
         return json.load(f)
 
 
+def muat_teks_umum():
+    with open(current_app.config["TEKS_UMUM_PATH"], "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 def pilih_skenario():
     """1 skenario acak per kategori (deep copy), urutannya mengikuti KATEGORI."""
     bank = muat_bank()
@@ -54,6 +59,14 @@ def jawaban_orang(sken, id_orang, pilihan=None):
                     "checked_file": w["filePenipu"] if p.get("tanya") else None,
                     "sent_file": w["fileAsli"] if p.get("kirimAsli") else None}
     return None
+
+
+def teks_setelah_keputusan(sken, file_id):
+    """Teks yang baru boleh dikirim setelah file terkait diputuskan."""
+    w = sken.get("workspace") or {}
+    if file_id != w.get("filePenipu"):
+        return None
+    return w.get("setelahKeputusan")
 
 
 def _workspace_publik(w):

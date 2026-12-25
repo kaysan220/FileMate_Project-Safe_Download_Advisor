@@ -16,6 +16,80 @@
             "workspace": {
                 "jenis": "chat",
                 "waktu": "Senin, 16.10",
+                "tempat": {
+                    "nama": "Halte",
+                    "tugas": "HP kamu bergetar.",
+                    "benda": [
+                        {
+                            "id": "jadwal_bus",
+                            "label": "Papan jadwal bus",
+                            "teks": "Jadwal: bus datang 5 menit lagi."
+                        }
+                    ]
+                },
+                "busMenit": 3,
+                "bukuKontak": [
+                    {
+                        "nama": "Ibu",
+                        "isi": "Tersimpan"
+                    },
+                    {
+                        "nama": "Rina",
+                        "isi": "+62 812-xxxx-2233 · 2 grup yang sama"
+                    },
+                    {
+                        "nama": "Grup Keluarga",
+                        "isi": "12 anggota"
+                    }
+                ],
+                "telepon": [
+                    {
+                        "id": "rina",
+                        "nama": "Rina",
+                        "pilihan": 0
+                    }
+                ],
+                "undangan": {
+                    "judul": "Undangan Pernikahan",
+                    "nama": "Rina & Dimas",
+                    "isi": "Sabtu, 10.00 · Gedung Serbaguna Melati"
+                },
+                "dialogPasang": {
+                    "judul": "Pasang aplikasi ini?",
+                    "teks": "Aplikasi ini berasal dari luar toko aplikasi resmi dan meminta izin membaca SMS dan kontak.",
+                    "batal": "Batal",
+                    "ya": "Pasang"
+                },
+                "tagih": "Undangannya udah dibuka belum? Dibuka sekarang ya",
+                "akibat": {
+                    "kontak": "ibu",
+                    "banner": "Akun chat kamu masuk di perangkat lain",
+                    "pesan": [
+                        {
+                            "saya": true,
+                            "teks": "Ma, aku lagi butuh transfer 2 juta sekarang. Nanti aku ganti ya"
+                        },
+                        {
+                            "teks": "Nak, ini beneran kamu? Kok tumben"
+                        },
+                        {
+                            "teks": "Ibu telepon nggak diangkat"
+                        }
+                    ]
+                },
+                "setelahKeputusan": {
+                    "rinaPeringatan": [
+                        "Eh, ada yang pakai namaku buat nyebar undangan palsu. Jangan dibuka ya!",
+                        "Yang asli ini"
+                    ],
+                    "rinaMakasih": "Makasih udah nanya dulu ya. Aku ingetin yang lain juga"
+                },
+                "penutup": {
+                    "lanjut": "Lanjut ke malam",
+                    "bahaya": "Undangan itu sempat dipasang.",
+                    "awal": "Kamu naik bus lebih dulu.",
+                    "belum": "file belum kamu putuskan, dan dicatat \"belum diperiksa\"."
+                },
                 "filePenipu": "cu1_f1",
                 "fileAsli": "cu1_f2",
                 "kasusNyata": {
@@ -129,7 +203,6 @@
                     }
                 ],
                 "jam": "16.10",
-                "busMenit": 3,
                 "tersimpan": [
                     "rina",
                     "keluarga",
@@ -147,87 +220,10 @@
                 "sudahDiblokir": "Kamu memblokir nomor ini",
                 "dihapus": "File dihapus dari chat ini.",
                 "memasang": "Memasang...",
-                "tagih": "Undangannya udah dibuka belum? Dibuka sekarang ya",
                 "catatanJudul": "Catatan temuan",
                 "catatanKosong": "Belum ada temuan.",
                 "keluar": "Masukin HP",
-                "busDatang": "Bus datang",
-                "tempat": {
-                    "nama": "Halte",
-                    "tugas": "HP kamu bergetar.",
-                    "benda": [
-                        {
-                            "id": "jadwal_bus",
-                            "label": "Papan jadwal bus",
-                            "teks": "Jadwal: bus datang 5 menit lagi."
-                        }
-                    ]
-                },
-                "bukuKontak": [
-                    {
-                        "nama": "Ibu",
-                        "isi": "Tersimpan"
-                    },
-                    {
-                        "nama": "Rina",
-                        "isi": "+62 812-xxxx-2233 · 2 grup yang sama"
-                    },
-                    {
-                        "nama": "Grup Keluarga",
-                        "isi": "12 anggota"
-                    }
-                ],
-                "telepon": [
-                    {
-                        "id": "rina",
-                        "nama": "Rina",
-                        "pilihan": 0
-                    }
-                ],
-                "undangan": {
-                    "judul": "Undangan Pernikahan",
-                    "nama": "Rina & Dimas",
-                    "isi": "Sabtu, 10.00 · Gedung Serbaguna Melati"
-                },
-                "dialogPasang": {
-                    "judul": "Pasang aplikasi ini?",
-                    "teks": "Aplikasi ini berasal dari luar toko aplikasi resmi dan meminta izin membaca SMS dan kontak.",
-                    "batal": "Batal",
-                    "ya": "Pasang"
-                },
-                "akibat": {
-                    "kontak": "ibu",
-                    "banner": "Akun chat kamu masuk di perangkat lain",
-                    "pesan": [
-                        {
-                            "saya": true,
-                            "teks": "Ma, aku lagi butuh transfer 2 juta sekarang. Nanti aku ganti ya"
-                        },
-                        {
-                            "teks": "Nak, ini beneran kamu? Kok tumben"
-                        },
-                        {
-                            "teks": "Ibu telepon nggak diangkat"
-                        }
-                    ]
-                },
-                "setelahKeputusan": {
-                    "rinaPeringatan": [
-                        "Eh, ada yang pakai namaku buat nyebar undangan palsu. Jangan dibuka ya!",
-                        "Yang asli ini"
-                    ],
-                    "rinaMakasih": "Makasih udah nanya dulu ya. Aku ingetin yang lain juga",
-                    "rinaTanya": [
-                        "Undangannya udah kamu lihat?",
-                        "Kalau belum sempat, acaranya Sabtu jam 10 di Gedung Serbaguna ya"
-                    ]
-                },
-                "penutup": {
-                    "lanjut": "Lanjut ke malam",
-                    "bahaya": "Undangan itu sempat dipasang.",
-                    "awal": "Kamu naik bus lebih dulu.",
-                    "belum": "file belum kamu putuskan, dan dicatat \"belum diperiksa\"."
-                }
+                "busDatang": "Bus datang"
             },
             "files": [
                 {
@@ -289,6 +285,92 @@
             "workspace": {
                 "jenis": "browser",
                 "waktu": "Senin, 22.40",
+                "tempat": {
+                    "nama": "Kamar",
+                    "tugas": "Video liburan tinggal diekspor.",
+                    "benda": [
+                        {
+                            "id": "poster",
+                            "label": "Poster channel",
+                            "teks": "Channel kamu: 1.204 subscriber.",
+                            "isi": [
+                                "Channel kamu",
+                                "1.204 subscriber"
+                            ]
+                        },
+                        {
+                            "id": "catatan",
+                            "label": "Catatan di dinding",
+                            "teks": "Catatan di dinding: \"Upload video liburan sebelum Rabu!\""
+                        }
+                    ]
+                },
+                "editor": {
+                    "judul": "EditVideo Gratis · Video liburan.mp4",
+                    "merek": "EditVideo",
+                    "menu": [
+                        "Filter",
+                        "Musik",
+                        "Teks"
+                    ],
+                    "ekspor": "Ekspor",
+                    "terkunci": "Watermark tetap ada · fitur premium terkunci",
+                    "diekspor": "Video diekspor · watermark kecil di pojok",
+                    "langganan": "Langganan EditVideo Pro aktif"
+                },
+                "promo": {
+                    "judul": "Hapus watermark & buka fitur premium",
+                    "ya": "Langganan",
+                    "nanti": "Nanti aja"
+                },
+                "pencarian": {
+                    "saran": [
+                        "aplikasi edit video gratis",
+                        "aplikasi edit video full version",
+                        "aplikasi edit video tanpa watermark"
+                    ],
+                    "jumlah": "Sekitar 1.240.000 hasil",
+                    "resmi": {
+                        "judul": "EditVideo · Edit video liburan langsung dari laptop",
+                        "ket": "Unduh EditVideo Gratis atau Pro dari situs resmi."
+                    },
+                    "lain": {
+                        "alamat": "unduh-gratis.example",
+                        "judul": "EditVideo Pro full version gratis, tanpa watermark",
+                        "ket": "Unduh cepat, tanpa daftar."
+                    },
+                    "video": "Video · 12:04 · 48 rb x ditonton"
+                },
+                "langganan": "Langganan dicatat (simulasi, tanpa pembayaran). Pemasang lain di Download nggak dibutuhkan lagi.",
+                "terpasang": {
+                    "judul": "EditVideo Gratis terpasang",
+                    "teks": "Video bisa diekspor, watermark kecil tetap ada di pojok."
+                },
+                "akibat": {
+                    "notif": [
+                        {
+                            "dari": "NontonIn",
+                            "waktu": "2 menit lalu",
+                            "teks": "Kata sandi akun kamu baru saja diubah"
+                        },
+                        {
+                            "dari": "NontonIn",
+                            "waktu": "1 menit lalu",
+                            "teks": "Login baru dari perangkat yang nggak dikenal"
+                        },
+                        {
+                            "dari": "Channel kamu",
+                            "waktu": "baru saja",
+                            "teks": "Video baru diunggah: \"Cara pasang EditVideo Pro gratis, semua fitur kebuka\""
+                        }
+                    ]
+                },
+                "penutup": {
+                    "lanjut": "Lihat hasil",
+                    "bahaya": "Pemasang itu sempat dijalankan.",
+                    "awal": "Kamu menutup laptop lebih dulu.",
+                    "belum": "file belum kamu putuskan, dan dicatat \"belum diperiksa\"."
+                },
                 "kasusNyata": {
                     "teks": "Pada 2021, peneliti keamanan menemukan ribuan video YouTube yang menyuruh penonton memasang aplikasi dari link di deskripsi. Isinya pencuri password, lalu akun korban dipakai membuat video baru untuk menyebarkan malware yang sama.",
                     "sumber": "CNN Indonesia",
@@ -355,7 +437,7 @@
                         },
                         {
                             "nama": "EditVideo Pro",
-                            "harga": "Rp99 rb/bulan",
+                            "harga": "Rp99.000 per bulan",
                             "ket": "Tanpa tanda air, ditambah efek dan musik latar.",
                             "file": "Setup_EditVideo_Pro.exe",
                             "ukuran": "84 MB",
@@ -386,7 +468,6 @@
                         "dari": "editvideo.example"
                     }
                 ],
-                "langganan": "Langganan dicatat (simulasi, tanpa pembayaran). Pemasang lain di Download nggak dibutuhkan lagi.",
                 "sudahLangganan": "Langganan EditVideo Pro aktif",
                 "tabBaru": "Tab baru",
                 "kembali": "Kembali",
@@ -396,57 +477,6 @@
                 "catatanKosong": "Belum ada temuan.",
                 "keluar": "Tutup laptop",
                 "lampu": "Lampu dimatikan",
-                "tempat": {
-                    "nama": "Kamar",
-                    "tugas": "Video liburan tinggal diekspor.",
-                    "benda": [
-                        {
-                            "id": "poster",
-                            "label": "Poster channel",
-                            "teks": "Channel kamu: 1.204 subscriber."
-                        },
-                        {
-                            "id": "catatan",
-                            "label": "Catatan di dinding",
-                            "teks": "Catatan di dinding: \"Upload video liburan sebelum Rabu!\""
-                        }
-                    ]
-                },
-                "editor": {
-                    "judul": "EditVideo Gratis · Video liburan.mp4",
-                    "merek": "EditVideo",
-                    "menu": [
-                        "Filter",
-                        "Musik",
-                        "Teks"
-                    ],
-                    "ekspor": "Ekspor",
-                    "terkunci": "Watermark tetap ada · fitur premium terkunci",
-                    "diekspor": "Video diekspor · watermark kecil di pojok"
-                },
-                "promo": {
-                    "judul": "Hapus watermark & buka fitur premium",
-                    "ya": "Langganan",
-                    "nanti": "Nanti aja"
-                },
-                "pencarian": {
-                    "saran": [
-                        "aplikasi edit video gratis",
-                        "aplikasi edit video full version",
-                        "aplikasi edit video tanpa watermark"
-                    ],
-                    "jumlah": "Sekitar 1.240.000 hasil",
-                    "video": "Video · 12:04 · 48 rb x ditonton",
-                    "resmi": {
-                        "judul": "EditVideo · Edit video liburan langsung dari laptop",
-                        "ket": "Unduh EditVideo Gratis atau Pro dari situs resmi."
-                    },
-                    "lain": {
-                        "alamat": "unduh-gratis.example",
-                        "judul": "EditVideo Pro full version gratis, tanpa watermark",
-                        "ket": "Unduh cepat, tanpa daftar."
-                    }
-                },
                 "download": {
                     "judul": "File · ~/Downloads",
                     "kolom": [
@@ -482,35 +512,6 @@
                     "sama": "Kode sama persis",
                     "punyamu": "Kode file kamu",
                     "catatan": "Cuma membandingkan kode. Keputusannya tetap di kamu."
-                },
-                "terpasang": {
-                    "judul": "EditVideo Gratis terpasang",
-                    "teks": "Video bisa diekspor, watermark kecil tetap ada di pojok."
-                },
-                "akibat": {
-                    "notif": [
-                        {
-                            "dari": "NontonIn",
-                            "waktu": "2 menit lalu",
-                            "teks": "Kata sandi akun kamu baru saja diubah"
-                        },
-                        {
-                            "dari": "NontonIn",
-                            "waktu": "1 menit lalu",
-                            "teks": "Login baru dari perangkat yang nggak dikenal"
-                        },
-                        {
-                            "dari": "Channel kamu",
-                            "waktu": "baru saja",
-                            "teks": "Video baru diunggah: \"Cara pasang EditVideo Pro gratis, semua fitur kebuka\""
-                        }
-                    ]
-                },
-                "penutup": {
-                    "lanjut": "Lihat hasil",
-                    "bahaya": "Pemasang itu sempat dijalankan.",
-                    "awal": "Kamu menutup laptop lebih dulu.",
-                    "belum": "file belum kamu putuskan, dan dicatat \"belum diperiksa\"."
                 }
             },
             "hintAuthor": "FileMate",
@@ -580,6 +581,97 @@
             "workspace": {
                 "jenis": "email",
                 "waktu": "Senin, 08.10",
+                "tempat": {
+                    "nama": "Kantor",
+                    "tugas": "Rapikan berkas sebelum rapat jam 10.",
+                    "benda": [
+                        {
+                            "id": "catatan",
+                            "label": "Notes di pintu",
+                            "teks": "Notes di pintu: Ruang Dewi Lestari · Bagian Keuangan dewi@sinarjaya.example"
+                        },
+                        {
+                            "id": "sop",
+                            "label": "Rak map SOP",
+                            "teks": "Map SOP: Email aneh? Lapor IT di ekstensi 112."
+                        },
+                        {
+                            "id": "amplop",
+                            "label": "Amplop dari kurir",
+                            "teks": "Amplop dari kurir: Tagihan bulan Oktober · PT Mitra Niaga"
+                        }
+                    ]
+                },
+                "bukuKontak": [
+                    {
+                        "nama": "Bu Dewi",
+                        "isi": "dewi@sinarjaya.example"
+                    },
+                    {
+                        "nama": "HRD",
+                        "isi": "hrd@sinarjaya.example"
+                    },
+                    {
+                        "nama": "Andi",
+                        "isi": "andi@sinarjaya.example"
+                    },
+                    {
+                        "nama": "PT Mitra Niaga",
+                        "isi": "tagihan@mitraniaga.example"
+                    },
+                    {
+                        "nama": "Bagian Keuangan",
+                        "isi": "Telepon ekst. 204"
+                    },
+                    {
+                        "nama": "Bagian IT",
+                        "isi": "Telepon ekst. 112"
+                    }
+                ],
+                "pesanKantor": [
+                    "Bu Dewi",
+                    "Andi",
+                    "HRD",
+                    "Bagian IT"
+                ],
+                "telepon": [
+                    {
+                        "nama": "Bagian Keuangan",
+                        "ekst": "204",
+                        "ke": "bagian Keuangan"
+                    }
+                ],
+                "balasanLapor": {
+                    "judul": "Dilaporkan ke Bagian IT",
+                    "teks": "\"Makasih, kami cek dulu ya.\""
+                },
+                "akibat": {
+                    "banner": "sudah dijalankan",
+                    "pesan": [
+                        {
+                            "dari": "Andi",
+                            "teks": "File laporan di folder bersama kok nggak bisa dibuka?"
+                        },
+                        {
+                            "dari": "HRD",
+                            "teks": "Semua file kami tiba-tiba berubah nama jadi .locked"
+                        },
+                        {
+                            "dari": "Bagian IT",
+                            "teks": "Jangan buka lampiran apa pun dulu. Kami cek semua komputer."
+                        }
+                    ]
+                },
+                "rapat": {
+                    "waktu": "Senin, 10.00",
+                    "chip": "10.00 · Rapat dimulai"
+                },
+                "penutup": {
+                    "lanjut": "Lanjut ke sore",
+                    "bahaya": "Lampiran itu sempat dibuka.",
+                    "awal": "Kamu ke ruang rapat lebih dulu.",
+                    "belum": "lampiran belum kamu putuskan, dan dicatat \"belum diperiksa\"."
+                },
                 "kasusNyata": {
                     "teks": "Awal 2026, lebih dari 1.600 email yang menyamar sebagai pemberitahuan audit pajak dikirim ke perusahaan di Indonesia dan beberapa negara lain. Begitu lampirannya dibuka, penyerang bisa mengendalikan komputer itu dari jauh.",
                     "sumber": "Gizmologi",
@@ -705,100 +797,9 @@
                 "catatanJudul": "Catatan temuan",
                 "catatanKosong": "Belum ada temuan.",
                 "keluar": "Ke ruang rapat",
-                "tempat": {
-                    "nama": "Kantor",
-                    "tugas": "Rapikan berkas sebelum rapat jam 10.",
-                    "benda": [
-                        {
-                            "id": "catatan",
-                            "label": "Notes di pintu",
-                            "teks": "Notes di pintu: Ruang Dewi Lestari · Bagian Keuangan dewi@sinarjaya.example"
-                        },
-                        {
-                            "id": "sop",
-                            "label": "Rak map SOP",
-                            "teks": "Map SOP: Email aneh? Lapor IT di ekstensi 112."
-                        },
-                        {
-                            "id": "amplop",
-                            "label": "Amplop dari kurir",
-                            "teks": "Amplop dari kurir: Tagihan bulan Oktober · PT Mitra Niaga"
-                        }
-                    ]
-                },
-                "bukuKontak": [
-                    {
-                        "nama": "Bu Dewi",
-                        "isi": "dewi@sinarjaya.example"
-                    },
-                    {
-                        "nama": "HRD",
-                        "isi": "hrd@sinarjaya.example"
-                    },
-                    {
-                        "nama": "Andi",
-                        "isi": "andi@sinarjaya.example"
-                    },
-                    {
-                        "nama": "PT Mitra Niaga",
-                        "isi": "tagihan@mitraniaga.example"
-                    },
-                    {
-                        "nama": "Bagian Keuangan",
-                        "isi": "Telepon ekst. 204"
-                    },
-                    {
-                        "nama": "Bagian IT",
-                        "isi": "Telepon ekst. 112"
-                    }
-                ],
-                "pesanKantor": [
-                    "Bu Dewi",
-                    "Andi",
-                    "HRD",
-                    "Bagian IT"
-                ],
-                "telepon": [
-                    {
-                        "nama": "Bagian Keuangan",
-                        "ekst": "204",
-                        "ke": "bagian Keuangan"
-                    }
-                ],
                 "teleponStatus": "Tersambung",
                 "teleponTutup": "Tutup telepon",
-                "teleponPanggil": "Telepon",
-                "balasanLapor": {
-                    "judul": "Dilaporkan ke Bagian IT",
-                    "teks": "\"Makasih, kami cek dulu ya.\""
-                },
-                "akibat": {
-                    "banner": "sudah dijalankan",
-                    "pesan": [
-                        {
-                            "dari": "Andi",
-                            "teks": "File laporan di folder bersama kok nggak bisa dibuka?"
-                        },
-                        {
-                            "dari": "HRD",
-                            "teks": "Semua file kami tiba-tiba berubah nama jadi .locked"
-                        },
-                        {
-                            "dari": "Bagian IT",
-                            "teks": "Jangan buka lampiran apa pun dulu. Kami cek semua komputer."
-                        }
-                    ]
-                },
-                "rapat": {
-                    "waktu": "Senin, 10.00",
-                    "chip": "10.00 · Rapat dimulai"
-                },
-                "penutup": {
-                    "lanjut": "Lanjut ke sore",
-                    "bahaya": "Lampiran itu sempat dibuka.",
-                    "awal": "Kamu ke ruang rapat lebih dulu.",
-                    "belum": "lampiran belum kamu putuskan, dan dicatat \"belum diperiksa\"."
-                }
+                "teleponPanggil": "Telepon"
             },
             "hintAuthor": "FileMate",
             "hintText": "Bandingkan alamat pengirim dengan alamat kantor, bukan cuma namanya.",
@@ -811,6 +812,12 @@
                 {
                     "id": "ek1_f1",
                     "shownName": "Daftar_Berkas_Rapat.pdf",
+                    "isi": [
+                        "Daftar berkas rapat",
+                        "1. Laporan penjualan minggu lalu",
+                        "2. Formulir karyawan baru",
+                        "3. Notulen rapat sebelumnya"
+                    ],
                     "realName": "Daftar_Berkas_Rapat.pdf",
                     "fakeExt": null,
                     "realExt": ".pdf",
@@ -830,17 +837,16 @@
                             "diminta cepat sebelum rapat"
                         ]
                     },
-                    "isMalware": false,
-                    "isi": [
-                        "Daftar berkas rapat",
-                        "1. Laporan penjualan minggu lalu",
-                        "2. Formulir karyawan baru",
-                        "3. Notulen rapat sebelumnya"
-                    ]
+                    "isMalware": false
                 },
                 {
                     "id": "ek1_f2",
                     "shownName": "Formulir_Data_Karyawan.docx",
+                    "isi": [
+                        "Formulir data karyawan",
+                        "Nama · Bagian · Tanggal mulai kerja",
+                        "(isi dummy, tanpa data pribadi)"
+                    ],
                     "realName": "Formulir_Data_Karyawan.docx",
                     "fakeExt": null,
                     "realExt": ".docx",
@@ -858,16 +864,15 @@
                         "jenisDiaku": "Dokumen",
                         "konteks": []
                     },
-                    "isMalware": false,
-                    "isi": [
-                        "Formulir data karyawan",
-                        "Nama · Bagian · Tanggal mulai kerja",
-                        "(isi dummy, tanpa data pribadi)"
-                    ]
+                    "isMalware": false
                 },
                 {
                     "id": "ek1_f3",
                     "shownName": "Laporan_Penjualan.xlsx",
+                    "isi": [
+                        "Laporan penjualan minggu lalu",
+                        "Senin–Jumat · total 128 transaksi"
+                    ],
                     "realName": "Laporan_Penjualan.xlsx",
                     "fakeExt": null,
                     "realExt": ".xlsx",
@@ -885,15 +890,15 @@
                         "jenisDiaku": "Dokumen",
                         "konteks": []
                     },
-                    "isMalware": false,
-                    "isi": [
-                        "Laporan penjualan minggu lalu",
-                        "Senin–Jumat · total 128 transaksi"
-                    ]
+                    "isMalware": false
                 },
                 {
                     "id": "ek1_f4",
                     "shownName": "Tagihan_Jatuh_Tempo.pdf",
+                    "isi": [
+                        "Tagihan PT Mitra Niaga",
+                        "Jatuh tempo hari ini"
+                    ],
                     "realName": "Tagihan_Jatuh_Tempo.pdf.exe",
                     "fakeExt": ".pdf",
                     "realExt": ".exe",
@@ -913,15 +918,15 @@
                             "jatuh tempo hari ini"
                         ]
                     },
-                    "isMalware": true,
-                    "isi": [
-                        "Tagihan PT Mitra Niaga",
-                        "Jatuh tempo hari ini"
-                    ]
+                    "isMalware": true
                 },
                 {
                     "id": "ek1_f5",
                     "shownName": "Revisi_Rapat.pdf",
+                    "isi": [
+                        "Revisi berkas rapat",
+                        "Perubahan urutan pembahasan"
+                    ],
                     "realName": "Revisi_Rapat.pdf.exe",
                     "fakeExt": ".pdf",
                     "realExt": ".exe",
@@ -941,11 +946,7 @@
                             "diminta membuka sekarang"
                         ]
                     },
-                    "isMalware": true,
-                    "isi": [
-                        "Revisi berkas rapat",
-                        "Perubahan urutan pembahasan"
-                    ]
+                    "isMalware": true
                 }
             ]
         }

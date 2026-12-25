@@ -17,55 +17,65 @@
     },
     "prolog": [
         {
-            "id": "kamar",
-            "narasi": "Senin, 06.45"
+            "jenis": "kamar",
+            "narasi": "Senin, 06.45",
+            "getar": true,
+            "lanjut": "otomatis"
         },
         {
-            "id": "alarm",
+            "jenis": "alarm",
             "label": "Alarm",
             "jam": "06.45",
             "hari": "Senin",
             "tunda": "Tunda",
-            "matikan": "Matikan"
+            "matikan": "Matikan",
+            "lanjut": "tombol"
         },
         {
-            "id": "peran",
-            "narasi": "Kamu staf admin di sebuah kantor. Hari ini ada rapat jam 10."
+            "jenis": "kamar",
+            "narasi": "Kamu staf admin di sebuah kantor. Hari ini ada rapat jam 10.",
+            "terang": true,
+            "lanjut": "klik"
         },
         {
-            "id": "jadwal",
+            "jenis": "jadwal",
             "judul": "Jadwal hari ini",
+            "lanjut": "klik",
             "kartu": [
                 {
+                    "gambar": "kantor_wide.png",
                     "jam": "08.10",
-                    "tempat": "Kantor",
                     "teks": "Rapikan berkas sebelum rapat 10.00"
                 },
                 {
+                    "gambar": "halte_wide.png",
                     "jam": "16.10",
-                    "tempat": "Halte",
                     "teks": "Pulang naik bus"
                 },
                 {
+                    "gambar": "kamar_wide.png",
                     "jam": "22.40",
-                    "tempat": "Kamar",
-                    "teks": "Edit video liburan"
+                    "teks": "Edit video liburan",
+                    "malam": true
                 }
             ]
         },
         {
-            "id": "jembatan",
+            "jenis": "jembatan",
             "dari": "06.50",
             "ke": "08.10",
-            "narasi": "Satu jam kemudian, di kantor."
+            "narasi": "Satu jam kemudian, di kantor.",
+            "ketik": false,
+            "lanjut": "otomatis"
         },
         {
-            "id": "notifikasi",
+            "jenis": "notifikasi",
             "jam": "08.10",
             "app": "Email · baru saja",
             "isi": "1 email baru",
             "ajakan": "Ketuk notifikasinya",
-            "narasi": "Hari ini kelihatan biasa aja."
+            "narasi": "Hari ini kelihatan biasa aja.",
+            "lanjut": "tombol"
         }
     ],
     "prologTunda": {
@@ -84,26 +94,22 @@
         "teks": "Petunjuk ini cuma muncul sekali."
     },
     "keluarKasus": {
-        "judul": "Masih ada file yang belum kamu putuskan",
-        "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
-        "kembali": "Kembali",
-        "perKasus": {
-            "email": {
-                "judul": "Masih ada email yang belum kamu putuskan",
-                "teks": "Lampiran yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
-                "lanjut": "Tetap ke ruang rapat"
-            },
-            "chat": {
-                "judul": "Masih ada file di chat yang belum kamu putuskan",
-                "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
-                "lanjut": "Tetap masukin HP"
-            },
-            "browser": {
-                "judul": "Masih ada file di Download yang belum kamu putuskan",
-                "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
-                "lanjut": "Tetap tutup laptop"
-            }
-        }
+        "email": {
+            "judul": "Masih ada email yang belum kamu putuskan",
+            "teks": "Lampiran yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+            "lanjut": "Tetap ke ruang rapat"
+        },
+        "chat": {
+            "judul": "Masih ada file di chat yang belum kamu putuskan",
+            "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+            "lanjut": "Tetap masukin HP"
+        },
+        "browser": {
+            "judul": "Masih ada file di Download yang belum kamu putuskan",
+            "teks": "File yang belum diputuskan dianggap nggak dibuka, tapi dicatat \"belum diperiksa\".",
+            "lanjut": "Tetap tutup laptop"
+        },
+        "kembali": "Kembali"
     },
     "keluarSimulasi": {
         "judul": "Keluar dari simulasi?",
@@ -122,6 +128,10 @@
         "teks": "Simulasi ini dibuat lebar supaya meja, laptop, dan layar HP kebaca jelas. Cukup putar HP, nanti langsung lanjut.",
         "tombol": "Sudah, lanjutkan"
     },
+    "selesai": {
+        "judul": "Hari selesai",
+        "teks": "Lanjut ke halaman hasil"
+    },
     "penutupHari": {
         "tanda": "Tanda yang kamu cek",
         "tanpaKode": "bukan tanda di kasus ini",
@@ -137,9 +147,5 @@
             },
             "cocok": "Cocok"
         }
-    },
-    "selesai": {
-        "judul": "Hari selesai",
-        "teks": "Lanjut ke halaman hasil"
     }
 }

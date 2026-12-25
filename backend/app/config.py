@@ -54,6 +54,7 @@ class Config:
 
     # Lokasi data.
     SKENARIO_PATH = os.path.join(DATA_DIR, "skenario.json")
+    TEKS_UMUM_PATH = os.path.join(DATA_DIR, "teks_umum.json")
     DB_PATH = os.environ.get("DB_PATH") or os.path.join(DATA_DIR, "filemate.db")
 
     # Frontend.
@@ -74,3 +75,17 @@ class Config:
 
     # Jumlah proxy tepercaya.
     PROXY_COUNT = min(MAKS_PROXY, angka_env("PROXY_COUNT", 0))
+
+    # VirusTotal hanya menerima hash dari endpoint backend; API key tidak dikirim ke browser.
+    VIRUSTOTAL_API_KEY = os.environ.get("VIRUSTOTAL_API_KEY") or ""
+    VIRUSTOTAL_REQUEST_TIMEOUT_DETIK = angka_env("VIRUSTOTAL_REQUEST_TIMEOUT_DETIK", 5)
+    VIRUSTOTAL_CACHE_TTL_DETIK = angka_env("VIRUSTOTAL_CACHE_TTL_DETIK", 15 * 60)
+    VIRUSTOTAL_CACHE_MAKS_ENTRI = angka_env("VIRUSTOTAL_CACHE_MAKS_ENTRI", 1000)
+    VIRUSTOTAL_LOOKUP_BATAS_PER_IP = angka_env("VIRUSTOTAL_LOOKUP_BATAS_PER_IP", 4)
+    VIRUSTOTAL_LOOKUP_JENDELA_DETIK = angka_env("VIRUSTOTAL_LOOKUP_JENDELA_DETIK", 60)
+    VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_MENIT = angka_env(
+        "VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_MENIT", 4
+    )
+    VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_HARI = angka_env(
+        "VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_HARI", 100
+    )

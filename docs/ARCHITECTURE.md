@@ -135,6 +135,7 @@ FileMate/
 │
 ├── data/                         ← data server (TIDAK disajikan ke browser)
 │   ├── skenario.json             ← bank soal, satu-satunya sumber soal
+│   ├── teks_umum.json            ← teks umum UI, dibaca lewat endpoint baca-saja
 │   ├── dummy_files/              ← 47 file latihan aman
 │   ├── buat_dummy.py             ← pembuat ulang file dummy + hash
 │   └── (dibuat otomatis, tidak di-commit) filemate.db, admin_lock.json
@@ -163,16 +164,16 @@ FileMate/
 | File | Kegunaan |
 |------|----------|
 | `__init__.py` | `create_app()`: muat `Config`, `init_db()`, daftarkan 3 blueprint (simulation, leaderboard, admin), pasang ProxyFix bila `PROXY_COUNT` > 0, security headers, error JSON untuk `/api/*`, dan rute statis `/page`, `/tampilan`, `/image` bila `SERVE_STATIC`. |
-| `config.py` | Membaca `.env` (`muat_env()`, tanpa library tambahan), menentukan lokasi file (`ROOT_DIR`, `DATA_DIR`, `DUMMY_DIR`, `DB_PATH`, `SKENARIO_PATH`), dan menyimpan semua pengaturan: `SECRET_KEY`, cookie, batas body 16 KB, TTL sesi, batas kiriman, `PROXY_COUNT`, `SERVE_STATIC`. |
+| `config.py` | Membaca `.env` (`muat_env()`, tanpa library tambahan), menentukan lokasi file (`ROOT_DIR`, `DATA_DIR`, `DUMMY_DIR`, `DB_PATH`, `SKENARIO_PATH`, `TEKS_UMUM_PATH`), dan menyimpan semua pengaturan: `SECRET_KEY`, cookie, batas body 16 KB, TTL sesi, batas kiriman, `PROXY_COUNT`, `SERVE_STATIC`. |
 | `db.py` | SQLite: `SKEMA` tabel `scores` & `feedback`, `init_db()` membuat tabel bila belum ada, `get_db()` membuka satu koneksi per request. |
 
 ### 5.3 `backend/app/simulation/` — lab simulasi
 
 | File | Kegunaan |
 |------|----------|
-| `routes.py` | Rute `/api/session/*` (start, inspect, decide, hint, finish, result, save, feedback) serta `/api/inspect` dan `/api/hash`. |
-| `service.py` | **Inti permainan.** State sesi di memori (`_sesi`, `_hasil`, dijaga lock): `mulai_sesi`, `periksa`, `putuskan`, `minta_hint`, `selesaikan` (skor akhir, kesalahan per jenis SPOOFING/HASH/FATIGUE/IMPULSIVE, riwayat), `ambil_hasil`, `simpan_hasil` (1x), `ambil_data_feedback` (1x). `SesiError` untuk error 4xx. |
-| `scenario.py` | Membaca `skenario.json`; `pilih_skenario()` (1 acak per kategori, urutan kasus & file diacak), `versi_publik()` (membuang kunci jawaban), `ringkasan_bank()` (statistik dashboard). |
+| `routes.py` | Rute baca-saja `/api/simulation/texts`, `/api/session/*` (start, inspect, decide, hint, finish, result, save, feedback) serta `/api/inspect` dan `/api/hash`. |
+| `service.py` | **Inti permainan.** State sesi di memori (`_sesi`, `_hasil`, dijaga lock): `mulai_sesi`, `periksa`, `putuskan`, `minta_hint`, `selesaikan` (skor akhir, kesalahan per jenis SPOOFING/HASH/FATIGUE/IMPULSIVE, riwayat), `ambil_hasil`, `simpan_hasil` (1x), `ambil_data_feedback` (1x). `after_decision` hanya dikirim sesudah file terkait diputuskan. `SesiError` untuk error 4xx. |
+| `scenario.py` | Membaca `skenario.json` dan `teks_umum.json`; `pilih_skenario()` (1 acak per kategori, urutan kasus & file diacak), `versi_publik()` (membuang kunci jawaban), `ringkasan_bank()` (statistik dashboard). |
 | `linux_utils.py` | `sha256sum`, `file --mime-type`, `ls -l`, `stat` terhadap `data/dummy_files/`. Nama berbahaya ditolak, symlink & bukan-file ditolak, `realpath` + `commonpath`, `shell=False` + `--`, environment bersih, timeout 3 detik, keluaran divalidasi. Perintah gagal → `UtilitasLinuxError` (503). Fallback Python berlabel hanya di non-Linux. |
 
 ### 5.4 `leaderboard/`, `feedback/`, `scoring/`
@@ -206,6 +207,7 @@ FileMate/
 | File | Kegunaan |
 |------|----------|
 | `skenario.json` | **Satu-satunya bank soal.** SPOOFING 4, HASH 3, FATIGUE 3 skenario (47 file, 23 malware). Struktur lengkap di [DATA_SCHEMA.md](DATA_SCHEMA.md). |
+| `teks_umum.json` | Copy umum UI simulasi; disajikan melalui `GET /api/simulation/texts`, bukan sebagai file statis. |
 | `dummy_files/` | 47 file latihan **aman** (hanya header beberapa byte), satu per file skenario, agar `file`, `sha256sum`, `ls -l` bisa dijalankan sungguhan. |
 | `buat_dummy.py` | Membuat ulang file dummy sesuai magic bytes, mengatur `chmod 755/644`, lalu menulis hash asli (dan `expectedHash`) ke `skenario.json`. |
 | `filemate.db` | (otomatis) Skor & feedback. |
@@ -291,6 +293,7 @@ POST /api/session/<sid>/feedback  {message}  → simpan 1x ke tabel feedback (in
 | Metode | Endpoint | File rute | Dipakai frontend |
 |--------|----------|-----------|------------------|
 | POST | `/api/session/start` | `simulation/routes.py` | `game.js` |
+| GET | `/api/simulation/texts` | `simulation/routes.py` | `game.js` |
 | POST | `/api/session/<sid>/inspect` | `simulation/routes.py` | `game.js` |
 | POST | `/api/session/<sid>/decide` | `simulation/routes.py` | `game.js` |
 | POST | `/api/session/<sid>/hint` | `simulation/routes.py` | `game.js` |
