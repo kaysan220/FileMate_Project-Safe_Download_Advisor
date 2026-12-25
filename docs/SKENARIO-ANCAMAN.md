@@ -42,6 +42,9 @@ Perhitungan menggunakan `nilai_risiko_file()` di `backend/app/scoring/calculator
   - *Ekstensi & desakan*: `ek1_f4` dan `ek1_f5` menyamar sebagai `.pdf` (`fakeExt: ".pdf"`), padahal aslinya `.exe` (`realName` berakhiran `.pdf.exe`) disertai tenggat/desakan.
 - **Pelajaran utama:** Cek alamat email dan ekstensi asli, bukan hanya nama tampilan atau urgensi rapat.
 - **Referensi kasus nyata:** Gizmologi — kampanye email menyerupai audit pajak (>1.600 email, awal 2026) yang memicu akses jarak jauh saat lampiran dibuka (`https://gizmologi.id/news/kaspersky-ungkap-kampanye-silverfox/`).
+- **Berita cadangan:**
+  - Bisnis.com, 24 September 2026: kampanye email pajak yang sama, menyasar Indonesia, India, Afrika Selatan, dan Rusia (`https://teknologi.bisnis.com/read/20260924/84/2006843/1600-email-jahat-sasar-perusahaan-indonesia-dokumen-pajak-jadi-umpan`).
+  - Bisnis.com, 26 Mei 2025: email palsu berkedok CEO yang mendesak bagian keuangan membayar faktur terlampir (`https://teknologi.bisnis.com/read/20250526/84/1880022/modus-phising-email-berkedok-ceo-marak-serang-dunia-usaha`).
 
 ### B. Halte — `chat_undangan_01` (`SPOOFING`, Senin, 16.10)
 - **Tanda di layar & lokasi petunjuk:**
@@ -50,6 +53,9 @@ Perhitungan menggunakan `nilai_risiko_file()` di `backend/app/scoring/calculator
   - *Verifikasi kanal*: menanyakan langsung ke kontak Rina memunculkan undangan asli dan `setelahKeputusan` (hanya dikirim server setelah keputusan file terkait).
 - **Pelajaran utama:** Undangan dibaca, bukan dipasang; konfirmasi lewat jalur kontak yang sudah dikenal.
 - **Referensi kasus nyata:** Metro TV — nasabah di Malang rugi sekitar Rp1,4 miliar akibat membuka undangan APK di WhatsApp (Mei 2023) (`https://www.metrotvnews.com/read/N9nC6JDq-nasabah-bri-di-malang-kehilangan-rp14-miliar-usai-klik-undangan-pernikahan-di-whatsapp`).
+- **Berita cadangan:**
+  - Katadata, 2 Februari 2023: polisi menangkap pembuat aplikasi undangan nikah palsu yang dipakai menguras tabungan korban (`https://katadata.co.id/ira/berita/63db2285a26b6/polisi-tangkap-hacker-pembuat-link-aplikasi-undangan-nikah-palsu`).
+  - iNews, 1 Februari 2023: dua korban di Sulawesi Selatan melapor, kerugiannya puluhan juta rupiah (`https://www.inews.id/regional/sulsel/tim-cyber-polri-tangkap-pelaku-penipuan-modus-aplikasi-undangan-pernikahan-digital/all`).
 
 ### C. Kamar — `browser_tutorial_01` (`HASH`, Senin, 22.40)
 - **Tanda di layar & lokasi petunjuk:**
@@ -57,8 +63,11 @@ Perhitungan menggunakan `nilai_risiko_file()` di `backend/app/scoring/calculator
   - *Verifikasi SHA-256*: hash `bt1_f1` (`d911d4ca...55de633e...`) tidak cocok dengan `expectedHash` resmi (`...00000000...`), sedangkan `bt1_f2` (`8ac3dd64...`) cocok persis.
 - **Pelajaran utama:** Bandingkan SHA-256 dengan situs resmi dan hindari menonaktifkan proteksi demi installer gratisan.
 - **Referensi kasus nyata:** CNN Indonesia — malware pencuri kredensial lewat tautan di deskripsi tutorial video yang menyebar ulang ke akun korban (2021) (`https://www.cnnindonesia.com/teknologi/20211022142553-185-711007/malware-pencuri-password-beredar-lewat-video-youtube`).
+- **Berita cadangan:**
+  - The Hacker News, Januari 2024: video YouTube tentang aplikasi edit video bajakan mengarahkan penonton ke pemasang palsu berisi pencuri data Lumma (`https://thehackernews.com/2024/01/beware-youtube-videos-promoting-cracked.html`).
+  - Dark Reading, 9 Januari 2024: kampanye Lumma yang sama, disebar lewat channel YouTube tentang aplikasi bajakan (`https://darkreading.com/cyberattacks-data-breaches/weaponized-youtube-channels-spread-lumma-stealer`).
 
-## 4. Batasan dan Catatan Sinkronisasi
+## 4. Batasan dan Pengujian
 - **Batasan simulasi:** Seluruh skenario, domain `.example`, dan file di `data/dummy_files/` bersifat aman/dummy. Aturan skoring adalah alat bantu edukasi dan **bukan** pengganti antivirus maupun EDR.
-- **Catatan konsistensi data:** Di `skenario.json` saat ini, `browser_tutorial_01` sudah memakai `nontonin.example` dan `Senin, 22.40`, namun harga `EditVideo Pro` di `workspace.situs.versi` masih `"Rp99.000 per bulan"` (perlu diselaraskan jika mengikuti catatan UI/Figma).
 - **Cek ulang setelah perubahan data:** Jalankan `python data/buat_dummy.py` lalu `python -m unittest discover -s tests`.
+- **Dataset uji:** `data/uji/risiko_file.json` berisi 13 masukan beserta skor, kategori, dan status aturan yang diharapkan dari `nilai_risiko_file()`.
