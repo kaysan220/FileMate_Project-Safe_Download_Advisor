@@ -493,7 +493,7 @@ function initSandboxSession() {
     window.addEventListener('pagehide', cancelActiveSession);
 
     window.addEventListener('beforeunload', (e) => {
-        if (!isNavigatingIntentionally) {
+        if (!isNavigatingIntentionally && sessionId && !sessionFinished) {
             e.preventDefault();
             e.returnValue = '';
         }
@@ -521,9 +521,13 @@ function switchScenario(num) {
     panel.dataset.jenis = c.workspace.jenis;
     panel.scrollTop = 0;
     document.getElementById('wsLayar').innerHTML = '';
+    document.getElementById('wsSuara').textContent = '';
     gantiLayar('kerja');
     const semua = Object.values(sessionScenarios);
     Peta.tampilkan(c, num, semua, () => ws.mulai(c, num, semua.length));
+    // Hotspot peta lebar atau tombol daftar tempat di layar sempit, mana yang tampil
+    const perangkat = [...document.querySelectorAll('#wsPeta [data-perangkat]')].find(b => b.offsetParent);
+    if (perangkat) perangkat.focus({ preventScroll: true });
 }
 
 // Tempat baru disiapkan di belakang layar antara selagi layarnya tertutup penuh.

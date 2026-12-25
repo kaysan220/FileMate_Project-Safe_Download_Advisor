@@ -5,7 +5,7 @@ let currentMaskedUser = 'A****M';   // nama pseudo yang tersimpan di database
 let currentParticipantCode = '';    // peserta-001 dst. — nama yang tampil di Papan Peringkat
 let currentRawUser = 'Anonim';
 let finalSessionScore = 0;
-let scoreSaveStatus = 'pending'; // pending | saved | failed
+let scoreSaveStatus = 'pending'; // pending | saved | failed | ditolak
 let feedbackAlreadySent = false;
 const FEEDBACK_MAKS_KARAKTER = 300; // sama dengan MAKS_PANJANG_PESAN di backend/app/common/kiriman.py
 
@@ -78,9 +78,14 @@ function formatWaktu(r) {
     return `Waktu ${menit ? `${menit} mnt ` : ''}${detik % 60} dtk`;
 }
 
+function kebiasaanTerlemah(r) {
+    const tanpaCek = Number((r.mistakes || {}).IMPULSIVE) || 0;
+    return KEBIASAAN[r.weakest_rule] || (tanpaCek ? KEBIASAAN.impulsif : null);
+}
+
 function isiKebiasaan(r) {
     const tanpaCek = Number((r.mistakes || {}).IMPULSIVE) || 0;
-    const k = KEBIASAAN[r.weakest_rule] || (tanpaCek ? KEBIASAAN.impulsif : null);
+    const k = kebiasaanTerlemah(r);
     if (!k) return '<p class="hasil-latih-judul">Kamu ngecek semua tanda.</p><a class="btn btn-latih" href="guide.html">Buka Panduan</a>';
     const catatan = tanpaCek ? ` ${tanpaCek} file kamu putuskan tanpa diperiksa.` : '';
     return `<p class="hasil-latih-judul">${k[0]}</p><p class="hasil-latih-teks">${k[1]}${catatan}</p>
@@ -101,11 +106,15 @@ function barisTanda(s) {
 
 function hitunganKasus(s) {
     const counts = s.counts;
-    const statuses = ['deleted', 'opened', 'reported', 'undecided'];
-    if (!counts || !statuses.every(status => Number.isSafeInteger(Number(counts[status])) && Number(counts[status]) >= 0)) {
+    const angka = n => Number.isSafeInteger(Number(n)) && Number(n) >= 0;
+    if (!counts || !angka(counts.deleted) || !angka(counts.opened) || !angka(counts.reported) || !angka(s.undecided_files)) {
         return '<p class="hasil-hitung">Jumlah file belum tersedia dari server.</p>';
     }
-    return `<p class="hasil-hitung">${Number(counts.deleted)} dihapus · ${Number(counts.opened)} dibuka · ${Number(counts.undecided)} belum diputuskan · ${Number(counts.reported)} dilaporkan</p>`;
+    // undecided_files ikut menghitung file yang dilaporkan tapi belum diputuskan
+    const belum = Number(s.undecided_files);
+    const lapor = Number(counts.reported);
+    const keterangan = lapor ? `, ${lapor} di antaranya sudah dilaporkan` : '';
+    return `<p class="hasil-hitung">${Number(counts.deleted)} dihapus · ${Number(counts.opened)} dibuka · ${belum} belum diputuskan${keterangan}</p>`;
 }
 
 function rincianKasus(s, i, history) {
@@ -176,6 +185,7 @@ async function initResultPage() {
     // Server versi lama belum mengirim data tanda
     const lengkap = r.weakest_rule !== undefined && r.scenarios.every(s => s.signs);
     if (lengkap) {
+        document.getElementById('judulLatih').textContent = kebiasaanTerlemah(r) ? 'Kebiasaan yang perlu dilatih' : 'Kebiasaan yang perlu dipertahankan';
         document.getElementById('weakestRule').innerHTML = isiKebiasaan(r);
         document.querySelector('#tabelTanda tbody').innerHTML = r.scenarios.map(barisTanda).join('');
         document.getElementById('historyReviewList').innerHTML = r.scenarios.map((s, i) => rincianKasus(s, i, r.history)).join('');
@@ -186,9 +196,14 @@ async function initResultPage() {
         info.hidden = false;
     }
 
+    const belumDiputuskan = Number(r.undecided_files) || 0;
     if (r.saved) {
         scoreSaveStatus = 'saved';
         tampilkanTercatat();
+    } else if (belumDiputuskan > 0) {
+        // Server pasti menolak, jadi /save tidak dipanggil
+        scoreSaveStatus = 'ditolak';
+        setSaveStatusText(`Skor ini tidak masuk papan peringkat karena ${belumDiputuskan} file belum kamu putuskan.`);
     } else {
         setSaveStatusText('Menyimpan skor ke papan peringkat...');
         await saveScoreToLeaderboard();
@@ -206,11 +221,11 @@ function tandaiMasukanTerkirim() {
 function openFeedbackModalManual() {
     if (feedbackAlreadySent) return;
     document.getElementById('modalTitle').textContent = 'Beri masukan';
-    const statusSkor = scoreSaveStatus === 'saved'
-        ? `Skormu (${finalSessionScore}) sudah tercatat.`
-        : (scoreSaveStatus === 'failed'
-            ? `Skormu (${finalSessionScore}) belum berhasil tersimpan di server.`
-            : `Skormu (${finalSessionScore}) sedang disimpan.`);
+    const statusSkor = {
+        saved: `Skormu (${finalSessionScore}) sudah tercatat.`,
+        failed: `Skormu (${finalSessionScore}) belum berhasil tersimpan di server.`,
+        ditolak: `Skormu (${finalSessionScore}) tidak masuk papan peringkat.`
+    }[scoreSaveStatus] || `Skormu (${finalSessionScore}) sedang disimpan.`;
     document.getElementById('modalContent').innerHTML = `
         <p class="masukan-teks" id="masukanTeks">${statusSkor} Boleh kasih saran atau masukan soal simulasi ini?</p>
         <label class="sr-only" for="userFeedbackInput">Saran atau masukan</label>
