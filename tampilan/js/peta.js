@@ -1,12 +1,4 @@
-/* =========================================================
-   PETA.JS — Layar peta sebelum tiap kasus workspace
-   Dipanggil switchScenario() di game.js. Klik perangkat membuka
-   workspace yang sudah ada; benda lain hanya menampilkan gelembung
-   teks tanpa skor dan tanpa request ke server.
-   Posisi diambil dari frame Figma 960 x 540, ditulis dalam persen.
-   Memakai dari common.js: escapeHTML. Dari game.js: currentScore, aturHud.
-   Posisi dan gambar dari TAMPILAN_UI; teks tempat dari API skenario.
-   ========================================================= */
+// Benda selain perangkat cuma menampilkan teks, tanpa skor dan tanpa request ke server.
 const Peta = (() => {
     const ASET = '../tampilan/aset/peta/';
     const LEBAR = 960, TINGGI = 540;

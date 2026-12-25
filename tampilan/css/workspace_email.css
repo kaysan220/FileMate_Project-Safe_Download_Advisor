@@ -1,4 +1,4 @@
-/* Komputer kantor (frame Figma Kz–Kout); 1 --u = 1px frame Figma 960x540, teks di layar perangkat minimal 13px */
+/* Komputer kantor; --u = 1px frame Figma 960x540, teks di layar perangkat minimal 13px */
 .kz { position: absolute; inset: 0; overflow: hidden; }
 .kz-latar {
     position: absolute;

@@ -1,12 +1,4 @@
-/* =========================================================
-   RESULT.JS — Hasil Akhir dari Server & Simpan Skor (frame Figma 8 Hasil)
-
-   Semua data hasil berasal dari server (dihitung saat /finish di game.js):
-     GET  /api/session/<sid>/result    -> skor, kategori, ringkasan kasus, riwayat
-     POST /api/session/<sid>/save      {username} -> simpan 1x ke leaderboard
-     POST /api/session/<sid>/feedback  {message}  -> masukan 1x per sesi
-   Browser hanya menyimpan ID sesi (filemate_session_id) & nama panggilan.
-   ========================================================= */
+// Semua hasil dari server; browser cuma menyimpan ID sesi dan nama panggilan.
 
 let resultSessionId = null;
 let currentMaskedUser = 'A****M';   // nama pseudo yang tersimpan di database

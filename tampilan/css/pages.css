@@ -1,6 +1,4 @@
-/* =========================================================
-   0. HELPER IKON SVG INLINE & ANIMASI GLOBAL
-   ========================================================= */
+/* Ikon SVG inline dan animasi global */
 .svg-inline {
     display: inline-block;
     vertical-align: -0.18em;
@@ -27,9 +25,7 @@
     }
 }
 
-/* =========================================================
-   2. INSPECTOR BERANDA & LAB SIMULASI (index.html & play.html)
-   ========================================================= */
+/* Inspector Beranda dan Lab Simulasi (index.html, play.html) */
 .dropzone {
     border: 2px dashed var(--border-color);
     background: var(--bg-subtle);

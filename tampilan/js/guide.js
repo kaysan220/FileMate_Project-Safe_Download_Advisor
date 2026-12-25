@@ -1,14 +1,6 @@
-/* =========================================================
-   GUIDE.JS — Khusus page/guide.html
-   - Tab OS (switchGuideOS) & salin perintah (copyGuideCommand), dipanggil dari HTML
-   - Navigasi per bagian: satu bagian tampil, sisanya hidden="until-found"
-   - Command builder: argumen perintah mengikuti nama file pengguna
-   Butuh: common.js (escapeHTML, showToastNotification)
-   ========================================================= */
+// Khusus guide.html; butuh escapeHTML dan showToastNotification dari common.js.
 
-// =========================================================
-// 3. MULTI-OS TAB SWITCHER, COMMAND GENERATOR, & GUIDE ANIMATIONS (guide.html)
-// =========================================================
+// Tab OS dan pembuat perintah
 let currentCustomGuideFile = '';
 
 function triggerGuideArgFlash() {
@@ -33,12 +25,8 @@ function switchGuideOS(osKey) {
     triggerGuideArgFlash();
 }
 
-// =========================================================
-// TAB iOS (iPhone): pintasan SHA-256, checklist, & wizard darurat
-// =========================================================
-// Isi dengan link iCloud pintasan "Cek SHA-256" (https://www.icloud.com/shortcuts/...)
-// setelah pintasannya dibuat & dibagikan dari iPhone. Selama kosong, tombol
-// membuka petunjuk merakit pintasan sendiri.
+// Tab iPhone: pintasan SHA-256, checklist, dan wizard darurat
+// Link iCloud pintasan "Cek SHA-256"; selama kosong, tombol membuka petunjuk merakit sendiri.
 const IOS_SHORTCUT_URL = '';
 const IOS_CHECKLIST_KEY = 'filemate_ios_checklist';
 let iosWizardStep = 1;
@@ -240,9 +228,7 @@ function applyCustomGuideFileName(rawName) {
     }
 }
 
-// =========================================================
-// NAVIGASI BAGIAN PANDUAN
-// =========================================================
+// Navigasi bagian Panduan
 const BAGIAN_AWAL = 'mulai';
 
 function bagianDariHash() {

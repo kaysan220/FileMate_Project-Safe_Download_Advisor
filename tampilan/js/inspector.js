@@ -1,10 +1,4 @@
-/* =========================================================
-   INSPECTOR.JS — FileMate Check di Beranda (Figma B1–B4, L1–L4, C1–C3d, E1)
-   Tahap 1 jalan di browser: jenis asli, isi ZIP, nama yang menipu, PDF berskrip,
-   SHA-256, lalu rule matching (sumber 2, jenis 4, checksum 4, konteks 1).
-   Tahap 2 (reputasi) dan tahap 3 (pindai bagian berisiko) lewat cekLanjut() di api.js.
-   Memakai dari common.js: escapeHTML, showToastNotification, closeModal.
-   ========================================================= */
+// FileMate Check di Beranda; tahap 1 jalan di browser, tahap 2 dan 3 lewat cekLanjut() di api.js.
 
 const KETERANGAN_TAB = {
     tabCekFile: 'Cek file dan link sebelum dibuka. Pemeriksaan dasar jalan di perangkatmu.',
@@ -65,7 +59,7 @@ const LANGKAH_AMAN = {
     rendah: ['Tanda yang kelihatan wajar, tapi risiko rendah bukan jaminan aman.', 'Jangan matikan antivirus saat membuka atau memasang.']
 };
 
-/* Data lokal untuk tombol demo; hasil reputasi dan pindai selalu diminta dari backend. */
+// Data lokal untuk tombol demo; hasil reputasi dan pindai selalu diminta dari backend.
 const CONTOH_FILE = {
     materi: {
         nama: 'Materi_Rapat.zip', ukuran: 2411724, asalTeks: 'dari chat grup kantor',
@@ -212,7 +206,7 @@ let contohLinkAktif = null;
 
 const $ = (id) => document.getElementById(id);
 
-/* ---------- Proses bertahap ---------- */
+// Proses bertahap
 function aturStatusProses(kotak, ke) {
     const baris = kotak.querySelectorAll('.proses-cek li');
     baris.forEach((li, i) => {
@@ -261,7 +255,7 @@ function prosesDanTunggu(kotak, proses, janji) {
     });
 }
 
-/* ---------- Tab Cek file / Cek link ---------- */
+// Tab Cek file / Cek link
 function pilihTabCek(tab, fokus) {
     document.querySelectorAll('.tab-alat [role="tab"]').forEach(t => {
         const aktif = t === tab;
@@ -287,7 +281,7 @@ function initTabCek() {
     });
 }
 
-/* ---------- Bantuan umum ---------- */
+// Bantuan umum
 function setLangkah(idDaftar, nomorAktif) {
     const daftar = $(idDaftar);
     if (!daftar) return;
@@ -383,7 +377,7 @@ function kotakKendala(jenis) {
         </div>`;
 }
 
-/* ---------- Tahap 1: analisis lokal (fakta, tanpa vonis) ---------- */
+// Tahap 1: analisis lokal (fakta, tanpa vonis)
 function ekstensiDari(nama) {
     const bersih = nama.replace(KARAKTER_TERSEMBUNYI, '').trim().toLowerCase();
     return bersih.includes('.') ? bersih.split('.').pop() : '';
@@ -599,7 +593,7 @@ async function pisahkanBagian(file, bagian) {
     return Promise.all(bagian.kirim.map(async k => ({ nama: k.nama, isi: k.entri ? await ambilIsiEntri(file, k.entri) : file })));
 }
 
-/* ---------- Tahap 1: rule matching file ---------- */
+// Tahap 1: rule matching file
 function nilaiRisikoFile(f) {
     const tanda = [];
     const asalTeks = huruf(f.asal);
@@ -692,7 +686,7 @@ function hitungTahap1(c) {
     });
 }
 
-/* ---------- Cek file: langkah 1 dan 2 ---------- */
+// Cek file: langkah 1 dan 2
 const BAGIAN_FILE = ['fileLangkah1', 'fileLangkah2', 'fileLangkah3'];
 
 function isiBarisFile({ nama, ukuran, kode, bahaya, jenisAsli, sha, contoh }) {
@@ -819,7 +813,7 @@ function ulangCekFile() {
     $('fileInput').focus({ preventScroll: true });
 }
 
-/* ---------- Cek file: hasil dan tahap lanjut (C1–C3d) ---------- */
+// Cek file: hasil dan tahap lanjut (C1–C3d)
 function tabelSumber(judulKolom, baris) {
     return `
         <table class="tabel-sumber">
@@ -1046,7 +1040,7 @@ function aksiPanelFile(ev) {
     }
 }
 
-/* ---------- Cek link ---------- */
+// Cek link
 const BAGIAN_LINK = ['linkLangkah1', 'linkLangkah3'];
 
 // Query string dan #... dibuang di sini, sebelum alamat dipakai atau dikirim ke mana pun
@@ -1365,7 +1359,7 @@ function ulangCekLink() {
     $('cekLinkInput').focus({ preventScroll: true });
 }
 
-/* ---------- Tampilan hasil link (L2, L3) ---------- */
+// Tampilan hasil link (L2, L3)
 function renderHasil(h, contoh, sisipan = '') {
     const e = escapeHTML;
     const meter = ['rendah', 'sedang', 'tinggi'].map(l => `
@@ -1438,7 +1432,7 @@ function renderHasil(h, contoh, sisipan = '') {
     `;
 }
 
-/* ---------- Pasang event ---------- */
+// Pasang event
 document.addEventListener('DOMContentLoaded', () => {
     if (!$('filemate-check')) return;
     initTabCek();

@@ -1,19 +1,4 @@
-/* =========================================================
-   WORKSPACE_CHAT.JS — HP di halte (frame Figma Hz–Hz10, Ha, Hout, Hpen)
-   Dipanggil switchScenario() di game.js lewat Peta, kalau workspace.jenis === 'chat'.
-   Kunci jawaban tetap di server:
-     /inspect "sumber"   -> pemain membuka info nomor, atau memblokir nomor
-     /ask                -> balasan orang yang ditanya lewat chat atau telepon
-     /preview            -> apakah file minta dipasang saat dibuka
-     /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
-     /report             -> sebelum menghapus file dari Blokir & laporkan
-     /decide             -> dari Buka, Pasang, Hapus, dan setelah laporan berhasil
-   Blokir & laporkan hanya ada di chat nomor yang tidak tersimpan.
-   UI aplikasi umum dari tampilan_config.js; teks dan isi kasus dari skenario server.
-   Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog,
-   tampilkanPenutupHari, nextScenario. Dari peta.js: Peta.temuan.
-   Gaya catatan, toast, dan adegan keluar memakai kelas .kz-* dari workspace_email.css.
-   ========================================================= */
+// HP di halte; Blokir & laporkan hanya ada di chat nomor yang tidak tersimpan.
 const WorkspaceChat = (() => {
     let k = null;        // keadaan kasus yang sedang dimainkan
     let nomorMain = 0;   // pewaktu dari kasus lama diabaikan
@@ -50,9 +35,7 @@ const WorkspaceChat = (() => {
         if (b) b.focus({ preventScroll: true });
     };
 
-    // ---------------------------------------------------------
     // Mulai kasus
-    // ---------------------------------------------------------
     function mulai(kasus, nomor, total) {
         nomorMain++;
         const w = kasus.workspace;
@@ -112,9 +95,7 @@ const WorkspaceChat = (() => {
         }
     }
 
-    // ---------------------------------------------------------
     // Menggambar layar HP
-    // ---------------------------------------------------------
     function gambar() {
         const ingat = kunciFokus();
         const redup = !!k.akibat;
@@ -248,7 +229,7 @@ const WorkspaceChat = (() => {
             <div class="hz-gel-daftar" id="hzObrolan">${k.akibat.pesan.map(p => gelembung({ ...p, dari: p.saya ? 'saya' : 'dia' })).join('')}</div>`;
     }
 
-    // ---------- Overlay di dalam layar HP ----------
+    // Overlay di dalam layar HP
     function bukaOv(isi, kelas = '') {
         tutupOv(false);
         k.fokusLama = document.activeElement;
@@ -287,9 +268,7 @@ const WorkspaceChat = (() => {
         ini.remove();
     }
 
-    // ---------------------------------------------------------
     // Pesan masuk
-    // ---------------------------------------------------------
     function masuk(idKontak, pesan) {
         const x = kontak(idKontak);
         const dilihat = k.app === 'pesan' && k.aktif === idKontak && !k.info && !k.akibat;
@@ -315,9 +294,7 @@ const WorkspaceChat = (() => {
         }
     }
 
-    // ---------------------------------------------------------
     // Server: pemeriksaan dan keputusan
-    // ---------------------------------------------------------
     async function periksa(idFile, alat) {
         const data = await sessionRequest('inspect', { file_id: idFile, tool: alat });
         if (data) file(idFile).inspected = true;
@@ -431,9 +408,7 @@ const WorkspaceChat = (() => {
         }
     }
 
-    // ---------------------------------------------------------
     // Masukin HP, bus datang, penutup
-    // ---------------------------------------------------------
     async function masukinHp() {
         const terlihat = id => k.kontak.some(x => x.pesan.some(p => p.file === id));
         const belum = k.kasus.files.filter(f => !f.status);
@@ -477,9 +452,7 @@ const WorkspaceChat = (() => {
         });
     }
 
-    // ---------------------------------------------------------
     // Semua tombol lewat sini
-    // ---------------------------------------------------------
     const aksi = {
         app(id) {
             if (!APP.includes(id) || k.akibat) return;

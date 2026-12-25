@@ -1,10 +1,4 @@
-/* =========================================================
-   COMMON.JS — Dipakai SEMUA halaman
-   - escapeHTML (wajib sebelum memasukkan data ke DOM)
-   - Tema terang/gelap, konfirmasi keluar dari play.html, toast
-   - Modal profil tim (data dari team_data.js) & closeModal
-   Kode khusus halaman ada di guide.js, inspector.js, leaderboard.js, game.js.
-   ========================================================= */
+// Dipakai semua halaman; data apa pun masuk DOM lewat escapeHTML().
 
 function escapeHTML(str) {
     return String(str || '')

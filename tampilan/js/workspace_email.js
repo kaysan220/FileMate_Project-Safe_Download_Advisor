@@ -1,17 +1,4 @@
-/* =========================================================
-   WORKSPACE_EMAIL.JS — Komputer kerja di kantor (frame Figma Kz–Kz6, Ka, Kout, Kpen)
-   Dipanggil switchScenario() di game.js lewat Peta, kalau workspace.jenis === 'email'.
-   Kunci jawaban tetap di server:
-     /inspect "sumber"   -> pemain mencatat alamat pengirim, atau melapor ke IT
-     /ask                -> balasan orang yang ditanya lewat pesan kantor atau telepon
-     /inspect "properti" -> fakta file, tanpa vonis aman atau berbahaya
-     /report             -> laporan file ke IT, tanpa menetapkan keputusan
-     /leave              -> menutup workspace kantor di server
-     /decide             -> hanya dari tombol Buka dan Hapus
-   UI aplikasi umum dari tampilan_config.js; teks dan isi kasus dari skenario server.
-   Dari game.js: currentScore, sessionRequest, withGameLock, setScore, tanyaDialog,
-   tampilkanPenutupHari, nextScenario. Dari peta.js: Peta.temuan.
-   ========================================================= */
+// Komputer kantor; kunci jawaban tetap di server, /decide hanya dari tombol Buka dan Hapus.
 const WorkspaceEmail = (() => {
     let k = null;        // keadaan kasus yang sedang dimainkan
     let nomorMain = 0;   // pewaktu dari kasus lama diabaikan
@@ -41,9 +28,7 @@ const WorkspaceEmail = (() => {
     const suara = teks => { el('wsSuara').textContent = teks; };
     const fokus = pilih => { const b = layar().querySelector(pilih); if (b) b.focus({ preventScroll: true }); };
 
-    // ---------------------------------------------------------
     // Mulai kasus
-    // ---------------------------------------------------------
     function mulai(kasus, nomor, total) {
         nomorMain++;
         const w = kasus.workspace;
@@ -84,11 +69,12 @@ const WorkspaceEmail = (() => {
         };
         layar().onkeydown = e => { if (e.key === 'Escape' && el('kzOv')) { e.preventDefault(); tutupOv(); } };
         gambar();
+        // Jam HUD mengikuti email terakhir yang sudah masuk
+        const terakhir = k.surat.filter(s => !s.datangSetelah).pop();
+        aturJamHud(`${w.waktu.split(',')[0]}, ${terakhir.jam}`);
     }
 
-    // ---------------------------------------------------------
     // Menggambar layar
-    // ---------------------------------------------------------
     function gambar() {
         el('kzJudul').textContent = T().app[k.app];
         const redup = !!k.akibat;
@@ -210,7 +196,7 @@ const WorkspaceEmail = (() => {
             </div>`;
     }
 
-    // ---------- Overlay di dalam layar komputer ----------
+    // Overlay di dalam layar komputer
     function bukaOv(isi, kelas = '') {
         tutupOv(false);
         k.fokusLama = document.activeElement;
@@ -251,9 +237,7 @@ const WorkspaceEmail = (() => {
         ini.remove();
     }
 
-    // ---------------------------------------------------------
     // Server: pemeriksaan dan keputusan
-    // ---------------------------------------------------------
     async function periksa(idFile, alat) {
         const data = await sessionRequest('inspect', { file_id: idFile, tool: alat });
         if (data) file(idFile).inspected = true;
@@ -324,9 +308,7 @@ const WorkspaceEmail = (() => {
         }
     }
 
-    // ---------------------------------------------------------
     // Keluar ke ruang rapat dan penutup
-    // ---------------------------------------------------------
     async function keRuangRapat() {
         const belum = k.kasus.files.filter(f => !f.status);
         if (belum.length) {
@@ -370,9 +352,7 @@ const WorkspaceEmail = (() => {
         });
     }
 
-    // ---------------------------------------------------------
     // Semua tombol lewat sini
-    // ---------------------------------------------------------
     const aksi = {
         app(id) {
             if (!APP.includes(id) || k.akibat) return;
