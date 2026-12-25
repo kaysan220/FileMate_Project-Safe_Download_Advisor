@@ -118,7 +118,7 @@
     --focus-ring: 0 0 0 3px rgba(91, 186, 213, 0.45);
 }
 
-/* atribut hidden harus menang dari display di kelas komponen; until-found dibiarkan supaya Ctrl+F bisa menemukannya */
+/* hidden menang dari display komponen; until-found dibiarkan agar Ctrl+F tetap menemukannya */
 [hidden]:not([hidden="until-found" i]) {
     display: none !important;
 }
