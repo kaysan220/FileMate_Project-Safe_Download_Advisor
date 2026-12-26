@@ -17,3 +17,5 @@ data/*.csv
 # Cache bytecode Python (dibuat otomatis)
 __pycache__/
 *.pyc
+# Feed daftar phishing lokal (diunduh berkala).
+data/feed/
