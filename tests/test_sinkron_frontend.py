@@ -28,6 +28,7 @@ from backend.app.common import kiriman, waktu  # noqa: E402
 from backend.app.common.sanitize import sanitasi_teks_csv, sensor_nama  # noqa: E402
 from backend.app.feedback import repository as feedback_repo  # noqa: E402
 from backend.app.leaderboard import repository as skor_repo  # noqa: E402
+from backend.app import log_kejadian  # noqa: E402
 from backend.app.scoring.calculator import (
     BOBOT_ATURAN,
     COCOK,
@@ -1239,6 +1240,7 @@ class TesAdminSkor(_DasarServer):
             "sebaran_risiko": {},
             "aturan_terlewat": [],
             "jebakan_dibuka": [],
+            "cek_reputasi_30_hari": 0,
         })
 
     def test_ringkasan_data_median_waktu_null_dan_jebakan(self):
@@ -1798,6 +1800,483 @@ class TesDataSinkron(unittest.TestCase):
                     with self.subTest(file=f["realName"]):
                         with open(os.path.join(DUMMY_DIR, f["realName"]), "rb") as isi:
                             self.assertEqual(isi.read(), modul.generate_safe_dummy_bytes(f))
+
+
+class TesLogKejadian(_DasarServer):
+    HASH_ADMIN = hashlib.sha256(b"password-admin-log-uji").hexdigest()
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(log_kejadian, "_pembersihan_terakhir", None)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def masuk_admin(self):
+        hash_server = auth.buat_hash_password(self.HASH_ADMIN)
+        p = mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": hash_server})
+        p.start()
+        self.addCleanup(p.stop)
+        with mock.patch.object(auth, "cek_password", return_value=True):
+            respons = self.client.post(
+                "/api/admin/login",
+                json={"password_hash": self.HASH_ADMIN},
+            )
+        self.assertEqual(respons.status_code, 200)
+        return {"X-CSRF-Token": respons.get_json()["data"]["csrf_token"]}
+
+    def baca_log(self, sql="SELECT id, created_at, jenis, level, ringkas, peserta FROM log_kejadian"):
+        with sqlite3.connect(self.db) as conn:
+            return conn.execute(sql).fetchall()
+
+    def test_sesi_keputusan_dan_cek_mencatat_level(self):
+        mulai = self.client.post(
+            "/api/session/start", json={"username": "NamaAsliPemainUntukUji"}
+        ).get_json()["data"]
+        sid = mulai["session_id"]
+        state = service._sesi[sid]
+        aman = next(fid for fid, info in state["file"].items() if not info["isMalware"])
+        jebakan = next(fid for fid, info in state["file"].items() if info["isMalware"])
+        info_jebakan = state["file"][jebakan]
+        judul = state["skenario"][info_jebakan["scenario_id"]]["title"]
+
+        self.assertEqual(
+            self.client.post(
+                f"/api/session/{sid}/decide",
+                json={"file_id": aman, "action": "open"},
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/session/{sid}/decide",
+                json={"file_id": jebakan, "action": "open"},
+            ).status_code,
+            200,
+        )
+        hasil = self.client.post(f"/api/session/{sid}/finish", json={}).get_json()["data"]
+        sid_batal = self.client.post("/api/session/start", json={}).get_json()["data"]["session_id"]
+        self.assertEqual(
+            self.client.post(f"/api/session/{sid_batal}/cancel", json={}).status_code,
+            200,
+        )
+
+        lookup = [
+            {"status": "not_found"},
+            {"status": "ok", "counts": {"malicious": 5}},
+            {"status": "ok", "counts": {"malicious": 0}},
+            {"status": "unavailable"},
+        ]
+        with mock.patch(
+            "backend.app.virustotal.service.lookup_hash", side_effect=lookup
+        ):
+            for nomor in range(4):
+                respons = self.client.post(
+                        "/api/cek/reputasi-file",
+                        json={"sha256": f"{nomor + 1:x}" * 64},
+                        environ_base={"REMOTE_ADDR": f"198.51.100.{nomor + 1}"},
+                )
+                self.assertIn(respons.status_code, (200, 503))
+
+        with sqlite3.connect(self.db) as conn:
+            sesi = conn.execute(
+                "SELECT level, ringkas, peserta FROM log_kejadian "
+                "WHERE jenis = 'sesi' ORDER BY id"
+            ).fetchall()
+            keputusan = conn.execute(
+                "SELECT level, ringkas, peserta FROM log_kejadian "
+                "WHERE jenis = 'keputusan' ORDER BY id"
+            ).fetchall()
+            cek = conn.execute(
+                "SELECT level, ringkas FROM log_kejadian "
+                "WHERE jenis = 'cek' ORDER BY id"
+            ).fetchall()
+
+        self.assertEqual([row[0] for row in sesi], ["info", "info", "info", "info"])
+        self.assertIn("Simulasi dimulai", sesi[0][1])
+        self.assertIn(
+            f"skor {hasil['score']}, kategori {hasil['risk_category']}, "
+            f"{hasil['undecided_files']} file belum diputuskan",
+            sesi[1][1],
+        )
+        self.assertEqual(sesi[1][2], mulai["participant_code"])
+        self.assertIn("Simulasi dibatalkan", sesi[3][1])
+        self.assertEqual([row[0] for row in keputusan], ["info", "peringatan"])
+        self.assertIn(judul, keputusan[1][1])
+        self.assertIn(info_jebakan["realName"], keputusan[1][1])
+        self.assertIn("dibuka", keputusan[1][1])
+        self.assertEqual([row[1] for row in cek], [
+            "tidak ditemukan",
+            "terdeteksi",
+            "belum terdeteksi",
+            "layanan tidak tersedia",
+        ])
+        self.assertEqual([row[0] for row in cek], [
+            "info", "peringatan", "info", "peringatan",
+        ])
+
+    def test_log_admin_filter_pencarian_literal_halaman_dan_auth(self):
+        self.assertEqual(self.client.get("/api/admin/logs").status_code, 401)
+        self.masuk_admin()
+        with self.app.app_context():
+            for nomor in range(8):
+                log_kejadian.catat(
+                        "aksi", "info", f"baris-{nomor}",
+                        "peserta-003" if nomor == 0 else None,
+                )
+            log_kejadian.catat("aksi", "info", "nilai%literal")
+            log_kejadian.catat("aksi", "info", "nilai_literal")
+
+        pertama = self.client.get("/api/admin/logs?jenis=aksi").get_json()["data"]
+        self.assertEqual(pertama["total"], 10)
+        self.assertEqual(pertama["halaman"], 1)
+        self.assertEqual(pertama["jumlah_halaman"], 2)
+        self.assertEqual(len(pertama["items"]), 8)
+        self.assertEqual(pertama["items"][0]["ringkas"], "nilai_literal")
+
+        kedua = self.client.get(
+            "/api/admin/logs?jenis=aksi&halaman=2&per_halaman=8"
+        ).get_json()["data"]
+        self.assertEqual(kedua["halaman"], 2)
+        self.assertEqual(len(kedua["items"]), 2)
+        self.assertEqual(kedua["items"][-1]["ringkas"], "baris-0")
+        self.assertEqual(
+            self.client.get(
+                "/api/admin/logs", query_string={"jenis": "aksi", "cari": "%"}
+            ).get_json()["data"]["items"][0]["ringkas"],
+            "nilai%literal",
+        )
+        self.assertEqual(
+            self.client.get(
+                "/api/admin/logs", query_string={"jenis": "aksi", "cari": "_"}
+            ).get_json()["data"]["items"][0]["ringkas"],
+            "nilai_literal",
+        )
+        self.assertEqual(
+            self.client.get(
+                "/api/admin/logs",
+                query_string={"jenis": "aksi", "cari": "003"},
+            ).get_json()["data"]["items"][0]["peserta"],
+            "peserta-003",
+        )
+        self.assertEqual(
+            len(self.client.get(
+                "/api/admin/logs?jenis=aksi&per_halaman=999"
+            ).get_json()["data"]["items"]),
+            10,
+        )
+        self.assertEqual(self.client.get("/api/admin/logs?jenis=lain").status_code, 400)
+        self.assertEqual(
+            self.client.get(
+                "/api/admin/logs", query_string={"cari": "x" * 101}
+            ).status_code,
+            400,
+        )
+
+    def test_log_per_halaman_dibatasi_100(self):
+        self.masuk_admin()
+        with self.app.app_context():
+            for nomor in range(101):
+                log_kejadian.catat("aksi", "info", f"batas-{nomor}")
+        data = self.client.get(
+            "/api/admin/logs?jenis=aksi&per_halaman=500"
+        ).get_json()["data"]
+        self.assertEqual(data["total"], 101)
+        self.assertEqual(len(data["items"]), 100)
+        self.assertEqual(data["jumlah_halaman"], 2)
+
+    def test_log_tidak_menyimpan_data_terlarang_dan_ip_disamarkan(self):
+        nama = "NamaAsliRahasiaSungguh"
+        hash_file = "a" * 64
+        ip_lengkap = "103.28.99.41"
+        admin_path = "AdminPathRahasia123"
+        self.app.config["ADMIN_PATH"] = admin_path
+        self.app.config["PROPAGATE_EXCEPTIONS"] = False
+
+        def gagal_api(sid):
+            raise RuntimeError("uji error")
+
+        def gagal_halaman():
+            raise RuntimeError("uji halaman")
+
+        self.app.add_url_rule(
+            "/api/session/<sid>/failure",
+            endpoint="uji_log_error_session",
+            view_func=gagal_api,
+            methods=["POST"],
+        )
+        self.app.add_url_rule(
+            f"/{admin_path}/failure",
+            endpoint="uji_log_error_admin_path",
+            view_func=gagal_halaman,
+            methods=["GET"],
+        )
+
+        mulai = self.client.post("/api/session/start", json={"username": nama})
+        sid = mulai.get_json()["data"]["session_id"]
+        with mock.patch(
+            "backend.app.virustotal.service.lookup_hash",
+            return_value={"status": "not_found"},
+        ):
+            self.client.post(
+                "/api/cek/reputasi-file",
+                json={"sha256": hash_file},
+                environ_base={"REMOTE_ADDR": ip_lengkap},
+            )
+
+        env_patch = mock.patch.dict(
+            os.environ,
+            {"ADMIN_PASSWORD_HASH": auth.buat_hash_password(self.HASH_ADMIN)},
+        )
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
+        with mock.patch.object(auth, "cek_password", return_value=False):
+            self.client.post(
+                "/api/admin/login",
+                json={"password_hash": self.HASH_ADMIN},
+                environ_base={"REMOTE_ADDR": ip_lengkap},
+            )
+
+        self.client.post(f"/api/session/{sid}/failure")
+        self.client.get(f"/{admin_path}/failure")
+
+        teks_log = "\n".join(
+            str(nilai)
+            for row in self.baca_log()
+            for nilai in row
+            if nilai is not None
+        )
+        for rahasia in (nama, sid, hash_file, ip_lengkap, admin_path, self.HASH_ADMIN):
+            self.assertNotIn(rahasia, teks_log)
+        self.assertIn("103.28.x.x", teks_log)
+        self.assertIn("POST /api/session/<sid>/failure", teks_log)
+        self.assertIn("GET halaman", teks_log)
+        self.assertEqual(
+            log_kejadian.samarkan_ip("2001:db8:abcd::1"),
+            "2001:db8:x:x:x:x:x:x",
+        )
+
+    def test_gagal_catat_tidak_menggagalkan_sesi_keputusan_atau_simpan_skor(self):
+        with mock.patch.object(
+            log_kejadian, "catat", side_effect=sqlite3.OperationalError("locked")
+        ), mock.patch.object(self.app.logger, "warning"):
+            mulai = self.client.post(
+                "/api/session/start", json={"username": "NamaAsli"}
+            )
+            self.assertEqual(mulai.status_code, 201)
+            data = mulai.get_json()["data"]
+            self.putuskan_semua_file(data["session_id"], data["scenarios"])
+            selesai = self.client.post(
+                f"/api/session/{data['session_id']}/finish", json={}
+            )
+            self.assertEqual(selesai.status_code, 200)
+            simpan = self.client.post(
+                f"/api/session/{data['session_id']}/save",
+                json={"username": "NamaAsli"},
+            )
+            self.assertEqual(simpan.status_code, 201)
+
+        with sqlite3.connect(self.db) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM scores").fetchone()[0], 1)
+
+    def test_retensi_log_31_hari_dan_batas_20000_baris(self):
+        sekarang = datetime.strptime(waktu.cap_waktu(), waktu.FORMAT_SIMPAN)
+        lama = (sekarang - timedelta(days=31)).strftime(waktu.FORMAT_SIMPAN)
+        baru = (sekarang - timedelta(days=29)).strftime(waktu.FORMAT_SIMPAN)
+        with sqlite3.connect(self.db) as conn:
+            conn.executemany(
+                "INSERT INTO log_kejadian (created_at, jenis, level, ringkas) "
+                "VALUES (?, 'aksi', 'info', ?)",
+                [(lama, "31 hari"), (baru, "29 hari")],
+            )
+        with self.app.app_context():
+            log_kejadian.catat("aksi", "info", "pemicu bersih-bersih")
+        with sqlite3.connect(self.db) as conn:
+            ringkas = [row[0] for row in conn.execute(
+                "SELECT ringkas FROM log_kejadian ORDER BY id"
+            )]
+        self.assertNotIn("31 hari", ringkas)
+        self.assertIn("29 hari", ringkas)
+
+        with sqlite3.connect(self.db) as conn:
+            conn.execute("DELETE FROM log_kejadian")
+            cap = (sekarang - timedelta(days=1)).strftime(waktu.FORMAT_SIMPAN)
+            conn.executemany(
+                "INSERT INTO log_kejadian (created_at, jenis, level, ringkas) "
+                "VALUES (?, 'aksi', 'info', ?)",
+                [(cap, f"baris-{nomor:05d}") for nomor in range(20_001)],
+            )
+        with self.app.app_context():
+            log_kejadian.catat("aksi", "info", "baris-terbaru")
+        with sqlite3.connect(self.db) as conn:
+            jumlah = conn.execute("SELECT COUNT(*) FROM log_kejadian").fetchone()[0]
+            tertua = conn.execute(
+                "SELECT ringkas FROM log_kejadian ORDER BY created_at, id LIMIT 1"
+            ).fetchone()[0]
+        self.assertEqual(jumlah, 20_000)
+        self.assertEqual(tertua, "baris-00002")
+
+    def test_login_salah_ditunda_dan_diblokir_dicatat_sebagai_peringatan(self):
+        env_patch = mock.patch.dict(
+            os.environ,
+            {"ADMIN_PASSWORD_HASH": auth.buat_hash_password(self.HASH_ADMIN)},
+        )
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
+        with mock.patch.object(auth, "cek_password", return_value=False):
+            salah = self.client.post(
+                "/api/admin/login",
+                json={"password_hash": self.HASH_ADMIN},
+                environ_base={"REMOTE_ADDR": "192.0.2.10"},
+            )
+            self.assertEqual(salah.status_code, 401)
+            for _ in range(5):
+                tunda = self.client.post(
+                        "/api/admin/login",
+                        json={"password_hash": self.HASH_ADMIN},
+                        environ_base={"REMOTE_ADDR": "198.51.100.10"},
+                )
+            self.assertEqual(tunda.status_code, 429)
+
+        status_diblokir = {
+            "gagal": 35, "sisa_detik": 0, "diblokir": True, "lingkup": "ip",
+        }
+        with mock.patch.object(auth, "status_kunci", return_value=status_diblokir):
+            diblokir = self.client.post(
+                "/api/admin/login",
+                json={"password_hash": self.HASH_ADMIN},
+                environ_base={"REMOTE_ADDR": "203.0.113.10"},
+            )
+        self.assertEqual(diblokir.status_code, 423)
+
+        with sqlite3.connect(self.db) as conn:
+            rows = conn.execute(
+                "SELECT level, ringkas FROM log_kejadian WHERE jenis = 'login'"
+            ).fetchall()
+        self.assertTrue(all(row[0] == "peringatan" for row in rows))
+        pesan = [row[1] for row in rows]
+        self.assertTrue(any("Password salah (percobaan ke-1)" in row for row in pesan))
+        self.assertTrue(any("Login ditunda (percobaan ke-5)" in row for row in pesan))
+        self.assertTrue(any("Login diblokir" in row for row in pesan))
+        self.assertIn("192.0.x.x", "\n".join(pesan))
+
+    def test_aksi_admin_hanya_dicatat_setelah_berhasil(self):
+        csrf = self.masuk_admin()
+        with self.app.app_context():
+            skor_repo.simpan_skor(
+                "A****M", 55, "01:00", "SEDANG", kode_peserta="peserta-001"
+            )
+        with sqlite3.connect(self.db) as conn:
+            id_skor = conn.execute("SELECT id FROM scores").fetchone()[0]
+
+        self.assertEqual(
+            self.client.delete("/api/admin/scores/999999", headers=csrf).status_code,
+            404,
+        )
+        self.assertEqual(self.client.get("/api/admin/export/tidak-ada").status_code, 404)
+        self.assertEqual(
+            self.client.post("/api/admin/clear/tidak-ada", headers=csrf).status_code,
+            404,
+        )
+        self.assertEqual(self.client.get("/api/admin/export/scores").status_code, 200)
+        self.assertEqual(self.client.get("/api/admin/export/logs").status_code, 200)
+        self.assertEqual(
+            self.client.delete(f"/api/admin/scores/{id_skor}", headers=csrf).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post("/api/admin/clear/feedback", headers=csrf).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post("/api/admin/clear/scores", headers=csrf).status_code,
+            200,
+        )
+        with sqlite3.connect(self.db) as conn:
+            rows = conn.execute(
+                "SELECT level, ringkas FROM log_kejadian WHERE jenis = 'aksi'"
+            ).fetchall()
+            login = conn.execute(
+                "SELECT level, ringkas FROM log_kejadian WHERE jenis = 'login'"
+            ).fetchall()
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(all(row[0] == "info" for row in rows))
+        self.assertTrue(any("Skor dihapus" in row[1] for row in rows))
+        self.assertTrue(any("CSV logs diunduh" in row[1] for row in rows))
+        self.assertEqual(login[0][0], "info")
+        self.assertIn("Login admin berhasil", login[0][1])
+
+    def test_csv_log_mengamankan_awalan_formula(self):
+        self.masuk_admin()
+        with self.app.app_context():
+            log_kejadian.catat("aksi", "info", "=SUM(1,1)")
+        respons = self.client.get("/api/admin/export/logs")
+        self.assertEqual(respons.status_code, 200)
+        self.assertTrue(respons.data.startswith(b"\xef\xbb\xbf"))
+        with io.StringIO(respons.data.decode("utf-8-sig"), newline="") as isi:
+            baris = list(csv.DictReader(isi))
+        self.assertIn("'=SUM(1,1)", [row["ringkas"] for row in baris])
+
+    def test_summary_menghitung_cek_30_hari(self):
+        self.masuk_admin()
+        sekarang = datetime.strptime(waktu.cap_waktu(), waktu.FORMAT_SIMPAN)
+        waktu_lama = (sekarang - timedelta(days=31)).strftime(waktu.FORMAT_SIMPAN)
+        waktu_baru = (sekarang - timedelta(days=29)).strftime(waktu.FORMAT_SIMPAN)
+        with sqlite3.connect(self.db) as conn:
+            conn.executemany(
+                "INSERT INTO log_kejadian (created_at, jenis, level, ringkas) "
+                "VALUES (?, ?, 'info', 'uji')",
+                [
+                    (waktu_lama, "cek"),
+                    (waktu_baru, "cek"),
+                    (waktu_baru, "aksi"),
+                ],
+            )
+        data = self.client.get("/api/admin/summary").get_json()["data"]
+        self.assertEqual(data["cek_reputasi_30_hari"], 1)
+
+    def test_error_500_tetap_json_dan_dicatat_satu_kali(self):
+        self.app.config["PROPAGATE_EXCEPTIONS"] = False
+
+        def gagal(sid):
+            raise RuntimeError("uji 500")
+
+        self.app.add_url_rule(
+            "/api/session/<sid>/test-error",
+            endpoint="uji_log_error_500",
+            view_func=gagal,
+            methods=["POST"],
+        )
+        respons = self.client.post("/api/session/session-uji/test-error")
+        self.assertEqual(respons.status_code, 500)
+        self.assertEqual(respons.mimetype, "application/json")
+        with sqlite3.connect(self.db) as conn:
+            rows = conn.execute(
+                "SELECT ringkas FROM log_kejadian WHERE jenis = 'error'"
+            ).fetchall()
+        self.assertEqual(rows, [("POST /api/session/<sid>/test-error",)])
+
+    def test_database_lama_tetap_utuh_dan_mendapat_tabel_log(self):
+        db_lama = os.path.join(self.tmp, "db-lama.db")
+        with sqlite3.connect(db_lama) as conn:
+            conn.execute(
+                "CREATE TABLE scores (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "nama_anonim TEXT NOT NULL, skor INTEGER NOT NULL, waktu TEXT NOT NULL, "
+                "kategori_risiko TEXT NOT NULL, created_at TEXT NOT NULL)"
+            )
+            conn.execute(
+                "INSERT INTO scores (nama_anonim, skor, waktu, kategori_risiko, created_at) "
+                "VALUES ('R****T', 80, '01:00', 'RENDAH', '2026-12-01 10:00:00')"
+            )
+        create_app({"TESTING": True, "DB_PATH": db_lama})
+        with sqlite3.connect(db_lama) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM scores").fetchone()[0], 1)
+            self.assertIsNotNone(conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'log_kejadian'"
+            ).fetchone())
+            self.assertIsNotNone(conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index' "
+                "AND name = 'idx_log_kejadian_created_at'"
+            ).fetchone())
 
 
 if __name__ == "__main__":

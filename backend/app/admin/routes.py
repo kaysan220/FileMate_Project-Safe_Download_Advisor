@@ -10,6 +10,13 @@ from ..common.responses import ambil_json, gagal, sukses
 from ..common.sanitize import ke_int
 from ..feedback import repository as feedback_repo
 from ..leaderboard import repository as skor_repo
+from ..log_kejadian import (
+    JENIS_VALID,
+    catat_aman,
+    daftar as log_daftar,
+    jumlah_cek_30_hari,
+    samarkan_ip,
+)
 from . import auth as admin_auth
 from . import export
 
@@ -20,12 +27,18 @@ def _ip():
     return request.remote_addr or "?"
 
 
+def _ringkas_login(pesan):
+    ip = samarkan_ip(_ip())
+    return f"{pesan} ({ip})" if ip else pesan
+
+
 def _jawab(hasil, login_berhasil=False):
     body, kode = hasil
     if login_berhasil and kode == 200:
         admin_auth.mulai_sesi_admin(session)
         session.permanent = True
         body.setdefault("data", {})["csrf_token"] = session["csrf_token"]
+        catat_aman("login", "info", _ringkas_login("Login admin berhasil"))
     resp = jsonify(body)
     resp.status_code = kode
     if body.get("retry_after"):
@@ -43,6 +56,13 @@ def tutup_saat_ditunda():
     if hasil is not None:
         session.pop("is_admin", None)
         session.pop("csrf_token", None)
+        if request.endpoint == "admin.login" and hasil[1] == 429:
+            percobaan = hasil[0].get("failed_attempts", 0)
+            catat_aman(
+                "login",
+                "peringatan",
+                _ringkas_login(f"Login ditunda (percobaan ke-{percobaan})"),
+            )
         return _jawab(hasil)
 
     if request.endpoint is None and not isinstance(request.routing_exception, MethodNotAllowed):
@@ -92,7 +112,25 @@ def status():
 
 @bp.post("/login")
 def login():
-    return _jawab(admin_auth.rute_login(_ip(), ambil_json().get("password_hash")), login_berhasil=True)
+    hasil = admin_auth.rute_login(_ip(), ambil_json().get("password_hash"))
+    body, kode = hasil
+    if kode == 401:
+        percobaan = body.get("failed_attempts", 0)
+        catat_aman(
+            "login",
+            "peringatan",
+            _ringkas_login(f"Password salah (percobaan ke-{percobaan})"),
+        )
+    elif kode == 429:
+        percobaan = body.get("failed_attempts", 0)
+        catat_aman(
+            "login",
+            "peringatan",
+            _ringkas_login(f"Login ditunda (percobaan ke-{percobaan})"),
+        )
+    elif kode == 423:
+        catat_aman("login", "peringatan", _ringkas_login("Login diblokir"))
+    return _jawab(hasil, login_berhasil=True)
 
 
 @bp.post("/logout")
@@ -120,7 +158,7 @@ def _info_jebakan():
         bank = json.load(f)
     return {
         file["id"]: {
-            "nama_file": file.get("shownName") or file.get("realName") or file["id"],
+            "nama_file": file.get("realName") or file.get("shownName") or file["id"],
             "judul_kasus": skenario.get("title") or skenario.get("id") or file["id"],
         }
         for daftar in bank.values()
@@ -132,7 +170,25 @@ def _info_jebakan():
 @bp.get("/summary")
 @wajib_admin
 def ringkasan_admin():
-    return sukses(skor_repo.ringkasan_admin(_info_jebakan()))
+    ringkasan = skor_repo.ringkasan_admin(_info_jebakan())
+    ringkasan["cek_reputasi_30_hari"] = jumlah_cek_30_hari()
+    return sukses(ringkasan)
+
+
+@bp.get("/logs")
+@wajib_admin
+def lihat_log():
+    jenis = request.args.get("jenis", "")
+    if jenis and jenis not in JENIS_VALID:
+        return gagal("Jenis log tidak dikenal.", 400)
+    cari = request.args.get("cari", "")
+    if len(cari) > 100:
+        return gagal("Pencarian log maksimal 100 karakter.", 400)
+    halaman = ke_int(request.args.get("halaman"), default=1, minimum=1)
+    per_halaman = ke_int(
+        request.args.get("per_halaman"), default=8, minimum=1, maksimum=100
+    )
+    return sukses(log_daftar(jenis, cari, halaman, per_halaman))
 
 
 @bp.delete("/scores/<int:id_skor>")
@@ -140,6 +196,7 @@ def ringkasan_admin():
 def hapus_skor(id_skor):
     if not skor_repo.hapus_skor(id_skor):
         return gagal("Entri skor tidak ditemukan.", 404)
+    catat_aman("aksi", "info", "Skor dihapus")
     return sukses({"deleted": True, "id": id_skor})
 
 
@@ -147,13 +204,15 @@ def hapus_skor(id_skor):
 @wajib_admin
 def unduh_csv(jenis):
     if jenis not in export.JENIS_EKSPOR:
-        return gagal("Jenis ekspor harus 'scores' atau 'feedback'.", 404)
+        return gagal("Jenis ekspor tidak dikenal.", 404)
     nama, isi = export.buat_csv(jenis)
-    return Response(
+    respons = Response(
         "﻿" + isi,  # BOM agar Excel membaca UTF-8 dengan benar
         mimetype="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{nama}"'},
     )
+    catat_aman("aksi", "info", f"CSV {jenis} diunduh")
+    return respons
 
 
 @bp.post("/clear/<jenis>")
@@ -167,4 +226,5 @@ def kosongkan_data(jenis):
         jumlah = feedback_repo.hapus_semua_feedback()
     else:
         return gagal("Jenis data harus 'scores' atau 'feedback'.", 404)
+    catat_aman("aksi", "info", f"Data {jenis} dikosongkan ({jumlah} entri)")
     return sukses({"cleared": jenis, "deleted": jumlah})

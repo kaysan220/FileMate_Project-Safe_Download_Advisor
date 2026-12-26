@@ -72,8 +72,9 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/admin/feedback?limit=<n>` | `admin/routes.py` | admin | `admin.js` |
 | GET    | `/api/admin/scores?limit=<n>` | `admin/routes.py` | admin | `admin.js` |
 | GET    | `/api/admin/summary` | `admin/routes.py` | admin | `admin.js` |
+| GET    | `/api/admin/logs?jenis=&cari=&halaman=&per_halaman=` | `admin/routes.py` | admin | `admin.js` |
 | DELETE | `/api/admin/scores/<id>` | `admin/routes.py` | admin + CSRF | `admin.js` |
-| GET    | `/api/admin/export/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
+| GET    | `/api/admin/export/<scores\|feedback\|logs>` | `admin/routes.py` | admin | `admin.js` |
 | POST   | `/api/admin/clear/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
 
 > **Status FileMate Check tahap lanjut (2026-12-25):** `POST /api/cek/reputasi-file` sudah tersedia
@@ -395,18 +396,23 @@ Selama penundaan aktif, **semua** `/api/admin/*` menjawab `429` (+ header `Retry
 | `POST /logout` | `X-CSRF-Token` bila sesi aktif | `200 { logged_in: false }`; tanpa sesi aktif tetap berhasil |
 | `GET /feedback?limit=100` | – | `200 [ { kode_responden, inisial_anonim, skor, waktu_input, pesan } ]` (terbaru dulu, limit 1–1000) |
 | `GET /scores?limit=100` | – | `200 [ { id, participant_code, masked_name, score, time, risk, created_at } ]`; default 100, maks. 999, urutan sama dengan leaderboard publik |
-| `GET /summary` | – | `200 { total, rata_rata_skor, median_skor, rata_rata_detik, detik_tercepat, sebaran_risiko, aturan_terlewat, jebakan_dibuka }` |
+| `GET /summary` | – | `200 { total, rata_rata_skor, median_skor, rata_rata_detik, detik_tercepat, sebaran_risiko, aturan_terlewat, jebakan_dibuka, cek_reputasi_30_hari }` |
+| `GET /logs?jenis=&cari=&halaman=&per_halaman=` | – | `200 { items, total, halaman, jumlah_halaman }`; jenis tidak dikenal atau cari >100 karakter `400` |
 | `DELETE /scores/<id>` | `X-CSRF-Token` | `200 { deleted: true, id }`; sesi tanpa login `401`, CSRF tidak cocok `403`, id tidak ada `404` |
-| `GET /export/<scores\|feedback>` | – | file CSV UTF-8 + BOM; jenis lain `404` |
+| `GET /export/<scores\|feedback\|logs>` | – | file CSV UTF-8 + BOM; jenis lain `404` |
 | `POST /clear/<scores\|feedback>` | `X-CSRF-Token` | `200 { cleared, deleted }` (`scores` juga mereset nomor peserta ke `peserta-001`); jenis lain `404` |
 
-Tanpa login, `feedback` / `scores` / `summary` / `export` / `clear` / hapus skor →
+Tanpa login, `feedback` / `scores` / `summary` / `logs` / `export` / `clear` / hapus skor →
 `401 "Sesi admin berakhir atau belum login. Silakan login lagi."`
 Token CSRF yang kosong atau tidak cocok pada request tulis terautentikasi → `403`.
 `summary` memakai `null` untuk statistik yang belum memiliki data valid dan daftar kosong bila tidak ada
 aturan terlewat atau jebakan dibuka. Durasi yang bukan format `mm:ss` dilewati. Persen jebakan adalah
 persentase peserta dengan `jebakan_dibuka` bukan `NULL` yang membuka file tersebut; id yang tidak ada
 lagi di `skenario.json` tetap dikembalikan, dengan id sebagai nama dan judul.
+`cek_reputasi_30_hari` adalah jumlah kejadian cek reputasi file dalam 30 hari terakhir. Log diurutkan
+terbaru dulu; `per_halaman` default 8 dan maksimal 100, sedangkan `halaman` dimulai dari 1.
+Pencarian maksimal 100 karakter dan mencocokkan `ringkas` serta `peserta`; `%` dan `_` diperlakukan
+sebagai teks biasa. Respons `items` berisi `{ id, created_at, jenis, level, ringkas, peserta }`.
 `aturan_terlewat` berisi `{ aturan, jumlah }`; `jebakan_dibuka` berisi `{ id, nama_file, judul_kasus, jumlah, persen }`.
 Metadata `aturan_terlewat` dan `jebakan_dibuka` hanya disimpan server saat `/save`; metadata ini tidak
 ditambahkan ke respons `/finish`, `/result`, atau `/save`. `/api/leaderboard` publik tetap tidak memuat id.
@@ -415,6 +421,7 @@ ditambahkan ke respons `/finish`, `/result`, atau `/save`. `/api/leaderboard` pu
 |--------|-------------------------------|-------|
 | `scores` | `hasil_2026-12-01_14-30-05.csv` | `kode_peserta, nama_anonim, skor, durasi_main, kategori_risiko, jam_simpan, tanggal_simpan` |
 | `feedback` | `feedback_user_2026-12-01_14-30-05.csv` | `kode_responden, inisial_anonim, skor, jam_input, tanggal_input, saran_dan_masukan` |
+| `logs` | `log_kejadian_2026-12-01_14-30-05.csv` | `id, created_at, jenis, level, ringkas, peserta` |
 
 ---
 

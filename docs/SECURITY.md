@@ -200,6 +200,22 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - **Bukti uji:** `tests/test_virustotal.py` menguji validasi, header, respons 404/429/timeout,
   cache, pembatasan request, dan redirect.
 
+### S-18 Log kejadian anonim
+- **Ancaman:** Log operasional mengungkap identitas peserta, kredensial, session id, hash, atau
+  informasi jaringan; input log juga dapat menyebabkan SQL injection atau CSV formula injection.
+- **Kontrol:** `log_kejadian` hanya menerima jenis dan level yang diizinkan, menulis lewat koneksi
+  SQLite singkat yang terpisah dari transaksi request, dan memakai query berparameter. Ringkasan
+  kejadian hanya memuat data yang diperlukan; peserta disimpan sebagai kode peserta, dan IP login
+  (bila tersedia) hanya dua bagian awal IPv4/IPv6. Hash reputasi, nama file yang diperiksa pengunjung,
+  nama asli/samaran pemain, session id, token, password, cookie, nilai `ADMIN_PATH`, serta traceback
+  tidak dimasukkan ke tabel. Gagal menulis log hanya menghasilkan peringatan server dan tidak
+  menggagalkan operasi utama.
+- **Retensi:** Log lebih dari 30 hari dibersihkan maksimal sekali per jam; jumlah tabel dibatasi
+  20.000 baris dengan membuang yang tertua lebih dulu. Pencarian admin memakai parameter dan
+  memperlakukan `%` / `_` sebagai teks literal. Ekspor memakai `sanitasi_teks_csv()` dan BOM UTF-8.
+- **Akses:** `GET /api/admin/logs` dan `GET /api/admin/export/logs` memerlukan sesi admin.
+- **Kode:** `log_kejadian/`, `db.py`, `admin/routes.py`, `admin/export.py`, `_pasang_error_handler()` di `__init__.py`.
+
 Konfigurasi dan nilai default tanpa rahasia ada di [PANDUAN_KONFIGURASI.md](PANDUAN_KONFIGURASI.md).
 Pengujian regresi dan known limitations dicatat di [TESTING.md](TESTING.md).
 
