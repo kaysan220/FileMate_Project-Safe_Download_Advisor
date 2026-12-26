@@ -134,6 +134,7 @@ def create_app(config_override=None):
     db.init_db(app)
 
     from .admin.routes import bp as admin_bp
+    from .cek_link.routes import bp as cek_link_bp
     from .leaderboard.routes import bp as leaderboard_bp
     from .pindai.routes import bp as pindai_bp
     from .simulation.routes import bp as simulation_bp
@@ -145,6 +146,7 @@ def create_app(config_override=None):
         simulation_bp,
         leaderboard_bp,
         admin_bp,
+        cek_link_bp,
         virustotal_bp,
         filemate_check_bp,
         pindai_bp,

@@ -89,8 +89,7 @@ async function apiKirimPindai(url, bagian, requestOptions = {}) {
 const ENDPOINT_CEK = {
     'reputasi-file': '/api/cek/reputasi-file',
     'reputasi-link': '/api/cek/reputasi-link',
-    'pindai': '/api/cek/pindai',
-    'sandbox': '/api/cek/sandbox'
+    'pindai': '/api/cek/pindai'
 };
 
 // Satu pintu ke tahap 2/3; hasil hanya berasal dari respons backend.

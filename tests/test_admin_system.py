@@ -1,3 +1,4 @@
+import json
 import os
 import socket
 import sqlite3
@@ -241,6 +242,65 @@ class TesAdminSystem(unittest.TestCase):
         self.assertNotIn("127.0.0.1", isi_respons)
         self.assertNotIn(str(server.port), isi_respons)
         self.assertNotIn("system-test-api-key", isi_respons)
+
+    def _system_with_feed_timestamps(self, timestamps=None, raw=None):
+        data_dir = os.path.join(self.temp.name, "feed-data")
+        feed_dir = os.path.join(data_dir, "feed")
+        os.makedirs(feed_dir, exist_ok=True)
+        path = os.path.join(feed_dir, "terakhir.json")
+        if raw is not None:
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(raw)
+        elif timestamps is not None:
+            with open(path, "w", encoding="utf-8") as file:
+                json.dump(timestamps, file)
+
+        self._login_admin()
+        with mock.patch.object(admin_routes, "DATA_DIR", data_dir):
+            response = self.client.get("/api/admin/system")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(data_dir, response.get_data(as_text=True))
+        return self._by_id(response.get_json()["data"], "daftar_phishing")
+
+    def test_phishing_feed_status_is_safe_when_both_updates_are_new(self):
+        now = datetime.now().astimezone().isoformat()
+
+        status = self._system_with_feed_timestamps({
+            "urlhaus": now,
+            "openphish": now,
+        })
+
+        self.assertEqual(status["status"], "aman")
+        self.assertIn("URLhaus:", status["nilai"])
+        self.assertIn("OpenPhish:", status["nilai"])
+
+    def test_phishing_feed_status_warns_when_updates_are_old(self):
+        old = (datetime.now() - timedelta(hours=25)).astimezone().isoformat()
+
+        status = self._system_with_feed_timestamps({
+            "urlhaus": old,
+            "openphish": old,
+        })
+
+        self.assertEqual(status["status"], "waspada")
+
+    def test_phishing_feed_status_warns_when_only_one_source_has_an_update(self):
+        now = datetime.now().astimezone().isoformat()
+
+        status = self._system_with_feed_timestamps({"urlhaus": now})
+
+        self.assertEqual(status["status"], "waspada")
+        self.assertIn("OpenPhish: Tidak tersedia", status["nilai"])
+
+    def test_phishing_feed_status_is_dead_when_no_updates_exist(self):
+        status = self._system_with_feed_timestamps()
+
+        self.assertEqual(status["status"], "mati")
+
+    def test_corrupt_phishing_feed_timestamp_file_does_not_break_system_status(self):
+        status = self._system_with_feed_timestamps(raw="{")
+
+        self.assertEqual(status["status"], "mati")
 
 
 if __name__ == "__main__":
