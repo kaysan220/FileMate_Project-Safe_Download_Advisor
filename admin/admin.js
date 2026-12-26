@@ -28,19 +28,8 @@ const BAGIAN = {
     sistem: { judul: 'Sistem', render: renderSistem }
 };
 
-/* CONTOH — menunggu backend (TODO Kaysan: ringkasan, log, hapus per entri, mode demo, riwayat aksi).
-   Semua data di bawah rekaan dan ditandai "Contoh" di layar. */
-const CONTOH_RINGKASAN = {
-    selesai: 36, keluar: 6, median: 80,
-    waktuRata: '6 mnt 05 dtk', waktuTercepat: '3 mnt 12 dtk',
-    cek: { total: 177, tahap1: 120, tahap2: 48, tahap3: 9 },
-    terlewat: [['Lihat dulu jenis filenya', 17], ['Cek sumber pengirim', 12], ['Cocokkan kode file', 7]],
-    jebakan: [
-        ['Revisi_Rapat.pdf.exe', 'Kantor · email', 21, 58],
-        ['Undangan_Pernikahan.apk', 'Halte · chat', 15, 42],
-        ['Setup_EditVideo_Gratis.exe', 'Kamar · tutorial', 9, 25]
-    ]
-};
+/* Contoh — FileMate Check belum memiliki endpoint statistik. */
+const CONTOH_FILEMATE_CHECK = { total: 177, tahap1: 120, tahap2: 48, tahap3: 9 };
 const CONTOH_LOG = [
     ['24-12 · 11.42', 'sesi', 'info', 'Simulasi selesai, skor 85, kategori Baik', 'peserta-042'],
     ['24-12 · 11.40', 'keputusan', 'info', 'Kamar: Setup_EditVideo_Gratis.exe dihapus (jebakan)', 'peserta-042'],
@@ -57,7 +46,6 @@ const CONTOH_LOG = [
 ];
 const JENIS_LOG = { sesi: 'Sesi', keputusan: 'Keputusan', cek: 'FileMate Check', error: 'Error', login: 'Login admin', aksi: 'Aksi admin' };
 const LABEL_LEVEL_LOG = { info: 'Info', peringatan: 'Peringatan', error: 'Error' };
-const CONTOH_SAMARAN = ['A****M', 'R****T', 'K****N', 'F****N', 'D****I', 'S****A', 'B****O', 'X****X'];
 const CONTOH_SISTEM = [
     ['aman', 'Aplikasi', 'Aktif', 'Versi commit 7e32e8f · gunicorn 1 worker'],
     ['aman', 'ClamAV (clamd)', 'Aktif', 'Database signature 24-12-2026 03.00 (freshclam)'],
@@ -168,6 +156,14 @@ function pesanError(hasil, cadangan) {
     return (hasil && hasil.body && hasil.body.message) || cadangan || `Terjadi kesalahan (HTTP ${hasil ? hasil.status : '?'}).`;
 }
 
+function pesanAdminRequest(hasil, cadangan) {
+    if (hasil.status === 401) return hasil.body.message || 'Sesi admin berakhir. Silakan masuk lagi.';
+    if (hasil.status === 403) return hasil.body.message || 'Akses ditolak. Muat ulang halaman admin dan coba lagi.';
+    if (hasil.status === 404) return hasil.body.message || 'Data atau endpoint admin tidak ditemukan (404).';
+    if (hasil.status === 0) return 'Server tidak dapat dihubungi. Pastikan server Python berjalan.';
+    return pesanError(hasil, cadangan);
+}
+
 function formatDurasi(detik) {
     detik = Number(detik) || 0;
     if (detik >= 3600) return `${Math.ceil(detik / 3600)} jam`;
@@ -190,6 +186,12 @@ function detikMain(teks) {
 function formatWaktuMain(teks) {
     const total = detikMain(teks);
     if (total === null) return String(teks || '-');
+    return `${Math.floor(total / 60)} mnt ${String(total % 60).padStart(2, '0')} dtk`;
+}
+
+function formatDetik(nilai) {
+    if (typeof nilai !== 'number' || !Number.isFinite(nilai) || nilai < 0) return '—';
+    const total = Math.round(nilai);
     return `${Math.floor(total / 60)} mnt ${String(total % 60).padStart(2, '0')} dtk`;
 }
 
@@ -458,11 +460,21 @@ function konfirmasiKosongkan(jenis) {
 
 /* ---------- AD1 · Ringkasan ---------- */
 async function renderRingkasan() {
-    isiBagian(kepala('Ringkasan', `Data simulasi dan FileMate Check. Yang bertanda ${tagContoh} masih data rekaan.`) + memuat());
-    const stat = await adminRequest('GET', '/api/dashboard-stats');
+    const deskripsi = 'Statistik dari peserta yang sudah menyimpan hasil simulasi.';
+    isiBagian(kepala('Ringkasan', deskripsi) + memuat());
+    const stat = await adminRequest('GET', '/api/admin/summary');
     if (bagianAktif !== 'ringkasan') return;
-    const s = stat.ok ? stat.body : { total_sesi: 0, rata_rata_skor: 0, sebaran_risiko: {} };
-    const c = CONTOH_RINGKASAN;
+    if (sesiHabis(stat)) return;
+    if (!stat.ok) {
+        isiBagian(kepala('Ringkasan', deskripsi) +
+            `<p class="adm-peringatan">${escapeHTML(pesanAdminRequest(stat, 'Ringkasan tidak bisa dimuat.'))}</p>`);
+        return;
+    }
+    const s = stat.body.data;
+    const c = CONTOH_FILEMATE_CHECK;
+    const total = Number(s.total);
+    const adaPeserta = Number.isFinite(total) && total > 0;
+    const adaWaktu = typeof s.rata_rata_detik === 'number' && s.detik_tercepat !== null;
     const sebaran = s.sebaran_risiko || {};
     const totalSebaran = ['RENDAH', 'SEDANG', 'TINGGI'].reduce((n, k) => n + (sebaran[k] || 0), 0);
     const kpi = (label, nilai, sub, contoh) => `
@@ -471,39 +483,55 @@ async function renderRingkasan() {
             <strong>${nilai}</strong>
             <p>${sub}</p>
         </section>`;
-    const batang = ['RENDAH', 'SEDANG', 'TINGGI'].map(k => {
-        const n = sebaran[k] || 0;
+    const batang = adaPeserta ? ['RENDAH', 'SEDANG', 'TINGGI'].map(k => {
+        const n = Number(sebaran[k]) || 0;
         const persen = totalSebaran ? Math.round(n / totalSebaran * 100) : 0;
         return `
             <li>
                 <span>${LABEL_KEBIASAAN[k]}</span>
                 <span class="adm-batang" aria-hidden="true"><i class="${KELAS_KEBIASAAN[k]}" style="width: ${persen}%"></i></span>
-                <strong>${n}</strong>
+                <strong>${escapeHTML(n)}</strong>
             </li>`;
-    }).join('');
-    isiBagian(kepala('Ringkasan', `Data simulasi dan FileMate Check. Yang bertanda ${tagContoh} masih data rekaan.`) + `
-        ${stat.ok ? '' : `<p class="adm-peringatan">${escapeHTML(pesanError(stat, 'Statistik nggak bisa dimuat.'))}</p>`}
+    }).join('') : '<li class="adm-kosong">Belum ada data peserta selesai.</li>';
+    const aturanTerlewat = Array.isArray(s.aturan_terlewat) ? s.aturan_terlewat : [];
+    const barisAturan = aturanTerlewat.length
+        ? aturanTerlewat.map(r => `<li><span>${escapeHTML(r.aturan)}</span><strong>${escapeHTML(r.jumlah)} peserta</strong></li>`).join('')
+        : '<li class="adm-kosong">Belum ada data aturan terlewat.</li>';
+    const jebakanDibuka = Array.isArray(s.jebakan_dibuka) ? s.jebakan_dibuka : [];
+    const barisJebakan = jebakanDibuka.length
+        ? jebakanDibuka.map(r => `
+            <tr>
+                <td>${escapeHTML(r.nama_file)}</td>
+                <td>${escapeHTML(r.judul_kasus)}</td>
+                <td>${escapeHTML(r.jumlah)}</td>
+                <td>${escapeHTML(r.persen)}%</td>
+            </tr>`).join('')
+        : '<tr><td colspan="4" class="adm-kosong">Belum ada jebakan yang dibuka.</td></tr>';
+    const median = adaPeserta && s.median_skor !== null ? escapeHTML(s.median_skor) : '—';
+    isiBagian(kepala('Ringkasan', deskripsi) + `
         <div class="adm-grid-kpi">
-            ${kpi('Peserta', escapeHTML(s.total_sesi), `${c.selesai} selesai · ${c.keluar} keluar di tengah ${tagContoh}`)}
-            ${kpi('Rata-rata skor', `${escapeHTML(s.rata_rata_skor)} / 100`, `Median ${c.median} ${tagContoh}`)}
-            ${kpi('Rata-rata waktu', c.waktuRata, `Tercepat ${c.waktuTercepat}`, true)}
-            ${kpi('FileMate Check', `${c.cek.total} pengecekan`, `${c.cek.tahap1} tahap 1 · ${c.cek.tahap2} tahap 2 · ${c.cek.tahap3} tahap 3`, true)}
+            ${kpi('Peserta', adaPeserta ? escapeHTML(total) : '—', adaPeserta ? 'Hasil simulasi tersimpan.' : 'Belum ada peserta selesai.')}
+            ${kpi('Rata-rata skor', adaPeserta && s.rata_rata_skor !== null ? `${escapeHTML(s.rata_rata_skor)} / 100` : '—', `Median ${median}`)}
+            ${kpi('Rata-rata waktu', adaWaktu ? escapeHTML(formatDetik(s.rata_rata_detik)) : '—',
+        adaWaktu ? `Tercepat ${escapeHTML(formatDetik(s.detik_tercepat))}` : 'Belum ada waktu valid.')}
+            ${kpi('FileMate Check', `${escapeHTML(c.total)} pengecekan`,
+        `${escapeHTML(c.tahap1)} tahap 1 · ${escapeHTML(c.tahap2)} tahap 2 · ${escapeHTML(c.tahap3)} tahap 3`, true)}
         </div>
         <div class="adm-grid-dua">
             <section class="adm-kartu">
-                <h2>Sebaran kebiasaan aman (${totalSebaran} peserta selesai)</h2>
+                <h2>Sebaran kategori risiko</h2>
                 <ul class="adm-sebaran" aria-label="Jumlah peserta per kategori">${batang}</ul>
             </section>
             <section class="adm-kartu">
-                <h2>Kebiasaan yang paling sering terlewat ${tagContoh}</h2>
-                <ul class="adm-daftar-baris">${c.terlewat.map(([t, n]) => `<li><span>${t}</span><strong>${n} peserta</strong></li>`).join('')}</ul>
+                <h2>Aturan yang paling sering terlewat</h2>
+                <ul class="adm-daftar-baris">${barisAturan}</ul>
             </section>
         </div>
         <section class="adm-kartu adm-tabel-wadah">
-            <h2>File jebakan paling sering dibuka ${tagContoh}</h2>
+            <h2>File jebakan paling sering dibuka</h2>
             <table class="adm-tabel">
                 <thead><tr><th scope="col">File</th><th scope="col">Kasus</th><th scope="col">Dibuka</th><th scope="col">Dari peserta</th></tr></thead>
-                <tbody>${c.jebakan.map(([f, k, n, p]) => `<tr><td>${f}</td><td>${k}</td><td>${n} kali</td><td>${p}%</td></tr>`).join('')}</tbody>
+                <tbody>${barisJebakan}</tbody>
             </table>
         </section>`);
 }
@@ -606,27 +634,28 @@ function isiDaftarMasukan() {
 /* ---------- AD4 · Papan peringkat ---------- */
 async function renderPeringkat() {
     const aksi = '<button type="button" class="btn btn-outline" data-aksi="csv-scores">Unduh CSV Skor</button>';
-    const sub = `Sama dengan yang tampil di Beranda (15 teratas), plus hapus per entri. Kolom nama disamarkan dan tombol Hapus masih ${tagContoh}.`;
+    const sub = 'Urutan sama dengan Beranda. Nama peserta disamarkan; admin dapat menghapus satu entri.';
     isiBagian(kepala('Papan peringkat', sub, aksi) + memuat());
-    const hasil = await adminRequest('GET', '/api/leaderboard?limit=15');
+    const hasil = await adminRequest('GET', '/api/admin/scores?limit=999');
     if (bagianAktif !== 'peringkat') return;
-    const data = hasil.ok && Array.isArray(hasil.body) ? hasil.body : [];
+    if (sesiHabis(hasil)) return;
+    const data = hasil.ok && Array.isArray(hasil.body.data) ? hasil.body.data : [];
     const baris = data.map((r, i) => {
         const detik = detikMain(r.time);
         const curiga = detik !== null && detik < BATAS_WAKTU_WAJAR;
         return `
             <tr>
                 <td>${i + 1}</td>
-                <td>${escapeHTML(r.name)}</td>
-                <td class="adm-redup">${CONTOH_SAMARAN[i % CONTOH_SAMARAN.length]}</td>
-                <td>${Number(r.score) || 0}</td>
+                <td>${escapeHTML(r.participant_code || '—')}</td>
+                <td>${escapeHTML(r.masked_name)}</td>
+                <td>${escapeHTML(r.score)}</td>
                 <td class="adm-nowrap">${escapeHTML(formatWaktuMain(r.time))}</td>
                 <td>${badgeKebiasaan(r.risk)}${curiga ? ' <span class="adm-badge curiga">Waktu nggak wajar</span>' : ''}</td>
-                <td><button type="button" class="btn btn-ghost btn-sm" data-aksi="hapus-entri" data-nama="${escapeHTML(r.name)}">Hapus</button></td>
+                <td><button type="button" class="btn btn-ghost btn-sm" data-aksi="hapus-entri" data-id="${escapeHTML(r.id)}" data-nama="${escapeHTML(r.masked_name)}">Hapus</button></td>
             </tr>`;
     }).join('');
     isiBagian(kepala('Papan peringkat', sub, aksi) + `
-        ${hasil.ok ? '' : `<p class="adm-peringatan">${escapeHTML(pesanError(hasil, 'Papan peringkat nggak bisa dimuat.'))}</p>`}
+        ${hasil.ok ? '' : `<p class="adm-peringatan">${escapeHTML(pesanAdminRequest(hasil, 'Papan peringkat tidak bisa dimuat.'))}</p>`}
         <section class="adm-kartu adm-tabel-wadah">
             <table class="adm-tabel">
                 <thead><tr><th scope="col">#</th><th scope="col">Peserta</th><th scope="col">Nama disamarkan</th><th scope="col">Skor</th><th scope="col">Waktu</th><th scope="col">Kebiasaan aman</th><th scope="col"><span class="sr-only">Aksi</span></th></tr></thead>
@@ -639,15 +668,17 @@ async function renderPeringkat() {
         </div>`);
 }
 
-// CONTOH — menunggu backend: belum ada endpoint hapus satu entri
-function konfirmasiHapusEntri(nama) {
+function konfirmasiHapusEntri(id, nama) {
     konfirmasi({
-        judul: `Hapus ${nama}?`,
-        teks: `Entri <strong>${escapeHTML(nama)}</strong> dihapus dari papan peringkat dan tercatat di riwayat aksi admin.`,
+        judul: 'Hapus entri?',
+        teks: `Entri <strong>${escapeHTML(nama)}</strong> akan dihapus dari papan peringkat.`,
         tombol: 'Ya, hapus entri',
         lalu: async () => {
-            catatAksi(`Entri ${nama} dihapus dari papan peringkat (contoh)`);
-            showToastNotification(`<strong>Contoh, belum tersambung server.</strong> Entri ${escapeHTML(nama)} belum benar-benar dihapus.`);
+            const hasil = await adminRequest('DELETE', `/api/admin/scores/${encodeURIComponent(id)}`);
+            if (sesiHabis(hasil)) return;
+            if (!hasil.ok) return toastGagal(pesanAdminRequest(hasil, 'Entri tidak bisa dihapus.'));
+            toastAman(`Entri ${nama} berhasil dihapus.`);
+            if (bagianAktif === 'peringkat') await renderPeringkat();
         }
     });
 }
@@ -721,7 +752,7 @@ function aksiIsi(e) {
     else if (aksi === 'csv-scores') unduhCSV('scores');
     else if (aksi === 'kosongkan-feedback') konfirmasiKosongkan('feedback');
     else if (aksi === 'kosongkan-scores') konfirmasiKosongkan('scores');
-    else if (aksi === 'hapus-entri') konfirmasiHapusEntri(t.dataset.nama);
+    else if (aksi === 'hapus-entri') konfirmasiHapusEntri(t.dataset.id, t.dataset.nama);
     else if (aksi === 'mode-demo') aturModeDemo();
     else if (aksi === 'reset-demo') konfirmasiResetDemo();
     else if (aksi === 'csv-log') showToastNotification('<strong>Contoh, belum tersambung server.</strong> CSV log tersedia setelah endpoint log ada.');

@@ -97,9 +97,10 @@ def simpan(sid):
     """Skor yang disimpan berasal dari hasil /finish di server, bukan dari browser."""
     service.ambil_hasil(sid)       # sesi tidak ada -> 404 tanpa memakai jatah kiriman
     cek_batas_kiriman("skor")      # anti-spam: batas simpan skor per IP
+    metadata = service.metadata_skor(sid)
     hasil = service.simpan_hasil(sid, ambil_json().get("username", ""))
     skor_repo.simpan_skor(hasil["masked_name"], hasil["score"], hasil["time"], hasil["risk_category"],
-                          kode_peserta=hasil["participant_code"])
+                          kode_peserta=hasil["participant_code"], **metadata)
     return sukses(hasil, 201)
 
 

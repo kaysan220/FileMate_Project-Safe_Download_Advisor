@@ -48,6 +48,12 @@ DUMMY_DIR = os.path.join(ROOT, "data", "dummy_files")
 class _DasarServer(unittest.TestCase):
     """create_app() dengan database & file admin sementara."""
 
+    def _buat_app(self, config_tambahan=None):
+        config = {"TESTING": True, "DB_PATH": self.db}
+        config.update(config_tambahan or {})
+        self.app = create_app(config)
+        self.client = self.app.test_client()
+
     def setUp(self):
         kiriman.reset_batas_kiriman()
         self.addCleanup(kiriman.reset_batas_kiriman)
@@ -65,8 +71,7 @@ class _DasarServer(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         self.db = os.path.join(self.tmp, "test.db")
-        self.app = create_app({"TESTING": True, "DB_PATH": self.db})
-        self.client = self.app.test_client()
+        self._buat_app()
 
     def putuskan_semua_file(self, sid, scenarios):
         for skenario in scenarios:
@@ -939,6 +944,13 @@ class TesAdmin(_DasarServer):
         return self.client.post("/api/admin/login", json={"password_hash": h},
                                 environ_base={"REMOTE_ADDR": ip})
 
+    def csrf_header(self):
+        token = self.client.get("/api/admin/status").get_json()["data"]["csrf_token"]
+        return {"X-CSRF-Token": token}
+
+    def admin_post(self, path):
+        return self.client.post(path, headers=self.csrf_header())
+
     def pasang_password(self, client_hash=None):
         """Seperti hasil `python backend/atur_password_admin.py` (hash di .env)."""
         nilai = auth.buat_hash_password(client_hash or self.HASH_BENAR)
@@ -952,10 +964,13 @@ class TesAdmin(_DasarServer):
         st = self.client.get("/api/admin/status").get_json()["data"]
         self.assertTrue(st["has_password"])
         self.assertFalse(st["blocked"])
+        self.assertNotIn("csrf_token", st)
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)  # belum login
 
         r = self.login(self.HASH_BENAR)
-        self.assertEqual(r.get_json(), {"status": "ok", "data": {"logged_in": True}})
+        token = r.get_json()["data"]["csrf_token"]
+        self.assertEqual(len(token), 43)
+        self.assertEqual(self.client.get("/api/admin/status").get_json()["data"]["csrf_token"], token)
         self.assertEqual(self.client.get("/api/admin/feedback").get_json(), {"status": "ok", "data": []})
 
         unduh = self.client.get("/api/admin/export/scores")
@@ -963,9 +978,9 @@ class TesAdmin(_DasarServer):
         self.assertTrue(unduh.data.startswith("﻿".encode("utf-8")))         # BOM agar terbaca Excel
         self.assertIn('attachment; filename="hasil_', unduh.headers["Content-Disposition"])
         self.assertEqual(self.client.get("/api/admin/export/lain").status_code, 404)
-        self.assertEqual(self.client.post("/api/admin/clear/scores").get_json()["data"],
+        self.assertEqual(self.admin_post("/api/admin/clear/scores").get_json()["data"],
                          {"cleared": "scores", "deleted": 0})
-        self.assertEqual(self.client.post("/api/admin/clear/peserta").status_code, 404)  # sudah digabung
+        self.assertEqual(self.admin_post("/api/admin/clear/peserta").status_code, 404)  # sudah digabung
         # Reset leaderboard juga mengatur ulang nomor peserta.
         def simpan_baru():
             mulai = self.client.post("/api/session/start", json={}).get_json()["data"]
@@ -975,14 +990,65 @@ class TesAdmin(_DasarServer):
             return self.client.post(f"/api/session/{sid}/save", json={"username": "Rohit"}).get_json()["data"]
         simpan_baru()
         simpan_baru()
-        self.client.post("/api/admin/clear/scores")
+        self.admin_post("/api/admin/clear/scores")
         self.assertEqual(simpan_baru()["participant_code"], "peserta-001")
 
-        self.client.post("/api/admin/logout")
+        self.client.post("/api/admin/logout", headers=self.csrf_header())
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)
         self.assertEqual(self.login(self.HASH_SALAH).status_code, 401)
         self.assertEqual(self.login(self.HASH_BENAR).status_code, 200)
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 200)
+
+    def test_write_admin_memerlukan_login_dan_token_csrf(self):
+        self.pasang_password()
+        self.assertEqual(self.client.post("/api/admin/clear/scores").status_code, 401)
+        self.assertEqual(self.client.post("/api/admin/logout").status_code, 200)
+        token = self.login(self.HASH_BENAR).get_json()["data"]["csrf_token"]
+
+        tanpa_token = self.client.post("/api/admin/clear/scores")
+        self.assertEqual(tanpa_token.status_code, 403)
+        self.assertIn("Token CSRF", tanpa_token.get_json()["message"])
+        salah = self.client.post(
+            "/api/admin/clear/scores", headers={"X-CSRF-Token": "token-yang-salah"}
+        )
+        self.assertEqual(salah.status_code, 403)
+        benar = self.client.post(
+            "/api/admin/clear/scores", headers={"X-CSRF-Token": token}
+        )
+        self.assertEqual(benar.status_code, 200)
+
+        for metode in ("put", "patch", "delete"):
+            respons = getattr(self.client, metode)("/api/admin/clear/scores")
+            self.assertEqual(respons.status_code, 403, metode)
+
+    def test_token_csrf_lama_ditolak_setelah_login_ulang(self):
+        self.pasang_password()
+        token_lama = self.login(self.HASH_BENAR).get_json()["data"]["csrf_token"]
+        self.assertEqual(
+            self.client.post("/api/admin/logout", headers={"X-CSRF-Token": token_lama}).status_code,
+            200,
+        )
+        token_baru = self.login(self.HASH_BENAR).get_json()["data"]["csrf_token"]
+        self.assertNotEqual(token_lama, token_baru)
+        self.assertEqual(
+            self.client.post("/api/admin/clear/scores", headers={"X-CSRF-Token": token_lama}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post("/api/admin/clear/scores", headers={"X-CSRF-Token": token_baru}).status_code,
+            200,
+        )
+
+    def test_sesi_lama_tanpa_token_csrf_dikeluarkan(self):
+        self.pasang_password()
+        sekarang = int(time.time())
+        with self.client.session_transaction() as sesi:
+            sesi.update({"is_admin": True, "admin_mulai": sekarang, "admin_aktif": sekarang})
+
+        status = self.client.get("/api/admin/status")
+        self.assertEqual(status.status_code, 200)
+        self.assertNotIn("csrf_token", status.get_json()["data"])
+        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)
 
     def test_tanpa_password_di_env_login_ditolak_503(self):
         st = self.client.get("/api/admin/status").get_json()["data"]
@@ -1132,6 +1198,281 @@ class TesAdmin(_DasarServer):
                 mock.patch("builtins.print"):
             self.assertEqual(skrip.main(["skrip", "--buka-kunci"]), 0)
         self.assertFalse(os.path.exists(auth.LOCK_PATH))
+
+
+class TesAdminSkor(_DasarServer):
+    HASH_BENAR = hashlib.sha256(b"password-admin-uji").hexdigest()
+
+    def masuk_admin(self):
+        nilai = auth.buat_hash_password(self.HASH_BENAR)
+        p = mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": nilai})
+        p.start()
+        self.addCleanup(p.stop)
+        login = self.client.post(
+            "/api/admin/login", json={"password_hash": self.HASH_BENAR}
+        )
+        self.assertEqual(login.status_code, 200)
+        return login.get_json()["data"]["csrf_token"]
+
+    def tambah_skor(self, kode, nama, skor, waktu, kategori, aturan=None, jebakan=None):
+        with self.app.app_context():
+            skor_repo.simpan_skor(
+                nama,
+                skor,
+                waktu,
+                kategori,
+                kode_peserta=kode,
+                aturan_terlewat=aturan,
+                jebakan_dibuka=jebakan,
+            )
+
+    def test_ringkasan_kosong(self):
+        self.assertEqual(self.client.get("/api/admin/summary").status_code, 401)
+        self.masuk_admin()
+        data = self.client.get("/api/admin/summary").get_json()["data"]
+        self.assertEqual(data, {
+            "total": 0,
+            "rata_rata_skor": None,
+            "median_skor": None,
+            "rata_rata_detik": None,
+            "detik_tercepat": None,
+            "sebaran_risiko": {},
+            "aturan_terlewat": [],
+            "jebakan_dibuka": [],
+        })
+
+    def test_ringkasan_data_median_waktu_null_dan_jebakan(self):
+        self.masuk_admin()
+        self.tambah_skor("peserta-001", "R****T", 60, "01:00", "SEDANG", "sumber", ["ek1_f4"])
+        self.tambah_skor("peserta-002", "K****N", 70, "rusak", "SEDANG", "jenis", [])
+        with sqlite3.connect(self.db) as conn:
+            conn.execute(
+                "INSERT INTO scores (kode_peserta, nama_anonim, skor, waktu, kategori_risiko) "
+                "VALUES ('peserta-003', 'A****M', 80, '00:45', 'RENDAH')"
+            )
+
+        data = self.client.get("/api/admin/summary").get_json()["data"]
+        self.assertEqual(data["total"], 3)
+        self.assertEqual(data["rata_rata_skor"], 70)
+        self.assertEqual(data["median_skor"], 70)
+        self.assertEqual(data["rata_rata_detik"], 52.5)
+        self.assertEqual(data["detik_tercepat"], 45)
+        self.assertEqual(data["sebaran_risiko"], {"RENDAH": 1, "SEDANG": 2, "TINGGI": 0})
+        self.assertEqual(data["aturan_terlewat"], [
+            {"aturan": "sumber", "jumlah": 1},
+            {"aturan": "jenis", "jumlah": 1},
+        ])
+        self.assertEqual(data["jebakan_dibuka"][0]["id"], "ek1_f4")
+        self.assertEqual(data["jebakan_dibuka"][0]["judul_kasus"], "Lima lampiran sebelum rapat")
+        self.assertEqual(data["jebakan_dibuka"][0]["jumlah"], 1)
+        self.assertEqual(data["jebakan_dibuka"][0]["persen"], 50)
+
+        self.tambah_skor(
+            "peserta-004", "D****I", 90, "00:30", "RENDAH", "checksum", ["id_yang_sudah_dihapus"]
+        )
+        data = self.client.get("/api/admin/summary").get_json()["data"]
+        self.assertEqual(data["total"], 4)
+        self.assertEqual(data["rata_rata_skor"], 75)
+        self.assertEqual(data["median_skor"], 75)
+        self.assertEqual(data["rata_rata_detik"], 45)
+        self.assertEqual(data["detik_tercepat"], 30)
+        self.assertEqual(
+            {baris["id"]: baris["persen"] for baris in data["jebakan_dibuka"]},
+            {"ek1_f4": 33.3, "id_yang_sudah_dihapus": 33.3},
+        )
+        file_lama = next(row for row in data["jebakan_dibuka"] if row["id"] == "id_yang_sudah_dihapus")
+        self.assertEqual(file_lama["nama_file"], file_lama["id"])
+        self.assertEqual(file_lama["judul_kasus"], file_lama["id"])
+
+    def test_admin_scores_urut_limit_delete_csrf_dan_leaderboard_publik(self):
+        self.tambah_skor("peserta-001", "R****T", 80, "01:20", "SEDANG")
+        self.tambah_skor("peserta-002", "K****N", 90, "00:30", "RENDAH")
+        self.tambah_skor("peserta-003", "A****M", 90, "00:15", "RENDAH")
+        public = self.client.get("/api/leaderboard").get_json()
+        self.assertEqual([row["name"] for row in public], [
+            "peserta-003", "peserta-002", "peserta-001",
+        ])
+        self.assertTrue(all("id" not in row for row in public))
+        self.assertEqual(self.client.get("/api/admin/scores").status_code, 401)
+
+        with sqlite3.connect(self.db) as conn:
+            id_skor = conn.execute(
+                "SELECT id FROM scores WHERE kode_peserta = 'peserta-003'"
+            ).fetchone()[0]
+        self.assertEqual(
+            self.client.delete(f"/api/admin/scores/{id_skor}").status_code,
+            401,
+        )
+
+        token = self.masuk_admin()
+        daftar = self.client.get("/api/admin/scores").get_json()["data"]
+        self.assertEqual(len(daftar), 3)
+        self.assertEqual(
+            set(daftar[0]),
+            {"id", "participant_code", "masked_name", "score", "time", "risk", "created_at"},
+        )
+        self.assertEqual(daftar[0]["participant_code"], "peserta-003")
+        self.assertEqual(daftar[0]["masked_name"], "A****M")
+        self.assertEqual(len(self.client.get("/api/admin/scores?limit=1").get_json()["data"]), 1)
+        self.assertEqual(len(self.client.get("/api/admin/scores?limit=9999").get_json()["data"]), 3)
+
+        self.assertEqual(self.client.delete(f"/api/admin/scores/{id_skor}").status_code, 403)
+        header = {"X-CSRF-Token": token}
+        self.assertEqual(
+            self.client.delete("/api/admin/scores/999999", headers=header).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/admin/scores/{id_skor}", headers=header).status_code,
+            200,
+        )
+        self.assertEqual(len(self.client.get("/api/leaderboard").get_json()), 2)
+        self.assertEqual(self.client.get("/api/admin/summary").get_json()["data"]["total"], 2)
+        self.assertTrue(all("id" not in row for row in self.client.get("/api/leaderboard").get_json()))
+
+
+class TesMetadataSkor(_DasarServer):
+    def test_metadata_jebakan_disimpan_di_luar_respons_sesi(self):
+        mulai = self.client.post("/api/session/start", json={}).get_json()["data"]
+        sid = mulai["session_id"]
+        state = service._sesi[sid]
+        jebakan = next(file_id for file_id, info in state["file"].items() if info["isMalware"])
+        scenario_id = state["file"][jebakan]["scenario_id"]
+
+        for scenario in mulai["scenarios"]:
+            if scenario["id"] == scenario_id:
+                opened = self.client.post(
+                    f"/api/session/{sid}/decide",
+                    json={"file_id": jebakan, "action": "open"},
+                )
+                self.assertEqual(opened.status_code, 200)
+            else:
+                self.putuskan_semua_file(sid, [scenario])
+
+        selesai = self.client.post(f"/api/session/{sid}/finish", json={})
+        self.assertEqual(selesai.status_code, 200)
+        hasil_selesai = selesai.get_json()["data"]
+        hasil_akhir = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        self.assertNotIn("aturan_terlewat", hasil_selesai)
+        self.assertNotIn("jebakan_dibuka", hasil_selesai)
+        self.assertNotIn("aturan_terlewat", hasil_akhir)
+        self.assertNotIn("jebakan_dibuka", hasil_akhir)
+        self.assertEqual(service._hasil[sid]["aturan_terlewat"], hasil_selesai["weakest_rule"])
+        self.assertEqual(service._hasil[sid]["jebakan_dibuka"], [jebakan])
+        self.assertNotIn("aturan_terlewat", service._hasil[sid]["hasil"])
+        self.assertNotIn("jebakan_dibuka", service._hasil[sid]["hasil"])
+
+        nama_asli = "Nama Rahasia"
+        tersimpan = self.client.post(
+            f"/api/session/{sid}/save", json={"username": nama_asli}
+        )
+        self.assertEqual(tersimpan.status_code, 201)
+        respons_simpan = tersimpan.get_json()["data"]
+        self.assertNotIn("aturan_terlewat", respons_simpan)
+        self.assertNotIn("jebakan_dibuka", respons_simpan)
+        self.assertNotIn(nama_asli, json.dumps(respons_simpan))
+        with sqlite3.connect(self.db) as conn:
+            row = conn.execute(
+                "SELECT aturan_terlewat, jebakan_dibuka, nama_anonim FROM scores"
+            ).fetchone()
+        self.assertEqual(row[0], hasil_selesai["weakest_rule"])
+        self.assertEqual(json.loads(row[1]), [jebakan])
+        self.assertNotEqual(row[2], nama_asli)
+
+    def test_skor_baru_tanpa_jebakan_menyimpan_array_kosong(self):
+        mulai = self.client.post("/api/session/start", json={}).get_json()["data"]
+        sid = mulai["session_id"]
+        self.putuskan_semua_file(sid, mulai["scenarios"])
+        selesai = self.client.post(f"/api/session/{sid}/finish", json={}).get_json()["data"]
+        self.assertNotIn("jebakan_dibuka", selesai)
+        self.assertEqual(
+            self.client.post(f"/api/session/{sid}/save", json={"username": "Rohit"}).status_code,
+            201,
+        )
+        with sqlite3.connect(self.db) as conn:
+            value = conn.execute("SELECT jebakan_dibuka FROM scores").fetchone()[0]
+        self.assertEqual(json.loads(value), [])
+
+
+class TesMigrasiKolomSkor(_DasarServer):
+    def test_migrasi_tabel_lama_menambah_kolom_tanpa_menghapus_data(self):
+        db_lama = os.path.join(self.tmp, "skor-lama.db")
+        with sqlite3.connect(db_lama) as conn:
+            conn.execute(
+                "CREATE TABLE scores ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, kode_peserta TEXT, "
+                "nama_anonim TEXT NOT NULL, skor INTEGER NOT NULL, waktu TEXT NOT NULL, "
+                "kategori_risiko TEXT NOT NULL, created_at TEXT NOT NULL)"
+            )
+            conn.execute(
+                "INSERT INTO scores "
+                "(kode_peserta, nama_anonim, skor, waktu, kategori_risiko, created_at) "
+                "VALUES ('peserta-001', 'R****T', 80, '01:00', 'RENDAH', '2026-12-01 10:00:00')"
+            )
+
+        create_app({"TESTING": True, "DB_PATH": db_lama})
+        with sqlite3.connect(db_lama) as conn:
+            kolom = {row[1] for row in conn.execute("PRAGMA table_info(scores)")}
+            row = conn.execute(
+                "SELECT kode_peserta, nama_anonim, skor, aturan_terlewat, jebakan_dibuka FROM scores"
+            ).fetchone()
+        self.assertIn("aturan_terlewat", kolom)
+        self.assertIn("jebakan_dibuka", kolom)
+        self.assertEqual(row, ("peserta-001", "R****T", 80, None, None))
+
+
+class TesAdminPath(_DasarServer):
+    ADMIN_PATH = "maintainer_hidden-01"
+
+    def test_admin_path_kosong_menonaktifkan_halaman(self):
+        self._buat_app({"ADMIN_PATH": "", "SERVE_STATIC": False})
+        for path in ("/admin/", f"/{self.ADMIN_PATH}/"):
+            self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_admin_path_valid_menyajikan_hanya_tiga_file_dan_header(self):
+        self._buat_app({"ADMIN_PATH": self.ADMIN_PATH, "SERVE_STATIC": False})
+        prefix = f"/{self.ADMIN_PATH}"
+        halaman = self.client.get(prefix + "/")
+        self.assertEqual(halaman.status_code, 200)
+        self.assertEqual(halaman.headers["Cache-Control"], "no-store")
+        self.assertEqual(halaman.headers["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(halaman.headers["Referrer-Policy"], "no-referrer")
+        halaman.close()
+
+        for nama_file in ("admin.js", "admin.css"):
+            aset = self.client.get(f"{prefix}/{nama_file}")
+            self.assertEqual(aset.status_code, 200, nama_file)
+            self.assertEqual(aset.headers["Cache-Control"], "no-store")
+            self.assertEqual(aset.headers["X-Robots-Tag"], "noindex, nofollow")
+            self.assertEqual(aset.headers["Referrer-Policy"], "no-referrer")
+            aset.close()
+
+        tanpa_garis_miring = self.client.get(prefix, follow_redirects=False)
+        self.assertEqual(tanpa_garis_miring.status_code, 308)
+        self.assertEqual(tanpa_garis_miring.headers["Location"], prefix + "/")
+        for path in (
+            f"{prefix}/index.html",
+            f"{prefix}/lainnya.txt",
+            f"{prefix}/../admin.js",
+            f"{prefix}/%2e%2e/admin.js",
+            "/path-admin-lain/",
+        ):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+
+    def test_admin_path_tidak_valid_dinonaktifkan_tanpa_mencatat_nilainya(self):
+        for nilai_tidak_valid in ("too-short", "maintainer hidden!", "x" * 65):
+            with self.subTest(nilai=nilai_tidak_valid):
+                with self.assertLogs(self.app.logger.name, level="WARNING") as log:
+                    self._buat_app({"ADMIN_PATH": nilai_tidak_valid, "SERVE_STATIC": False})
+                pesan = "\n".join(log.output)
+                self.assertIn("ADMIN_PATH tidak valid", pesan)
+                self.assertNotIn(nilai_tidak_valid, pesan)
+                self.assertEqual(self.client.get(f"/{nilai_tidak_valid}/").status_code, 404)
+
+    def test_admin_path_salah_tetap_404(self):
+        self._buat_app({"ADMIN_PATH": self.ADMIN_PATH})
+        self.assertEqual(self.client.get("/admin/").status_code, 404)
+        self.assertEqual(self.client.get("/path-admin-lain/").status_code, 404)
 
 
 # Endpoint inspeksi Linux.

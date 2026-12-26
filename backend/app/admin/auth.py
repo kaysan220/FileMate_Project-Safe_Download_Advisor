@@ -248,6 +248,7 @@ def mulai_sesi_admin(sesi):
     sesi["is_admin"] = True
     sesi["admin_mulai"] = sekarang
     sesi["admin_aktif"] = sekarang
+    sesi["csrf_token"] = secrets.token_urlsafe(32)
 
 
 def cek_sesi_admin(sesi):

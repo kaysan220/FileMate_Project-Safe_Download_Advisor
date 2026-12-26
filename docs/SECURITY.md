@@ -109,13 +109,21 @@ Semua path di bawah relatif terhadap `backend/app/`.
   di `ADMIN_PASSWORD_HASH`. Perbandingan constant-time `hmac.compare_digest`.
 - **Web hanya bisa login.** Tidak ada rute buat / ganti / lupa password; semuanya lewat `python backend/atur_password_admin.py`
   di server, jadi orang tanpa akses server tidak bisa mengubah password.
+- **Lokasi halaman:** hanya `/<ADMIN_PATH>/`, `admin.js`, dan `admin.css` yang disajikan. Path harus
+  12–64 karakter alfanumerik, `-` atau `_`; kosong atau tidak valid menonaktifkan halaman, dan nilai
+  tidak valid hanya dicatat sebagai peringatan tanpa mencetak nilainya.
 - **Penundaan bertahap per IP:** salah ke-5/15/25 → tunda 30 dtk / 5 mnt / 1 jam; ke-35 → IP itu
   diblokir (`423`) sampai `--buka-kunci` dijalankan di server. **Global (sementara):** 50 → 5 mnt,
   100/150/200/… → 1 jam, lalu dibuka otomatis, supaya penyerang tidak bisa mengunci admin selamanya.
   Hitungan kembali 0 setelah 24 jam tanpa salah (kecuali IP yang diblokir). Status disimpan di `data/admin_lock.json`.
 - `ADMIN_PASSWORD_HASH` belum diatur / formatnya salah → login `503`.
 - Selama ditunda, **semua** `/api/admin/*` → `429` dan sesi admin aktif dicabut.
-- Cookie: `HttpOnly`, `SameSite=Strict` (mitigasi CSRF), `Secure` bila `COOKIE_SECURE=1`;
+- **CSRF:** sesudah login, token acak disimpan dalam sesi dan dikirim sebagai `data.csrf_token`.
+  Status mengembalikannya hanya selama sesi admin aktif. Semua `POST`, `PUT`, `PATCH`, dan `DELETE`
+  ke `/api/admin/` (kecuali login) harus mengirim `X-CSRF-Token`; perbandingan memakai
+  `hmac.compare_digest`. Penundaan `429` diperiksa sebelum login `401`, lalu token `403`.
+  Logout tanpa sesi aktif tetap berhasil. Token tidak dicatat ke log.
+- Cookie: `HttpOnly`, `SameSite=Strict`, `Secure` bila `COOKIE_SECURE=1`;
   sesi berakhir 30 menit idle / 8 jam maks.
 - **Kode:** `admin/auth.py` (logika), `admin/routes.py` (rute), `config.py` (cookie)
 - **Bukti uji:** `TesAdmin` di `tests/test_sinkron_frontend.py`.
@@ -127,9 +135,10 @@ Dipasang `_pasang_security_headers()` di `__init__.py` untuk setiap respons:
 |--------|-------|
 | `X-Frame-Options` | `DENY` |
 | `X-Content-Type-Options` | `nosniff` |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin`; `no-referrer` untuk halaman/aset admin |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
-| `Cache-Control` | `no-store` (respons JSON & CSV) |
+| `Cache-Control` | `no-store` (respons JSON, CSV, dan halaman/aset admin) |
+| `X-Robots-Tag` | `noindex, nofollow` untuk halaman/aset admin |
 
 `X-XSS-Protection` sengaja **tidak** dipakai: header ini sudah usang dan diabaikan browser modern.
 Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
