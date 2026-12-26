@@ -6,7 +6,7 @@ import time
 
 _UKURAN_POTONGAN = 64 * 1024
 _BATAS_JAWABAN = 4096
-_POLA_TEMUAN = re.compile(r"stream: ([A-Za-z0-9._-]{1,100}) FOUND")
+_POLA_TEMUAN = re.compile(r"stream: (.*) FOUND", re.DOTALL)
 
 
 class ClamAVError(Exception):
@@ -42,16 +42,14 @@ def _baca_jawaban(koneksi, tenggat):
 
 
 def _urai_jawaban(jawaban):
-    try:
-        teks = jawaban.decode("ascii")
-    except UnicodeDecodeError as error:
-        raise ClamAVError("Jawaban ClamAV tidak valid.") from error
+    teks = jawaban.decode("utf-8", errors="replace")
 
     if teks == "stream: OK":
         return None
     temuan = _POLA_TEMUAN.fullmatch(teks)
     if temuan:
-        return temuan.group(1)
+        nama = re.sub(r"[^A-Za-z0-9._-]", "", temuan.group(1))[:100]
+        return nama or "Tanpa nama"
     raise ClamAVError("ClamAV tidak memberikan hasil pemindaian yang valid.")
 
 
