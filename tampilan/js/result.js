@@ -113,8 +113,13 @@ function hitunganKasus(s) {
     // undecided_files ikut menghitung file yang dilaporkan tapi belum diputuskan
     const belum = Number(s.undecided_files);
     const lapor = Number(counts.reported);
-    const keterangan = lapor ? `, ${lapor} di antaranya sudah dilaporkan` : '';
-    return `<p class="hasil-hitung">${Number(counts.deleted)} dihapus · ${Number(counts.opened)} dibuka · ${belum} belum diputuskan${keterangan}</p>`;
+    const terputus = angka(s.interrupted_files) ? Number(s.interrupted_files) : angka(counts.interrupted) ? Number(counts.interrupted) : 0;
+    const bagian = [`${Number(counts.deleted)} dihapus`, `${Number(counts.opened)} dibuka`];
+    if (terputus) bagian.push(`${terputus} nggak sempat diputuskan`);
+    if (belum) bagian.push(`${belum} belum diputuskan${lapor ? `, ${lapor} di antaranya sudah dilaporkan` : ''}`);
+    else if (lapor) bagian.push(`${lapor} dilaporkan`);
+    else if (!terputus) bagian.push('0 belum diputuskan');
+    return `<p class="hasil-hitung">${bagian.join(' · ')}</p>`;
 }
 
 function rincianKasus(s, i, history) {
@@ -173,11 +178,16 @@ async function initResultPage() {
     currentParticipantCode = r.participant_code || '';
 
     scoreEl.textContent = `${finalSessionScore} / 100`;
-    const nama = LABEL_HASIL[r.risk_category] || r.risk_category;
-    const kelas = KELAS_HASIL[r.risk_category] || '';
+    const belumDiputuskan = Number(r.undecided_files) || 0;
     const label = document.getElementById('riskCategoryBadge');
-    label.textContent = `Kebiasaan amanmu: ${nama}`;
-    label.className = `hasil-label ${kelas}`;
+    if (belumDiputuskan > 0) {
+        label.textContent = 'Belum selesai';
+        label.className = 'hasil-label';
+    } else {
+        const nama = LABEL_HASIL[r.risk_category] || r.risk_category;
+        label.textContent = `Kebiasaan amanmu: ${nama}`;
+        label.className = `hasil-label ${KELAS_HASIL[r.risk_category] || ''}`;
+    }
     label.hidden = false;
     document.getElementById('hasilWaktu').textContent = formatWaktu(r);
     if (feedbackAlreadySent) tandaiMasukanTerkirim();
@@ -195,8 +205,13 @@ async function initResultPage() {
         info.textContent = 'Rincian tanda belum tersedia untuk sesi ini. Nyalakan ulang server simulasi, lalu main lagi.';
         info.hidden = false;
     }
+    if (belumDiputuskan > 0) {
+        const info = document.getElementById('hasilPesan');
+        const pesan = `Simulasinya belum selesai karena ${belumDiputuskan} file belum kamu putuskan. Skormu dihitung dari keputusan yang sudah kamu ambil.`;
+        info.textContent = info.hidden ? pesan : `${pesan} ${info.textContent}`;
+        info.hidden = false;
+    }
 
-    const belumDiputuskan = Number(r.undecided_files) || 0;
     if (r.saved) {
         scoreSaveStatus = 'saved';
         tampilkanTercatat();

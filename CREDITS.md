@@ -26,7 +26,7 @@ Suara hanya dipakai di simulasi. Filenya ada di `tampilan/aset/suara/` dan naman
 | Dipakai untuk | Nama file | Durasi | Sumber | Pembuat / penerbit | Lisensi |
 |---|---|---|---|---|---|
 | Alarm pagi, diulang sampai Matikan | `alarm.mp3` | 1,2 detik | https://github.com/aosp-mirror/platform_frameworks_base (`data/sounds/Alarm_Beep_03.ogg`) | Android Open Source Project | Apache 2.0 |
-| HP bergetar di prolog | `getar.mp3` | 0,8 detik | Dibuat sendiri dengan kode (sintesis nada) | Tim FileMate | Karya sendiri |
+| HP bergetar di prolog | `getar.mp3` | 1,1 detik | https://github.com/wyzowl/sfx-kit (`phone-vibrate-table`) | SFX Kit by Wyzowl | CC0 1.0 (Public Domain) |
 | Email masuk | `notif-email.mp3` | 1,0 detik | https://github.com/aosp-mirror/platform_frameworks_base (`data/sounds/notifications/material/ogg/Ceres.ogg`) | Android Open Source Project | Apache 2.0 |
 | Pesan chat masuk | `notif-chat.mp3` | 1,1 detik | https://github.com/aosp-mirror/platform_frameworks_base (`data/sounds/notifications/material/ogg/Tethys.ogg`) | Android Open Source Project | Apache 2.0 |
 | Mengetuk benda di peta | `ketuk.mp3` | 0,3 detik | https://kenney.nl/assets/impact-sounds (`impactWood_light_001.mp3`) | Kenney (kenney.nl) | CC0 1.0 (Public Domain) |

@@ -584,7 +584,7 @@ function setScore(nilai) {
 }
 
 // Penutup kasus (Kpen/Hpen/Rpen) tampil di atas adegan.
-function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, filemate, lanjut }) {
+function tampilkanPenutupHari({ wadah, judul, teks, catatan, bahaya, signs, berita, filemate, lanjut }) {
     const t = teksUmum.penutupHari;
     const baris = Object.keys(NAMA_TANDA).map(nama => {
         const s = (signs && signs[nama]) || { found: 0, total: 0 };
@@ -617,6 +617,7 @@ function tampilkanPenutupHari({ wadah, judul, teks, bahaya, signs, berita, filem
             <section class="penutup-hari" role="dialog" aria-modal="true" aria-labelledby="phJudul">
                 <h2 id="phJudul" tabindex="-1" class="${bahaya ? 'bahaya' : ''}">${escapeHTML(judul || 'Kasus selesai')}</h2>
                 ${teks ? `<p class="ph-teks">${escapeHTML(teks)}</p>` : ''}
+                ${catatan ? `<p class="ph-teks">${escapeHTML(catatan)}</p>` : ''}
                 <h3>${escapeHTML(t.tanda)}</h3>
                 <ul class="ph-tanda">${baris}</ul>
                 ${kotakFileMate}
