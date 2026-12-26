@@ -3,8 +3,9 @@
    Disajikan backend hanya di ADMIN_PATH dari .env, bukan dari page/ atau tampilan/.
    Endpoint yang sudah ada:
      GET  /api/admin/status, POST /api/admin/login {password_hash}, POST /api/admin/logout
-     GET  /api/admin/feedback?limit=, GET /api/admin/export/<scores|feedback>
+     GET  /api/admin/feedback?limit=, GET  /api/admin/export/<scores|feedback|logs>
      POST /api/admin/clear/<scores|feedback>
+     GET  /api/admin/logs?jenis=&cari=&halaman=&per_halaman=
      GET  /api/leaderboard, GET /api/dashboard-stats (publik)
    Browser hanya mengirim SHA-256(password). Sesi = cookie HttpOnly dari server.
    Memakai dari common.js: escapeHTML, showToastNotification, closeModal, toggleTheme.
@@ -16,9 +17,15 @@ const BATAS_WAKTU_WAJAR = 60;
 const PER_HALAMAN_LOG = 8;
 const LABEL_KEBIASAAN = { RENDAH: 'Baik', SEDANG: 'Perlu latihan', TINGGI: 'Rawan' };
 const KELAS_KEBIASAAN = { RENDAH: 'baik', SEDANG: 'latihan', TINGGI: 'rawan' };
+const LABEL_ATURAN_TERLEWAT = {
+    sumber: 'Cek sumber pengirim',
+    jenis: 'Lihat dulu jenis filenya',
+    checksum: 'Cocokkan kode file'
+};
 const JENIS_DATA = {
     scores: { nama: 'papan peringkat', csv: 'CSV Skor' },
-    feedback: { nama: 'masukan', csv: 'CSV Masukan' }
+    feedback: { nama: 'masukan', csv: 'CSV Masukan' },
+    logs: { nama: 'log', csv: 'CSV log' }
 };
 const BAGIAN = {
     ringkasan: { judul: 'Ringkasan', render: renderRingkasan },
@@ -28,23 +35,7 @@ const BAGIAN = {
     sistem: { judul: 'Sistem', render: renderSistem }
 };
 
-/* Contoh — FileMate Check belum memiliki endpoint statistik. */
-const CONTOH_FILEMATE_CHECK = { total: 177, tahap1: 120, tahap2: 48, tahap3: 9 };
-const CONTOH_LOG = [
-    ['24-12 · 11.42', 'sesi', 'info', 'Simulasi selesai, skor 85, kategori Baik', 'peserta-042'],
-    ['24-12 · 11.40', 'keputusan', 'info', 'Kamar: Setup_EditVideo_Gratis.exe dihapus (jebakan)', 'peserta-042'],
-    ['24-12 · 11.36', 'keputusan', 'peringatan', 'Kantor: Revisi_Rapat.pdf.exe dibuka tanpa cek (−15)', 'peserta-042'],
-    ['24-12 · 11.31', 'cek', 'info', 'Tahap 3: terdeteksi ClamAV, bagian dihapus dari server', '—'],
-    ['24-12 · 11.20', 'error', 'error', 'POST /api/session/start 500, traceback tersimpan di log server', '—'],
-    ['24-12 · 11.05', 'login', 'peringatan', 'Password salah (percobaan 2 dari 5), IP 103.xx.xx.12', '—'],
-    ['24-12 · 10.58', 'aksi', 'info', 'CSV Masukan diunduh', 'admin'],
-    ['24-12 · 10.12', 'sesi', 'peringatan', 'Keluar di tengah dari Halte, 1 file belum diputuskan', 'peserta-041'],
-    ['24-12 · 09.55', 'cek', 'info', 'Tahap 2: kode SHA-256 tidak dikenal di 3 basis data', '—'],
-    ['24-12 · 09.40', 'sesi', 'info', 'Simulasi dimulai', 'peserta-041'],
-    ['24-12 · 09.31', 'keputusan', 'info', 'Halte: Undangan_Pernikahan.apk dilaporkan', 'peserta-040'],
-    ['24-12 · 09.30', 'aksi', 'info', 'Entri peserta-008 dihapus dari papan peringkat', 'admin']
-];
-const JENIS_LOG = { sesi: 'Sesi', keputusan: 'Keputusan', cek: 'FileMate Check', error: 'Error', login: 'Login admin', aksi: 'Aksi admin' };
+const JENIS_LOG = { sesi: 'Sesi', keputusan: 'Keputusan', cek: 'Cek reputasi file', error: 'Error', login: 'Login admin', aksi: 'Aksi admin' };
 const LABEL_LEVEL_LOG = { info: 'Info', peringatan: 'Peringatan', error: 'Error' };
 const CONTOH_SISTEM = [
     ['aman', 'Aplikasi', 'Aktif', 'Versi commit 7e32e8f · gunicorn 1 worker'],
@@ -66,9 +57,11 @@ let timerSesi = null;
 let timerKunci = null;
 let bagianAktif = '';
 let modeDemo = false;
-const filterLog = { jenis: 'semua', cari: '', halaman: 0 };
+const filterLog = { jenis: 'semua', cari: '', halaman: 1 };
 let dataMasukan = [];
 let cariMasukan = '';
+let timerCariLog = null;
+let nomorPermintaanLog = 0;
 
 const $ = (id) => document.getElementById(id);
 const tagContoh = '<span class="tag-contoh">Contoh</span>';
@@ -160,6 +153,7 @@ function pesanAdminRequest(hasil, cadangan) {
     if (hasil.status === 401) return hasil.body.message || 'Sesi admin berakhir. Silakan masuk lagi.';
     if (hasil.status === 403) return hasil.body.message || 'Akses ditolak. Muat ulang halaman admin dan coba lagi.';
     if (hasil.status === 404) return hasil.body.message || 'Data atau endpoint admin tidak ditemukan (404).';
+    if (hasil.status === 429) return hasil.body.message || 'Terlalu banyak permintaan. Coba lagi beberapa saat.';
     if (hasil.status === 0) return 'Server tidak dapat dihubungi. Pastikan server Python berjalan.';
     return pesanError(hasil, cadangan);
 }
@@ -471,15 +465,21 @@ async function renderRingkasan() {
         return;
     }
     const s = stat.body.data;
-    const c = CONTOH_FILEMATE_CHECK;
     const total = Number(s.total);
+    const cek30Hari = Number(s.cek_reputasi_30_hari) || 0;
+    const rataRataSkor = s.rata_rata_skor === null || s.rata_rata_skor === undefined
+        ? null
+        : Number(s.rata_rata_skor);
+    const rataRataSkorTampil = Number.isFinite(rataRataSkor)
+        ? String(Number(rataRataSkor.toFixed(1)))
+        : null;
     const adaPeserta = Number.isFinite(total) && total > 0;
     const adaWaktu = typeof s.rata_rata_detik === 'number' && s.detik_tercepat !== null;
     const sebaran = s.sebaran_risiko || {};
     const totalSebaran = ['RENDAH', 'SEDANG', 'TINGGI'].reduce((n, k) => n + (sebaran[k] || 0), 0);
-    const kpi = (label, nilai, sub, contoh) => `
+    const kpi = (label, nilai, sub) => `
         <section class="adm-kartu adm-kpi">
-            <h2>${label}${contoh ? ' ' + tagContoh : ''}</h2>
+            <h2>${label}</h2>
             <strong>${nilai}</strong>
             <p>${sub}</p>
         </section>`;
@@ -490,12 +490,15 @@ async function renderRingkasan() {
             <li>
                 <span>${LABEL_KEBIASAAN[k]}</span>
                 <span class="adm-batang" aria-hidden="true"><i class="${KELAS_KEBIASAAN[k]}" style="width: ${persen}%"></i></span>
-                <strong>${escapeHTML(n)}</strong>
+                <strong>${escapeHTML(String(n))}</strong>
             </li>`;
     }).join('') : '<li class="adm-kosong">Belum ada data peserta selesai.</li>';
     const aturanTerlewat = Array.isArray(s.aturan_terlewat) ? s.aturan_terlewat : [];
     const barisAturan = aturanTerlewat.length
-        ? aturanTerlewat.map(r => `<li><span>${escapeHTML(r.aturan)}</span><strong>${escapeHTML(r.jumlah)} peserta</strong></li>`).join('')
+        ? aturanTerlewat.map(r => {
+            const label = LABEL_ATURAN_TERLEWAT[r.aturan] || r.aturan;
+            return `<li><span>${escapeHTML(label)}</span><strong>${escapeHTML(String(r.jumlah))} peserta</strong></li>`;
+        }).join('')
         : '<li class="adm-kosong">Belum ada data aturan terlewat.</li>';
     const jebakanDibuka = Array.isArray(s.jebakan_dibuka) ? s.jebakan_dibuka : [];
     const barisJebakan = jebakanDibuka.length
@@ -503,27 +506,26 @@ async function renderRingkasan() {
             <tr>
                 <td>${escapeHTML(r.nama_file)}</td>
                 <td>${escapeHTML(r.judul_kasus)}</td>
-                <td>${escapeHTML(r.jumlah)}</td>
-                <td>${escapeHTML(r.persen)}%</td>
+                <td>${escapeHTML(String(r.jumlah))}</td>
+                <td>${escapeHTML(String(r.persen))}%</td>
             </tr>`).join('')
         : '<tr><td colspan="4" class="adm-kosong">Belum ada jebakan yang dibuka.</td></tr>';
-    const median = adaPeserta && s.median_skor !== null ? escapeHTML(s.median_skor) : '—';
+    const median = adaPeserta && s.median_skor !== null ? escapeHTML(String(s.median_skor)) : '—';
     isiBagian(kepala('Ringkasan', deskripsi) + `
         <div class="adm-grid-kpi">
-            ${kpi('Peserta', adaPeserta ? escapeHTML(total) : '—', adaPeserta ? 'Hasil simulasi tersimpan.' : 'Belum ada peserta selesai.')}
-            ${kpi('Rata-rata skor', adaPeserta && s.rata_rata_skor !== null ? `${escapeHTML(s.rata_rata_skor)} / 100` : '—', `Median ${median}`)}
-            ${kpi('Rata-rata waktu', adaWaktu ? escapeHTML(formatDetik(s.rata_rata_detik)) : '—',
-        adaWaktu ? `Tercepat ${escapeHTML(formatDetik(s.detik_tercepat))}` : 'Belum ada waktu valid.')}
-            ${kpi('FileMate Check', `${escapeHTML(c.total)} pengecekan`,
-        `${escapeHTML(c.tahap1)} tahap 1 · ${escapeHTML(c.tahap2)} tahap 2 · ${escapeHTML(c.tahap3)} tahap 3`, true)}
+            ${kpi('Peserta', adaPeserta ? escapeHTML(String(total)) : '—', adaPeserta ? 'Hasil simulasi tersimpan.' : 'Belum ada peserta selesai.')}
+            ${kpi('Rata-rata skor', adaPeserta && rataRataSkorTampil !== null ? `${escapeHTML(String(rataRataSkorTampil))} / 100` : '—', `Median ${median}`)}
+            ${kpi('Rata-rata waktu', adaWaktu ? escapeHTML(String(formatDetik(s.rata_rata_detik))) : '—',
+        adaWaktu ? `Tercepat ${escapeHTML(String(formatDetik(s.detik_tercepat)))}` : 'Belum ada waktu valid.')}
+            ${kpi('Cek reputasi file', escapeHTML(String(cek30Hari)), 'Pemeriksaan dalam 30 hari terakhir.')}
         </div>
         <div class="adm-grid-dua">
             <section class="adm-kartu">
-                <h2>Sebaran kategori risiko</h2>
+                <h2>Sebaran kebiasaan aman</h2>
                 <ul class="adm-sebaran" aria-label="Jumlah peserta per kategori">${batang}</ul>
             </section>
             <section class="adm-kartu">
-                <h2>Aturan yang paling sering terlewat</h2>
+                <h2>Kebiasaan yang paling sering terlewat</h2>
                 <ul class="adm-daftar-baris">${barisAturan}</ul>
             </section>
         </div>
@@ -538,24 +540,8 @@ async function renderRingkasan() {
 
 /* ---------- AD2 · Log ---------- */
 function renderLog() {
-    const cari = filterLog.cari.toLowerCase();
-    const cocok = CONTOH_LOG.filter(([, jenis, , ringkas, peserta]) =>
-        (filterLog.jenis === 'semua' || jenis === filterLog.jenis) &&
-        (!cari || `${ringkas} ${peserta} ${JENIS_LOG[jenis]}`.toLowerCase().includes(cari)));
-    const jumlahHalaman = Math.max(1, Math.ceil(cocok.length / PER_HALAMAN_LOG));
-    filterLog.halaman = Math.min(filterLog.halaman, jumlahHalaman - 1);
-    const mulai = filterLog.halaman * PER_HALAMAN_LOG;
-    const tampil = cocok.slice(mulai, mulai + PER_HALAMAN_LOG);
     const chip = (kunci, label) => `<button type="button" class="adm-chip" data-jenis="${kunci}" aria-pressed="${filterLog.jenis === kunci}">${label}</button>`;
-    const baris = tampil.map(([waktu, jenis, level, ringkas, peserta]) => `
-        <tr>
-            <td class="adm-nowrap">${waktu}</td>
-            <td>${JENIS_LOG[jenis]}</td>
-            <td><span class="adm-level ${level}">${LABEL_LEVEL_LOG[level]}</span></td>
-            <td>${escapeHTML(ringkas)}</td>
-            <td>${escapeHTML(peserta)}</td>
-        </tr>`).join('');
-    isiBagian(kepala('Log', `Log anonim, dihapus otomatis setelah 30 hari. ${tagContoh} Isi tabel masih rekaan.`,
+    isiBagian(kepala('Log', 'Log anonim, dihapus otomatis setelah 30 hari.',
         '<button type="button" class="btn btn-outline" data-aksi="csv-log">Unduh CSV log</button>') + `
         <div class="adm-alat">
             <div class="adm-chip-baris" role="group" aria-label="Saring jenis log">
@@ -564,27 +550,81 @@ function renderLog() {
             <label class="sr-only" for="cariLog">Cari di log</label>
             <input type="search" id="cariLog" class="adm-input adm-cari" placeholder="Cari di log…" value="${escapeHTML(filterLog.cari)}">
         </div>
+        <div id="hasilLog">${memuat()}</div>`);
+    $('cariLog').addEventListener('input', (e) => {
+        filterLog.cari = e.target.value;
+        filterLog.halaman = 1;
+        clearTimeout(timerCariLog);
+        const requestId = ++nomorPermintaanLog;
+        timerCariLog = setTimeout(() => {
+            timerCariLog = null;
+            muatLog(requestId);
+        }, 300);
+    });
+    muatLog(++nomorPermintaanLog);
+}
+
+async function muatLog(requestId, fokusAksi) {
+    const id = requestId === undefined ? ++nomorPermintaanLog : requestId;
+    const params = new URLSearchParams({
+        halaman: String(filterLog.halaman),
+        per_halaman: String(PER_HALAMAN_LOG)
+    });
+    if (filterLog.jenis !== 'semua') params.set('jenis', filterLog.jenis);
+    if (filterLog.cari) params.set('cari', filterLog.cari);
+    const hasil = await adminRequest('GET', `/api/admin/logs?${params.toString()}`);
+    if (id !== nomorPermintaanLog || bagianAktif !== 'log') return;
+    if (sesiHabis(hasil)) return;
+    if (!hasil.ok) {
+        $('hasilLog').innerHTML =
+            `<p class="adm-peringatan">${escapeHTML(pesanAdminRequest(hasil, 'Log tidak bisa dimuat.'))}</p>`;
+        return;
+    }
+
+    const data = hasil.body.data || {};
+    const items = Array.isArray(data.items) ? data.items : [];
+    const total = Math.max(0, Number(data.total) || 0);
+    const halaman = Math.max(1, Number(data.halaman) || 1);
+    const jumlahHalaman = Math.max(0, Number(data.jumlah_halaman) || 0);
+    const baris = items.map(r => {
+        const jenis = Object.prototype.hasOwnProperty.call(JENIS_LOG, r.jenis)
+            ? JENIS_LOG[r.jenis]
+            : String(r.jenis || '—');
+        const level = Object.prototype.hasOwnProperty.call(LABEL_LEVEL_LOG, r.level)
+            ? r.level
+            : 'info';
+        return `
+            <tr>
+                <td class="adm-nowrap">${escapeHTML(formatWaktu(r.created_at))}</td>
+                <td>${escapeHTML(jenis)}</td>
+                <td><span class="adm-level ${level}">${escapeHTML(LABEL_LEVEL_LOG[level])}</span></td>
+                <td>${escapeHTML(r.ringkas || '')}</td>
+                <td>${escapeHTML(r.peserta || '—')}</td>
+            </tr>`;
+    }).join('');
+    const adaSaringan = filterLog.jenis !== 'semua' || Boolean(filterLog.cari);
+    const kosong = adaSaringan ? 'Nggak ada log yang cocok.' : 'Belum ada log.';
+    const awal = total ? (halaman - 1) * PER_HALAMAN_LOG + 1 : 0;
+    const akhir = total ? awal + items.length - 1 : 0;
+    $('hasilLog').innerHTML = `
         <section class="adm-kartu adm-tabel-wadah">
             <table class="adm-tabel">
                 <thead><tr><th scope="col">Waktu</th><th scope="col">Jenis</th><th scope="col">Level</th><th scope="col">Ringkasan</th><th scope="col">Peserta</th></tr></thead>
-                <tbody>${baris || '<tr><td colspan="5" class="adm-kosong">Nggak ada log yang cocok.</td></tr>'}</tbody>
+                <tbody>${baris || `<tr><td colspan="5" class="adm-kosong">${escapeHTML(kosong)}</td></tr>`}</tbody>
             </table>
         </section>
         <div class="adm-halaman">
-            <span>Menampilkan ${cocok.length ? `${mulai + 1}–${mulai + tampil.length}` : 0} dari ${cocok.length}</span>
+            <span>Menampilkan ${escapeHTML(String(awal))}–${escapeHTML(String(akhir))} dari ${escapeHTML(String(total))}${jumlahHalaman ? ` · Halaman ${escapeHTML(String(halaman))} dari ${escapeHTML(String(jumlahHalaman))}` : ''}</span>
             <div>
-                <button type="button" class="btn btn-outline" data-aksi="log-sebelum"${filterLog.halaman === 0 ? ' disabled' : ''}>‹ Sebelumnya</button>
-                <button type="button" class="btn btn-outline" data-aksi="log-berikut"${filterLog.halaman >= jumlahHalaman - 1 ? ' disabled' : ''}>Berikutnya ›</button>
+                <button type="button" class="btn btn-outline" data-aksi="log-sebelum"${halaman <= 1 ? ' disabled' : ''}>‹ Sebelumnya</button>
+                <button type="button" class="btn btn-outline" data-aksi="log-berikut"${halaman >= jumlahHalaman ? ' disabled' : ''}>Berikutnya ›</button>
             </div>
-        </div>`);
-    $('cariLog').addEventListener('input', (e) => {
-        filterLog.cari = e.target.value;
-        filterLog.halaman = 0;
-        const posisi = e.target.selectionStart;
-        renderLog();
-        $('cariLog').focus();
-        $('cariLog').setSelectionRange(posisi, posisi);
-    });
+        </div>`;
+    filterLog.halaman = halaman;
+    if (fokusAksi) {
+        const tombol = $('hasilLog').querySelector(`[data-aksi="${fokusAksi}"]`);
+        if (tombol && !tombol.disabled) tombol.focus();
+    }
 }
 
 /* ---------- AD3 · Masukan ---------- */
@@ -645,13 +685,13 @@ async function renderPeringkat() {
         const curiga = detik !== null && detik < BATAS_WAKTU_WAJAR;
         return `
             <tr>
-                <td>${i + 1}</td>
+                <td>${escapeHTML(String(i + 1))}</td>
                 <td>${escapeHTML(r.participant_code || '—')}</td>
                 <td>${escapeHTML(r.masked_name)}</td>
-                <td>${escapeHTML(r.score)}</td>
+                <td>${escapeHTML(String(r.score))}</td>
                 <td class="adm-nowrap">${escapeHTML(formatWaktuMain(r.time))}</td>
                 <td>${badgeKebiasaan(r.risk)}${curiga ? ' <span class="adm-badge curiga">Waktu nggak wajar</span>' : ''}</td>
-                <td><button type="button" class="btn btn-ghost btn-sm" data-aksi="hapus-entri" data-id="${escapeHTML(r.id)}" data-nama="${escapeHTML(r.masked_name)}">Hapus</button></td>
+                <td><button type="button" class="btn btn-ghost btn-sm" data-aksi="hapus-entri" data-id="${escapeHTML(String(r.id))}" data-kode="${escapeHTML(r.participant_code || '')}" data-nama="${escapeHTML(r.masked_name || '')}" data-skor="${escapeHTML(String(r.score))}">Hapus</button></td>
             </tr>`;
     }).join('');
     isiBagian(kepala('Papan peringkat', sub, aksi) + `
@@ -668,16 +708,19 @@ async function renderPeringkat() {
         </div>`);
 }
 
-function konfirmasiHapusEntri(id, nama) {
+function konfirmasiHapusEntri(id, kode, nama, skor) {
+    const identitas = kode
+        ? `<strong>${escapeHTML(kode)} (${escapeHTML(nama || '—')})</strong>`
+        : `<strong>${escapeHTML(nama || 'Entri lama')}</strong>`;
     konfirmasi({
         judul: 'Hapus entri?',
-        teks: `Entri <strong>${escapeHTML(nama)}</strong> akan dihapus dari papan peringkat.`,
+        teks: `Entri ${identitas}, skor <strong>${escapeHTML(skor)}</strong> akan dihapus dari papan peringkat.`,
         tombol: 'Ya, hapus entri',
         lalu: async () => {
             const hasil = await adminRequest('DELETE', `/api/admin/scores/${encodeURIComponent(id)}`);
             if (sesiHabis(hasil)) return;
             if (!hasil.ok) return toastGagal(pesanAdminRequest(hasil, 'Entri tidak bisa dihapus.'));
-            toastAman(`Entri ${nama} berhasil dihapus.`);
+            toastAman(`${kode || nama || 'Entri'} berhasil dihapus.`);
             if (bagianAktif === 'peringkat') await renderPeringkat();
         }
     });
@@ -740,9 +783,13 @@ function aksiIsi(e) {
     const chip = e.target.closest('.adm-chip');
     if (chip) {
         filterLog.jenis = chip.dataset.jenis;
-        filterLog.halaman = 0;
-        renderLog();
-        document.querySelector(`.adm-chip[data-jenis="${filterLog.jenis}"]`).focus();
+        filterLog.halaman = 1;
+        document.querySelectorAll('.adm-chip').forEach(tombol => {
+            tombol.setAttribute('aria-pressed', String(tombol.dataset.jenis === filterLog.jenis));
+        });
+        clearTimeout(timerCariLog);
+        timerCariLog = null;
+        muatLog(++nomorPermintaanLog);
         return;
     }
     const t = e.target.closest('[data-aksi]');
@@ -752,15 +799,15 @@ function aksiIsi(e) {
     else if (aksi === 'csv-scores') unduhCSV('scores');
     else if (aksi === 'kosongkan-feedback') konfirmasiKosongkan('feedback');
     else if (aksi === 'kosongkan-scores') konfirmasiKosongkan('scores');
-    else if (aksi === 'hapus-entri') konfirmasiHapusEntri(t.dataset.id, t.dataset.nama);
+    else if (aksi === 'hapus-entri') konfirmasiHapusEntri(t.dataset.id, t.dataset.kode, t.dataset.nama, t.dataset.skor);
     else if (aksi === 'mode-demo') aturModeDemo();
     else if (aksi === 'reset-demo') konfirmasiResetDemo();
-    else if (aksi === 'csv-log') showToastNotification('<strong>Contoh, belum tersambung server.</strong> CSV log tersedia setelah endpoint log ada.');
+    else if (aksi === 'csv-log') unduhCSV('logs');
     else if (aksi === 'log-sebelum' || aksi === 'log-berikut') {
-        filterLog.halaman += aksi === 'log-berikut' ? 1 : -1;
-        renderLog();
-        const tujuan = document.querySelector(`[data-aksi="${aksi}"]`);
-        (tujuan && !tujuan.disabled ? tujuan : $('isiAdmin')).focus();
+        filterLog.halaman = Math.max(1, filterLog.halaman + (aksi === 'log-berikut' ? 1 : -1));
+        clearTimeout(timerCariLog);
+        timerCariLog = null;
+        muatLog(++nomorPermintaanLog, aksi);
     }
 }
 

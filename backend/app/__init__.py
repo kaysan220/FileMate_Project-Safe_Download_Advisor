@@ -12,6 +12,7 @@ from .admin import auth
 from .common.kiriman import KirimanError
 from .common.responses import gagal
 from .config import Config, ROOT_DIR
+from .log_kejadian import catat_aman
 
 _KUNCI_KREDENSIAL = re.compile(
     r"secret|password|passwd|token|api.?key|credential|authorization",
@@ -258,6 +259,14 @@ def _pasang_error_handler(app):
             )
         else:
             app.logger.error("Error server tanpa exception asal.")
+        if request.path.startswith("/api/"):
+            aturan = getattr(request.url_rule, "rule", None)
+            if not isinstance(aturan, str) or not aturan.startswith("/api/"):
+                aturan = "/api/<unknown>"
+            ringkas = f"{request.method} {aturan}"
+        else:
+            ringkas = f"{request.method} halaman"
+        catat_aman("error", "error", ringkas)
         return _json_atau_default(e, "Terjadi kesalahan di server.", 500)
 
 

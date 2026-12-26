@@ -6,13 +6,15 @@ from ..common.sanitize import sanitasi_teks_csv
 from ..common.waktu import cap_waktu_nama_file, pisah_cap_waktu
 from ..feedback import repository as feedback_repo
 from ..leaderboard import repository as skor_repo
+from ..log_kejadian import semua as semua_log
 
-JENIS_EKSPOR = ("scores", "feedback")
+JENIS_EKSPOR = ("scores", "feedback", "logs")
 KOLOM_EKSPOR = {
     "scores": ["kode_peserta", "nama_anonim", "skor", "durasi_main", "kategori_risiko", "jam_simpan", "tanggal_simpan"],
     "feedback": ["kode_responden", "inisial_anonim", "skor", "jam_input", "tanggal_input", "saran_dan_masukan"],
+    "logs": ["id", "created_at", "jenis", "level", "ringkas", "peserta"],
 }
-NAMA_DASAR = {"scores": "hasil", "feedback": "feedback_user"}
+NAMA_DASAR = {"scores": "hasil", "feedback": "feedback_user", "logs": "log_kejadian"}
 
 
 def _sel(v):
@@ -59,6 +61,18 @@ def buat_csv(jenis):
         for r in reversed(feedback_repo.semua_feedback()):
             d = feedback_repo.ke_dict(r)
             baris.append(baris_feedback(d["kode_responden"], d["inisial_anonim"], d["skor"], d["waktu_input"], d["pesan"]))
+    elif jenis == "logs":
+        baris = [
+            [
+                _angka(r["id"]),
+                _sel(r["created_at"]),
+                _sel(r["jenis"]),
+                _sel(r["level"]),
+                _sel(r["ringkas"]),
+                _sel(r["peserta"] or ""),
+            ]
+            for r in semua_log()
+        ]
     else:
         raise ValueError("Jenis ekspor tidak dikenal.")
     return nama_file_ekspor(jenis), tulis_csv(jenis, baris)
