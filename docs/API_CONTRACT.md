@@ -401,6 +401,7 @@ Selama penundaan aktif, **semua** `/api/admin/*` menjawab `429` (+ header `Retry
 | `GET /feedback?limit=100` | – | `200 [ { kode_responden, inisial_anonim, skor, waktu_input, pesan } ]` (terbaru dulu, limit 1–1000) |
 | `GET /scores?limit=100` | – | `200 [ { id, participant_code, masked_name, score, time, risk, created_at } ]`; default 100, maks. 999, urutan sama dengan leaderboard publik |
 | `GET /summary` | – | `200 { total, rata_rata_skor, median_skor, rata_rata_detik, detik_tercepat, sebaran_risiko, aturan_terlewat, jebakan_dibuka, cek_reputasi_30_hari }` |
+| `GET /system` | – | `200 [ { id, nama, status, nilai, keterangan } ]`; setiap pemeriksaan terpisah, status `aman`, `waspada`, atau `mati` |
 | `GET /logs?jenis=&cari=&halaman=&per_halaman=` | – | `200 { items, total, halaman, jumlah_halaman }`; jenis tidak dikenal atau cari >100 karakter `400` |
 | `DELETE /scores/<id>` | `X-CSRF-Token` | `200 { deleted: true, id }`; sesi tanpa login `401`, CSRF tidak cocok `403`, id tidak ada `404` |
 | `GET /export/<scores\|feedback\|logs>` | – | file CSV UTF-8 + BOM; jenis lain `404` |
@@ -420,6 +421,17 @@ sebagai teks biasa. Respons `items` berisi `{ id, created_at, jenis, level, ring
 `aturan_terlewat` berisi `{ aturan, jumlah }`; `jebakan_dibuka` berisi `{ id, nama_file, judul_kasus, jumlah, persen }`.
 Metadata `aturan_terlewat` dan `jebakan_dibuka` hanya disimpan server saat `/save`; metadata ini tidak
 ditambahkan ke respons `/finish`, `/result`, atau `/save`. `/api/leaderboard` publik tetap tidak memuat id.
+
+`GET /system` hanya untuk admin dan mengembalikan array bagian `aplikasi`, `clamav`, `virustotal`,
+`disk`, dan `database`. Setiap bagian berisi `id`, `nama`, `status`, `nilai`, dan `keterangan`;
+`waspada` ditampilkan sebagai “Perlu dicek”. Kegagalan satu pemeriksaan menghasilkan bagian berstatus
+`mati` tanpa menggagalkan bagian lain. Pemeriksaan ClamAV mengirim `zPING` dan `zVERSION` melalui
+koneksi terpisah dengan timeout 2 detik per koneksi, lalu memakai cache proses selama 15 detik;
+database signature berumur lebih dari 3 hari menjadi `waspada`. VirusTotal hanya menampilkan jumlah
+lookup 24 jam dan batas harian dari counter proses, tanpa request ke VirusTotal; mulai 80% menjadi
+`waspada`. Disk menjadi `waspada` saat terpakai minimal 85%. Database menampilkan ukuran file dan
+jumlah skor, masukan, serta log; di Linux, hak baca group/pengguna lain menjadi `waspada`.
+Respons tidak menyertakan path, host, port, API key, atau pesan error mentah.
 
 | Ekspor | Nama file (waktu ekspor, WIB) | Kolom |
 |--------|-------------------------------|-------|
@@ -599,13 +611,16 @@ dan limit analyzer browser dijelaskan di [SCANNER.md](SCANNER.md).
 Endpoint menerima `multipart/form-data` dengan 1–50 file pada field berulang `bagian`. Konten harus
 tidak kosong dan jumlah byte seluruh bagian paling banyak 20 MiB; request dibatasi 21 MiB untuk
 overhead multipart. Host ClamAV dikonfigurasi di `CLAMAV_HOST` (kosong berarti layanan mati),
-port bawaan 3310, dan timeout bawaan 60 detik. Setiap bagian dikirim ke `clamd` melalui `zINSTREAM`,
-diproses dari memori, dan tidak pernah dijalankan atau ditulis ke disk.
+port bawaan 3310, dan timeout bawaan 60 detik untuk keseluruhan bagian dalam satu request. Setiap
+bagian dikirim ke `clamd` melalui `zINSTREAM`, diproses dari memori, dan tidak pernah dijalankan atau
+ditulis ke disk. Setelah batas waktu total habis, bagian yang belum dipindai dihitung gagal.
 
 Hanya nama field yang tetap `bagian`; browser mengirim nama file generik `bagian-1`, `bagian-2`, dan
 seterusnya, bukan nama asli. Nama file, isi, ukuran, dan hash tidak dicatat. Batasnya 5 permintaan per
 IP per 60 detik dan 2 request pindai berjalan bersamaan. Hasil `stream: OK` berarti “Tidak
-terdeteksi”, bukan bukti aman; signature `FOUND` ditampilkan dari respons ClamAV. YARA belum dipakai.
+terdeteksi”, bukan bukti aman; setiap signature `FOUND` dianggap deteksi, dengan nama yang hanya
+mempertahankan huruf, angka, titik, garis bawah, dan tanda hubung (maksimal 100 karakter, atau
+`Tanpa nama` jika kosong setelah sanitasi). YARA belum dipakai.
 
 Respons `200` dibungkus format standar:
 

@@ -1,6 +1,7 @@
 """Endpoint pindai mendalam untuk bagian file yang dipilih pengguna."""
 import io
 import threading
+from time import monotonic
 
 from flask import Blueprint, current_app, request
 
@@ -61,22 +62,27 @@ def pindai_file():
             isi_bagian.append(isi)
 
         temuan = []
-        ada_kegagalan = False
-        for isi in isi_bagian:
+        jumlah_gagal = 0
+        tenggat = monotonic() + current_app.config["CLAMAV_TIMEOUT_DETIK"]
+        for indeks, isi in enumerate(isi_bagian):
+            sisa_detik = tenggat - monotonic()
+            if sisa_detik <= 0:
+                jumlah_gagal += len(isi_bagian) - indeks
+                break
             try:
                 nama_deteksi = clamav.pindai_data(
                     isi,
                     current_app.config["CLAMAV_HOST"],
                     current_app.config["CLAMAV_PORT"],
-                    current_app.config["CLAMAV_TIMEOUT_DETIK"],
+                    sisa_detik,
                 )
             except clamav.ClamAVError:
-                ada_kegagalan = True
+                jumlah_gagal += 1
             else:
                 if nama_deteksi:
                     temuan.append(nama_deteksi)
 
-        if not temuan and ada_kegagalan:
+        if not temuan and jumlah_gagal:
             _catat_hasil("layanan tidak tersedia", "peringatan")
             return gagal("Layanan pindai belum tersedia.", 503)
 
@@ -84,7 +90,7 @@ def pindai_file():
         if terdeteksi:
             daftar_temuan = ", ".join(dict.fromkeys(temuan))
             hasil = f"Terdeteksi: {daftar_temuan}."
-            if ada_kegagalan:
+            if jumlah_gagal:
                 hasil += " Sebagian bagian lain tidak dapat dipindai."
         else:
             hasil = "Tidak terdeteksi."

@@ -146,6 +146,8 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 ### S-11 Pembatasan sumber daya (DoS sederhana)
 - Batas body umum `MAX_CONTENT_LENGTH = 16 KB` → `413`. Hanya `POST /api/cek/pindai` yang menaikkan
   batas request per-request menjadi 21 MiB; byte file gabungan dibatasi 20 MiB.
+- `CLAMAV_TIMEOUT_DETIK` menjadi deadline total semua bagian dalam satu request pindai; bagian yang
+  belum dipindai ketika deadline habis dihitung gagal, bukan bersih.
 - Maks 500 sesi aktif → `503`; TTL sesi 1 jam.
 - `limit` pada leaderboard (1–50) dan admin feedback (1–1000) dibatasi.
 - File dummy di atas 50 MB tidak di-hash (`MAX_FILE_SIZE_BYTES`).
@@ -227,14 +229,25 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
   maksimal 20 MiB, mengirim `zINSTREAM` ke ClamAV dari memori, dan tidak pernah menulis unggahan ke disk
   atau menjalankannya. Nama file asli tidak dikirim dari browser.
 - Maksimal 5 request/IP/60 detik dan 2 pindai aktif per proses; `CLAMAV_HOST` kosong menonaktifkan
-  layanan. Timeout, koneksi gagal, respons kosong/ERROR/tidak dikenal, atau kegagalan bagian tanpa
-  deteksi positif menjadi `503`, tidak pernah “aman”. Jika ada deteksi positif, temuannya tetap
-  ditampilkan meskipun bagian lain gagal.
+  layanan. Timeout total, koneksi gagal, respons kosong/ERROR/tidak dikenal, atau kegagalan bagian
+  tanpa deteksi positif menjadi `503`, tidak pernah “aman”. Jika ada deteksi positif, temuannya tetap
+  ditampilkan meskipun bagian lain gagal. Nama signature `FOUND` disanitasi ke huruf, angka, titik,
+  garis bawah, dan tanda hubung, lalu dibatasi 100 karakter.
 - Log hanya menyimpan kategori anonim `Pindai file: terdeteksi`, `Pindai file: tidak terdeteksi`,
   atau `Pindai file: layanan tidak tersedia`; nama file, isi, ukuran, hash, dan IP tidak dicatat.
 - YARA belum dipakai. `/api/cek/reputasi-link` dan `/api/cek/sandbox` belum tersedia.
 - **Kode:** `pindai/clamav.py`, `pindai/routes.py`, `config.py`, `common/kiriman.py`.
 - **Bukti uji:** `tests/test_clamav.py` memakai server `clamd` tiruan lokal.
+
+### S-20 Status sistem admin
+- `GET /api/admin/system` memerlukan sesi admin. Pemeriksaan tiap bagian diisolasi sehingga error satu
+  pemeriksaan tidak menggagalkan respons keseluruhan; respons hanya memuat nilai ringkas dan status,
+  bukan path file, host, port, API key, atau pesan error mentah.
+- Status ClamAV hanya mengirim `zPING` dan `zVERSION` (masing-masing lewat koneksi baru, timeout 2
+  detik) dan menyimpan hasil selama 15 detik. Pemeriksaan VirusTotal hanya membaca counter lookup
+  dalam lock yang sama dengan pembatas kuota dan tidak membuat request keluar.
+- Pemeriksaan database memberi peringatan jika di Linux file dapat dibaca group atau pengguna lain;
+  pemeriksaan disk dan kuota juga memberi peringatan pada ambang kapasitas yang ditetapkan.
 
 Konfigurasi dan nilai default tanpa rahasia ada di [PANDUAN_KONFIGURASI.md](PANDUAN_KONFIGURASI.md).
 Pengujian regresi dan known limitations dicatat di [TESTING.md](TESTING.md).
