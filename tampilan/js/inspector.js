@@ -414,6 +414,31 @@ function cekNama(nama) {
     return { bersih, tersembunyi, ganda, spasi, akhirTitikSpasi };
 }
 
+function kelompokYangDiakui(ext) {
+    const kelompok = kelompokEkstensi(ext);
+    if (kelompok === 'pdf') return 'dokumen';
+    return ['dokumen', 'gambar', 'video', 'audio'].includes(kelompok) ? kelompok : '';
+}
+
+function pesanNamaMenyamar(analisis) {
+    if (!['program', 'skrip'].includes(analisis.kelompok)) return '';
+    const nama = analisis.nama || {};
+    const isi = huruf(analisis.label);
+
+    if (nama.ganda) {
+        const extSebelumnya = nama.ganda.split('.').filter(Boolean)[0];
+        const kelompokDiakui = kelompokYangDiakui(extSebelumnya);
+        if (kelompokDiakui) return `Namanya mengaku ${kelompokDiakui}, padahal isinya ${isi}.`;
+    }
+    if (nama.tersembunyi) return `Nama file memakai karakter pembalik, padahal isinya ${isi}.`;
+    if (nama.spasi) return `Nama file memakai spasi panjang sebelum akhiran, padahal isinya ${isi}.`;
+
+    const kelompokDiakui = kelompokYangDiakui(analisis.ext);
+    return kelompokDiakui
+        ? `Namanya mengaku ${kelompokDiakui}, padahal isinya ${isi}.`
+        : '';
+}
+
 async function bacaIsiZip(file) {
     const panjang = Math.min(file.size, 65557);
     const ekor = new DataView(await file.slice(file.size - panjang).arrayBuffer());
@@ -920,12 +945,16 @@ function nilaiRisikoFile(f) {
             ? { id: 'sumber', nama: 'Sumber', bobot: BOBOT_FILE.sumber, status: 'aman', teks: 'Diunduh dari situs resmi pembuatnya.' }
             : { id: 'sumber', nama: 'Sumber', bobot: BOBOT_FILE.sumber, status: 'bahaya', teks: `Dari ${asalTeks}, bukan dari situs resmi pembuatnya.` });
 
+    const pesanMenyamar = typeof f.namaMenyamar === 'string' ? f.namaMenyamar : '';
     let jenis;
-    if (f.kelompok === 'lain') jenis = { status: 'belum', teks: 'Jenis aslinya belum dikenali dari isinya.' };
+    if (pesanMenyamar) jenis = { status: 'bahaya', teks: pesanMenyamar };
+    else if (f.kelompok === 'lain') jenis = { status: 'belum', teks: 'Jenis aslinya belum dikenali dari isinya.' };
     else if (!f.dugaan || f.dugaan === 'Nggak tahu') jenis = { status: 'belum', teks: 'Kamu belum tahu file ini apa, jadi belum bisa dibandingkan.' };
     else if ((COCOK_DUGAAN[f.dugaan] || []).includes(f.kelompok)) jenis = { status: 'aman', teks: `Kamu kira ${huruf(f.dugaan)}, isinya memang ${huruf(f.label)}.` };
     else jenis = { status: 'bahaya', teks: `Kamu kira ${huruf(f.dugaan)}, padahal isinya ${huruf(f.label)}.` };
-    tanda.push({ id: 'jenis', nama: 'Jenis file', bobot: BOBOT_FILE.jenis, ...jenis });
+    const tandaJenis = { id: 'jenis', nama: 'Jenis file', bobot: BOBOT_FILE.jenis, ...jenis };
+    if (pesanMenyamar) tandaJenis.namaMenyamar = true;
+    tanda.push(tandaJenis);
 
     let checksum;
     const shaResmi = typeof f.shaResmi === 'string' ? f.shaResmi.trim() : '';
@@ -951,17 +980,21 @@ function temuanTahap1(c) {
     const j = c.jawaban;
     const r = c.tahap1;
     const status = (id) => r.tanda.find(t => t.id === id).status;
+    const tandaJenis = r.tanda.find(t => t.id === 'jenis');
+    const namaMenyamar = tandaJenis.namaMenyamar;
     const daftar = [];
-    if (a.nama.tersembunyi) daftar.push({ nada: 'bahaya', teks: `Nama file berisi karakter tersembunyi yang membalik urutan teks. Nama aslinya: ${a.nama.bersih}.` });
-    if (a.nama.ganda) daftar.push({ nada: 'bahaya', teks: `Namanya punya dua akhiran (${a.nama.ganda}). Akhiran terakhir yang menentukan jenis file.` });
-    if (a.nama.spasi) daftar.push({ nada: 'bahaya', teks: 'Ada spasi panjang sebelum akhiran, biasanya supaya akhiran aslinya nggak kelihatan.' });
+    if (!namaMenyamar && a.nama.tersembunyi) daftar.push({ nada: 'bahaya', teks: `Nama file berisi karakter tersembunyi yang membalik urutan teks. Nama aslinya: ${a.nama.bersih}.` });
+    if (!namaMenyamar && a.nama.ganda) daftar.push({ nada: 'bahaya', teks: `Namanya punya dua akhiran (${a.nama.ganda}). Akhiran terakhir yang menentukan jenis file.` });
+    if (!namaMenyamar && a.nama.spasi) daftar.push({ nada: 'bahaya', teks: 'Ada spasi panjang sebelum akhiran, biasanya supaya akhiran aslinya nggak kelihatan.' });
     if (a.nama.akhirTitikSpasi) daftar.push({ nada: 'bahaya', teks: 'Nama file berakhir dengan titik atau spasi; sebagian sistem dapat mengubah cara nama itu dibaca.' });
     const kelompokNama = kelompokEkstensi(a.ext);
     const kelompokIsi = a.kelompok === 'arsip-program' ? 'arsip' : (a.kelompok === 'makro' ? 'dokumen' : a.kelompok);
-    if (kelompokNama && a.kelompok !== 'lain' && kelompokNama !== kelompokIsi && !(kelompokNama === 'dokumen' && kelompokIsi === 'pdf')) {
+    if (!namaMenyamar && kelompokNama && a.kelompok !== 'lain' && kelompokNama !== kelompokIsi && !(kelompokNama === 'dokumen' && kelompokIsi === 'pdf')) {
         daftar.push({ nada: 'bahaya', teks: `Namanya berakhiran .${a.ext}, tapi isinya ${huruf(a.label)}.` });
     }
-    if (status('jenis') === 'bahaya') {
+    if (namaMenyamar) {
+        daftar.push({ nada: 'bahaya', teks: tandaJenis.teks });
+    } else if (status('jenis') === 'bahaya') {
         daftar.push({
             nada: 'bahaya',
             teks: a.kelompok === 'arsip-program'
@@ -1002,7 +1035,8 @@ function hitungTahap1(c) {
     c.tahap1 = nilaiRisikoFile({
         asal: c.jawaban.asal, dugaan: c.jawaban.dugaan, desakan: c.jawaban.desakan,
         kelompok: c.analisis.kelompok, label: c.analisis.label,
-        sha: c.sha, shaResmi: c.jawaban.sha, dikenalResmi: !!(c.reputasi && c.reputasi.dikenalResmi)
+        sha: c.sha, shaResmi: c.jawaban.sha, dikenalResmi: !!(c.reputasi && c.reputasi.dikenalResmi),
+        namaMenyamar: pesanNamaMenyamar(c.analisis)
     });
 }
 

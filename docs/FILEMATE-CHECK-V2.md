@@ -34,13 +34,14 @@ Tahap 1 selalu jalan dan tidak mengirim apa pun. Hasilnya meter Rendah, Sedang, 
    - **Jenis asli dari magic bytes**, beberapa byte pertama file. Contoh: `%PDF` = PDF, `MZ` = program Windows, `PK` = ZIP, DOCX atau APK, `FF D8` = JPG.
    - **Isi arsip:** bila formatnya ZIP, daftar isinya dibaca untuk membedakan DOCX (`word/`), APK (`AndroidManifest.xml`, `classes.dex`), dan dokumen bermakro (`vbaProject.bin`).
    - **Nama yang menipu:** ekstensi ganda (`.pdf.exe`), karakter pembalik teks (RTLO), spasi panjang sebelum ekstensi.
+   - **Nama menyamar sebagai jenis lain:** bila isi terdeteksi sebagai program atau skrip dan nama memakai akhiran ganda, karakter pembalik, spasi panjang sebelum akhiran, atau akhiran dokumen/gambar/video/audio, tanda **Jenis file** menjadi bahaya meski dugaan pengguna kosong atau cocok. Bobot jenis tetap 4 dan dihitung satu kali; nama jujur seperti `Setup.exe` tidak memicu tanda ini.
    - **PDF:** tanda skrip seperti `/JavaScript` dan `/Launch`.
    - **SHA-256** dihitung di browser, lalu dicocokkan dengan kode resmi bila pengguna mengisinya.
 4. Rule matching yang sama dengan simulasi menghasilkan skor risiko (bagian Aturan naik tahap).
 
 YARA belum dipakai di pemeriksaan browser.
 
-`.exe` dan `.apk` tidak otomatis dicap bahaya. Aturan jenis hanya kena bila jenis yang dikira pengguna berbeda dari jenis asli, misalnya dikira PDF ternyata program.
+`.exe` dan `.apk` tidak otomatis dicap bahaya. Aturan jenis kena bila dugaan pengguna berbeda dari jenis asli, atau bila nama program/skrip menyamar sebagai jenis file lain.
 
 ### Cek link
 

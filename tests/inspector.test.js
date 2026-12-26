@@ -119,6 +119,7 @@ globalThis.__testApi = {
     riskParts: bagianBerisiko,
     coverage: statusCakupanAnalyzer,
     score: nilaiRisikoFile,
+    findings: temuanTahap1,
     nameFacts: cekNama,
     hash: hitungSha256,
     handleFile: handleLiveFile,
@@ -151,6 +152,28 @@ function makeFile(name, input) {
         arrayBuffer() {
             return new Blob([bytes]).arrayBuffer();
         }
+    };
+}
+
+function evaluateRisk(context, analysis, dugaan = '') {
+    const jawaban = {
+        dugaan,
+        asal: 'Situs resmi pembuatnya',
+        desakan: ['Nggak ada'],
+        sha: ''
+    };
+    const fileState = {
+        analisis: analysis,
+        sha: '',
+        jawaban,
+        temuanTambahan: []
+    };
+    context.__testApi.setCurrentFile(fileState);
+    context.__testApi.prepareResult(jawaban);
+    return {
+        fileState,
+        result: fileState.tahap1,
+        findings: context.__testApi.findings(fileState)
     };
 }
 
@@ -306,24 +329,126 @@ test('reports ZIP-backed document type from its content despite the filename suf
     assert.equal(extended.metadata.ooxml.mainPartPresent, true);
 });
 
-test('detects a misleading double extension without calling the executable malicious', async () => {
+test('scores a misleading double extension without calling the executable malicious', async () => {
     const context = createContext();
     const file = makeFile('invoice.pdf.exe', makeHeader(64, 0, [0x4D, 0x5A]));
     const analysis = await context.__testApi.analyzeFile(file);
+    const { result, findings } = evaluateRisk(context, analysis, 'Aplikasi');
+
+    assert.equal(context.__testApi.identify(analysis).detected_type, 'application/x-dosexec');
+    assert.equal(analysis.nama.ganda, '.pdf.exe');
+    assert.equal(result.tanda.find(item => item.id === 'jenis').status, 'bahaya');
+    assert.equal(result.tanda.find(item => item.id === 'jenis').bobot, 4);
+    assert.equal(result.skor, 4);
+    assert.equal(findings.filter(item => item.teks === result.tanda.find(t => t.id === 'jenis').teks).length, 1);
+    assert.equal(Object.prototype.hasOwnProperty.call(analysis, 'isMalware'), false);
+});
+
+test('uses a disguised program or script name as one dangerous type signal', async () => {
+    const context = createContext();
+    const cases = [
+        {
+            name: 'Foto.jpg.exe',
+            bytes: makeHeader(64, 0, [0x4D, 0x5A]),
+            dugaan: '',
+            expected: /Namanya mengaku gambar/
+        },
+        {
+            name: 'Foto.jpg',
+            bytes: makeHeader(64, 0, [0x4D, 0x5A]),
+            dugaan: '',
+            expected: /Namanya mengaku gambar/
+        },
+        {
+            name: 'Laporan.pdf.exe',
+            bytes: makeHeader(64, 0, [0x4D, 0x5A]),
+            dugaan: 'Aplikasi',
+            expected: /Namanya mengaku dokumen/
+        },
+        {
+            name: 'Invoice\u202Efdp.exe',
+            bytes: makeHeader(64, 0, [0x4D, 0x5A]),
+            dugaan: '',
+            expected: /karakter pembalik/
+        },
+        {
+            name: 'Invoice   .exe',
+            bytes: makeHeader(64, 0, [0x4D, 0x5A]),
+            dugaan: '',
+            expected: /spasi panjang/
+        },
+        {
+            name: 'Paket.jpg.exe',
+            bytes: makeHeader(64, 0, [0x4D, 0x5A]),
+            dugaan: 'Dokumen',
+            expected: /Namanya mengaku gambar/
+        },
+        {
+            name: 'Setup.exe',
+            bytes: makeHeader(64, 0, [0x4D, 0x5A]),
+            dugaan: '',
+            expected: null
+        },
+        {
+            name: 'script.py',
+            bytes: Buffer.from('print(1)'),
+            dugaan: '',
+            expected: null
+        },
+        {
+            name: 'aplikasi.apk',
+            bytes: makeZIP(['AndroidManifest.xml', 'classes.dex']),
+            dugaan: '',
+            expected: null
+        },
+        {
+            name: 'Foto.jpg',
+            bytes: Buffer.from([0xFF, 0xD8, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00]),
+            dugaan: '',
+            expected: null
+        }
+    ];
+
+    for (const row of cases) {
+        const analysis = await context.__testApi.analyzeFile(makeFile(row.name, row.bytes));
+        const { result, findings } = evaluateRisk(context, analysis, row.dugaan);
+        const jenis = result.tanda.find(item => item.id === 'jenis');
+
+        assert.equal(jenis.status, row.expected ? 'bahaya' : 'belum', row.name);
+        assert.equal(result.skor, row.expected ? 4 : 0, row.name);
+        assert.equal(result.level, row.expected ? 'tinggi' : 'rendah', row.name);
+        if (row.expected) {
+            assert.match(jenis.teks, row.expected, row.name);
+            assert.equal(jenis.bobot, 4, row.name);
+            assert.equal(jenis.namaMenyamar, true, row.name);
+            assert.equal(findings.filter(item => item.teks === jenis.teks).length, 1, row.name);
+        } else {
+            assert.equal(Boolean(jenis.namaMenyamar), false, row.name);
+        }
+    }
+});
+
+test('keeps existing type scoring when the optional masquerading-name field is absent', () => {
+    const context = createContext();
     const result = context.__testApi.score({
         asal: 'Situs resmi pembuatnya',
         dugaan: 'Aplikasi',
         desakan: ['Nggak ada'],
-        kelompok: analysis.kelompok,
-        label: analysis.label,
+        kelompok: 'program',
+        label: 'Program Windows (EXE)',
         sha: '',
         shaResmi: ''
     });
 
-    assert.equal(context.__testApi.identify(analysis).detected_type, 'application/x-dosexec');
-    assert.equal(analysis.nama.ganda, '.pdf.exe');
+    assert.equal(result.tanda.find(item => item.id === 'jenis').status, 'aman');
     assert.equal(result.skor, 0);
-    assert.equal(Object.prototype.hasOwnProperty.call(analysis, 'isMalware'), false);
+    assert.equal(
+        Object.prototype.hasOwnProperty.call(
+            result.tanda.find(item => item.id === 'jenis'),
+            'namaMenyamar'
+        ),
+        false
+    );
 });
 
 test('describes an executable format without presenting it as proof of danger', async () => {
