@@ -13,11 +13,11 @@ Dokumen ini menjelaskan alur logika FileMate dalam bentuk pseudocode. Setiap bag
 5. [Sensor nama dan sanitasi teks](#5-sensor-nama-dan-sanitasi-teks)
 6. [Menyimpan dan membaca leaderboard](#6-menyimpan-dan-membaca-leaderboard)
 7. [Menyimpan feedback responden](#7-menyimpan-feedback-responden)
-8. [Ringkasan statistik dashboard](#8-ringkasan-statistik-dashboard)
-9. [Simulasi di browser (game.js)](#9-simulasi-di-browser-gamejs)
-10. [Halaman evaluasi akhir (result.js)](#10-halaman-evaluasi-akhir-resultjs)
+8. [Statistik untuk halaman admin](#8-statistik-untuk-halaman-admin)
+9. [Simulasi di browser (game.js dan workspace)](#9-simulasi-di-browser-gamejs-dan-workspace)
+10. [Halaman hasil (result.js)](#10-halaman-hasil-resultjs)
 11. [Sesi simulasi di server](#11-sesi-simulasi-di-server)
-12. [Pemeriksa file lokal (inspector.js)](#12-pemeriksa-file-lokal-inspectorjs)
+12. [Pemeriksa file 3 tahap (inspector.js)](#12-pemeriksa-file-3-tahap-inspectorjs)
 13. [Utilitas Linux: sha256sum, file, ls](#13-utilitas-linux-sha256sum-file-ls)
 14. [Batas kiriman per IP](#14-batas-kiriman-per-ip)
 15. [Login admin dan penundaan percobaan](#15-login-admin-dan-penundaan-percobaan)
@@ -37,18 +37,31 @@ Dokumen ini menjelaskan alur logika FileMate dalam bentuk pseudocode. Setiap bag
 | `KEMBALIKAN` | Mengembalikan hasil fungsi |
 | `LEMPAR Error(pesan, kode)` | Menghentikan proses dan mengirim pesan error ke pemanggil |
 | `KUNCI ... AKHIR KUNCI` | Bagian yang hanya boleh dijalankan satu thread pada satu waktu |
+| `JALANKAN TANPA MENUNGGU` | Proses berjalan di latar, pemain tetap bisa bertindak |
 
 Konstanta yang dipakai di seluruh dokumen:
 
 ```text
 KONSTANTA
+    // Skor pemain (backend/app/scoring/calculator.py)
     SKOR_AWAL           <- 100
-    PENALTI_MALWARE     <- 15     // membuka file berbahaya
+    PENALTI_MALWARE     <- 15     // membuka atau memasang file jebakan
     PENALTI_FALSE_ALARM <- 5      // menghapus file aman
-    PENALTI_HINT        <- 5      // memakai petunjuk analis
-    KATEGORI_SKENARIO   <- ["SPOOFING", "HASH", "FATIGUE"]
+    PENALTI_HINT        <- 5      // memakai petunjuk, 1x per kasus
+    KATEGORI_SKENARIO   <- ["FATIGUE", "SPOOFING", "HASH"]   // urutan tetap
     KATEGORI_RISIKO     <- ["RENDAH", "SEDANG", "TINGGI"]
+
+    // Risiko file (calculator.py dan inspector.js)
+    BOBOT_ATURAN        <- {sumber: 2, jenis: 4, checksum: 4, konteks: 1}
+    BATAS_RISIKO_SEDANG <- 2
+    BATAS_RISIKO_TINGGI <- 4
+
+    // Sesi (backend/app/config.py)
+    SESSION_TTL_DETIK   <- 3600   // sesi dan hasil kedaluwarsa setelah 1 jam
+    MAKS_SESI_AKTIF     <- 500
 ```
+
+Label yang dilihat pemain untuk kategori skor: `RENDAH` = **Baik**, `SEDANG` = **Perlu latihan**, `TINGGI` = **Rawan** (`LABEL_KEBIASAAN_AMAN` di [tampilan/js/common.js](../tampilan/js/common.js)).
 
 ---
 
@@ -60,23 +73,29 @@ Sumber: [backend/wsgi.py](../backend/wsgi.py), [backend/app/__init__.py](../back
 PROGRAM FileMate                                   // python backend/wsgi.py
     MUAT konfigurasi dari .env (SECRET_KEY, batas kiriman, PROXY_COUNT, ...)   // config.py
     BUAT server Flask di http://127.0.0.1:5000
-    SIAPKAN database SQLite data/filemate.db       // buat tabel scores & feedback bila belum ada
+    SIAPKAN database SQLite (DB_PATH, bawaan data/filemate.db)
+    DAFTARKAN blueprint: simulation, leaderboard, admin, virustotal, cek
     JIKA PROXY_COUNT > 0 MAKA
         PASANG ProxyFix                            // baca IP asli di balik Nginx/Cloudflare
     AKHIR JIKA
     PASANG header keamanan pada setiap respons
         (X-Frame-Options = DENY, X-Content-Type-Options = nosniff, dll.)
+    PASANG penangan error: rute /api/* menjawab JSON, log menyamarkan data rahasia
 
-    DAFTARKAN rute halaman statis
-        "/"            -> arahkan ke /page/dashboard.html
-        "/page/*"      -> file HTML
-        "/tampilan/*"  -> file CSS & JavaScript
-        "/image/*"     -> gambar
+    JIKA SERVE_STATIC MAKA                         // mode pengembangan; di produksi diganti Nginx
+        "/"            -> arahkan ke /page/dashboard.html   // halaman itu langsung pindah ke index.html
+        "/page/*"      -> file HTML (index, play, result, guide)
+        "/tampilan/*"  -> CSS, JavaScript, dan aset (gambar peta, logo, suara di /tampilan/aset/)
+        // folder data/ tidak pernah disajikan
+    AKHIR JIKA
 
-    DAFTARKAN rute API (blueprint)
-        simulation/  : /api/session/start, /inspect, /decide, /hint, /finish,
-                       /result, /save, /feedback, /api/inspect, /api/hash
+    DAFTARKAN rute API
+        simulation/  : /api/simulation/texts, /api/session/start, /next-participant,
+                       /<sid>/cancel, /inspect, /ask, /preview, /report, /leave,
+                       /decide, /hint, /finish, /result, /save, /feedback,
+                       /api/inspect, /api/hash
         leaderboard/ : /api/leaderboard, /api/dashboard-stats
+        virustotal/  : /api/virustotal/lookup, /api/cek/reputasi-file
         admin/       : /api/admin/status, /login, /logout,
                        /feedback, /export/<jenis>, /clear/<jenis>
 
@@ -87,23 +106,45 @@ AKHIR PROGRAM
 Alur pengguna dari awal sampai akhir:
 
 ```text
-1. Pengguna membuka dashboard dan memilih "Mulai Simulasi".
-2. Pengguna mengisi nama agen (nama langsung ditampilkan dalam bentuk tersensor).
-3. Server memilih 3 kasus acak: 1 SPOOFING, 1 HASH, 1 FATIGUE, dan mengirimnya
-   ke browser TANPA kunci jawaban.
-4. UNTUK SETIAP kasus:
-       Tampilkan cerita, folder, dan daftar file.
-       UNTUK SETIAP file:
-           Pengguna memeriksa file (X-Ray Inspect / Cek SHA-256), opsional memakai hint.
-           Pengguna memutuskan: BUKA atau HAPUS.
-           Server menilai keputusan dan mengirim skor terbaru.
-       Tampilkan ending (baik/buruk) dan pembahasan kasus dari server.
-5. Server menghitung skor akhir. Tampilkan evaluasi: skor, kategori risiko, diagnosis, riwayat.
-6. Simpan skor hitungan server ke leaderboard dengan nama tersensor (1x per sesi).
-7. Pengguna boleh mengirim saran/masukan (1x per sesi).
+1. Pengguna membuka Beranda (index.html) dan memilih Lab Simulasi (play.html).
+2. Pengguna mengisi nama panggilan. Server memesan nomor peserta (peserta-001, dst.).
+3. Server memilih 3 kasus dengan urutan tetap: email kantor (FATIGUE, pagi),
+   chat undangan (SPOOFING, sore), tutorial aplikasi (HASH, malam).
+   Kasus dikirim ke browser TANPA kunci jawaban.
+4. Prolog pagi diputar (boleh dilewati).
+5. UNTUK SETIAP tempat (Kantor, Halte, Kamar):
+       Tampilkan peta tempat. Pemain membuka perangkat (laptop atau HP).
+       Pemain memeriksa file, bertanya, melapor, lalu memutuskan Buka atau Hapus.
+       Server menilai setiap keputusan dan mengirim skor terbaru.
+       Jebakan dibuka -> kasus itu langsung berakhir, sisa file tidak sempat diputuskan.
+       Pemain menekan tombol keluar -> kartu penutup kasus.
+6. Server menghitung hasil akhir. Halaman hasil menampilkan skor, label,
+   tanda yang dicek, dan rincian keputusan.
+7. Skor masuk papan peringkat hanya jika tidak ada file yang belum diputuskan.
+8. Pengguna boleh mengirim saran atau masukan (1x per sesi).
 
 Prinsipnya: browser hanya mengirim PILIHAN pemain ("file X dihapus"), tidak pernah
 mengirim HASIL ("skor saya 100"). Kunci jawaban dan skor hanya ada di server.
+```
+
+Flowchart alur satu hari:
+
+```mermaid
+flowchart TD
+    A([Isi nama panggilan]) --> B[Prolog pagi]
+    B --> C[Peta tempat]
+    C --> D[Buka perangkat, periksa dan putuskan file]
+    D --> E[Tekan tombol keluar]
+    E --> F{Jebakan sudah dibuka?}
+    F -- Ya --> J[Kartu penutup kasus]
+    F -- Tidak --> G{Masih ada file belum diputuskan?}
+    G -- Tidak --> J
+    G -- Ya --> H{Tetap keluar?}
+    H -- Ya --> J
+    H -- Tidak --> D
+    J --> K{Sudah tempat ketiga?}
+    K -- Tidak --> C
+    K -- Ya --> L([Hari selesai, halaman hasil])
 ```
 
 ---
@@ -112,9 +153,11 @@ mengirim HASIL ("skor saya 100"). Kunci jawaban dan skor hanya ada di server.
 
 Sumber: [backend/app/simulation/scenario.py](../backend/app/simulation/scenario.py) `muat_bank()`, `pilih_skenario()`, `versi_publik()`
 
+Bank skenario ada di [data/skenario.json](../data/skenario.json). Teks umum (prolog, dialog, label) ada di [data/teks_umum.json](../data/teks_umum.json) dan dikirim lewat `GET /api/simulation/texts`.
+
 ```text
 FUNGSI muat_bank() -> kamus
-    KEMBALIKAN BACA JSON dari "data/skenario.json"
+    KEMBALIKAN BACA JSON dari SKENARIO_PATH          // data/skenario.json
 AKHIR FUNGSI
 
 
@@ -122,19 +165,36 @@ FUNGSI pilih_skenario() -> daftar
     bank <- muat_bank()
 
     terpilih <- daftar kosong
-    UNTUK SETIAP kategori DALAM KATEGORI_SKENARIO:
+    UNTUK SETIAP kategori DALAM KATEGORI_SKENARIO:    // FATIGUE, SPOOFING, HASH
         JIKA bank[kategori] tidak kosong MAKA
-            soal <- PILIH ACAK satu elemen dari bank[kategori]
-            TAMBAHKAN salinan(soal) ke terpilih   // salinan: bank asli tidak ikut berubah
+            TAMBAHKAN salinan(PILIH ACAK satu dari bank[kategori]) ke terpilih
+        AKHIR JIKA
+    AKHIR UNTUK
+    // urutan kasus TIDAK diacak: pagi kantor, sore halte, malam kamar
+
+    UNTUK SETIAP sken DALAM terpilih:
+        ACAK urutan sken.files
+        w <- sken.workspace
+
+        JIKA w.email ada MAKA                        // kasus email kantor
+            lama     <- email yang sudah dibaca      // tetap di tempatnya
+            kemudian <- email yang punya datangSetelah   // datang setelah beberapa keputusan
+            bebas    <- email lainnya
+            jam      <- daftar jam milik bebas (urutan asli)
+            ACAK urutan bebas
+            PASANGKAN lagi jam ke bebas sesuai urutan baru   // jam tetap berurutan
+            w.email  <- lama + bebas + kemudian
+        AKHIR JIKA
+
+        JIKA w.kontak ada MAKA                       // kasus chat
+            pengirim <- kontak yang mengirim file    // tetap di atas
+            lainnya  <- kontak sisanya
+            ACAK urutan lainnya
+            w.kontak <- pengirim + lainnya
         AKHIR JIKA
     AKHIR UNTUK
 
-    ACAK urutan terpilih                       // urutan kasus tidak selalu sama
-    UNTUK SETIAP sken DALAM terpilih:
-        ACAK urutan sken.files                 // urutan file juga diacak
-    AKHIR UNTUK
-
-    KEMBALIKAN terpilih                        // 3 kasus: 1 SPOOFING, 1 HASH, 1 FATIGUE
+    KEMBALIKAN terpilih
 AKHIR FUNGSI
 ```
 
@@ -142,15 +202,23 @@ Kunci jawaban tidak boleh sampai ke browser. Sebelum dikirim, skenario dibersihk
 
 ```text
 FUNGSI versi_publik(sken) -> kamus
-    FIELD_RAHASIA_SKENARIO <- ["hintText", "goodEnding", "badEnding",
-                               "lessonTitle", "lessonBody", "realLifeTip"]
-    FIELD_RAHASIA_FILE     <- ["isMalware", "payloadStatus"]
+    FIELD_RAHASIA_SKENARIO  <- ["hintText", "goodEnding", "badEnding",
+                                "lessonTitle", "lessonBody", "realLifeTip"]
+    FIELD_RAHASIA_FILE      <- ["isMalware", "payloadStatus", "fakta"]
+    FIELD_BUKTI_FILE        <- ["realName", "realExt", "fakeExt", "mime", "jenis",
+                                "magicBytes", "perm", "hash", "expectedHash"]
+    FIELD_RAHASIA_WORKSPACE <- ["filePenipu", "fileAsli", "kasusNyata", "setelahKeputusan"]
 
-    publik <- salinan sken TANPA semua field di FIELD_RAHASIA_SKENARIO
-    publik.files <- daftar kosong
+    publik <- salinan sken TANPA FIELD_RAHASIA_SKENARIO
     UNTUK SETIAP f DALAM sken.files:
-        TAMBAHKAN salinan f TANPA field di FIELD_RAHASIA_FILE ke publik.files
+        // bukti file baru dikirim saat pemain memeriksanya (bagian 11)
+        TAMBAHKAN salinan f TANPA FIELD_RAHASIA_FILE dan FIELD_BUKTI_FILE ke publik.files
     AKHIR UNTUK
+
+    publik.workspace <- salinan workspace TANPA FIELD_RAHASIA_WORKSPACE, dengan:
+        kontak.pilihan -> hanya teks pilihan (balasan dikirim setelah ditanya)
+        email.tanya    -> hanya {ke, lewat} (pertanyaan dan jawaban disembunyikan)
+        unduhan        -> hanya id file
     KEMBALIKAN publik
 AKHIR FUNGSI
 ```
@@ -159,42 +227,140 @@ AKHIR FUNGSI
 
 ## 4. Menghitung skor dan kategori risiko
 
-Sumber: [backend/app/scoring/calculator.py](../backend/app/scoring/calculator.py) `nilai()`, `kategori_risiko()`
+Sumber: [backend/app/scoring/calculator.py](../backend/app/scoring/calculator.py)
+
+Ada dua hitungan yang terpisah:
+
+- **Skor pemain** (4.1): seberapa baik keputusan pemain. Mulai 100 lalu turun.
+- **Risiko file** (4.2): seberapa banyak tanda bahaya pada satu file. Mulai 0 lalu naik.
+
+### 4.1 Skor pemain
 
 ```text
 FUNGSI nilai(jumlah_malware_dibuka, jumlah_salah_hapus, jumlah_hint) -> (bilangan, teks)
-    penalti <- (jumlah_malware_dibuka × PENALTI_MALWARE)
-             + (jumlah_salah_hapus    × PENALTI_FALSE_ALARM)
-             + (jumlah_hint           × PENALTI_HINT)
-
-    skor_akhir <- SKOR_AWAL - penalti
-    JIKA skor_akhir < 0 MAKA
-        skor_akhir <- 0                        // edge case: skor tidak boleh negatif
-    AKHIR JIKA
-
+    penalti <- (jumlah_malware_dibuka × PENALTI_MALWARE)        // 15 per jebakan dibuka
+             + (jumlah_salah_hapus    × PENALTI_FALSE_ALARM)    // 5 per file aman dihapus
+             + (jumlah_hint           × PENALTI_HINT)           // 5 per kasus
+    skor_akhir <- MAKS(0, SKOR_AWAL - penalti)                  // skor tidak pernah negatif
     KEMBALIKAN (skor_akhir, kategori_risiko(skor_akhir))
 AKHIR FUNGSI
 
 
 FUNGSI kategori_risiko(skor) -> teks
-    JIKA skor <= 50 MAKA
-        KEMBALIKAN "TINGGI"
-    SELAIN JIKA skor <= 80 MAKA
-        KEMBALIKAN "SEDANG"
-    SELAIN ITU
-        KEMBALIKAN "RENDAH"
-    AKHIR JIKA
+    JIKA skor <= 50 MAKA KEMBALIKAN "TINGGI"        // label: Rawan
+    JIKA skor <= 80 MAKA KEMBALIKAN "SEDANG"        // label: Perlu latihan
+    KEMBALIKAN "RENDAH"                             // label: Baik
 AKHIR FUNGSI
 ```
 
-Contoh: membuka 1 malware, salah hapus 1 file aman, memakai 1 hint.
-`100 − (15 + 5 + 5) = 75` → kategori **SEDANG**.
+| Tindakan | Skor |
+|----------|------|
+| Mulai | 100 |
+| Membuka atau memasang jebakan | −15 per file |
+| Menghapus file aman | −5 per file |
+| Petunjuk | −5 per kasus |
+| Memeriksa, bertanya, membalas, melapor, keluar | 0 |
+| Memutuskan tanpa memeriksa | 0, hanya dicatat sebagai `IMPULSIVE` |
+| File yang tidak sempat atau belum diputuskan | 0 |
+
+Contoh: membuka 1 jebakan, menghapus 1 file aman, memakai 1 petunjuk.
+`100 − (15 + 5 + 5) = 75` → kategori **SEDANG** (Perlu latihan).
+
+### 4.2 Penilaian risiko file
+
+Fungsi ini menilai file di skenario. Hasilnya tampil di kotak "Hasil cek FileMate" pada kartu penutup kasus. Aturan dan bobot yang sama dipakai pemeriksa file di Beranda (bagian 12.1).
+
+Setiap aturan punya tiga kemungkinan status: `cocok` (tanda bahaya terbukti), `tidak` (terbukti aman), atau `belum_bisa_dibuktikan` (data kurang). Hanya status `cocok` yang menambah skor.
+
+```text
+FUNGSI nilai_risiko_file(file) -> kamus
+    fakta <- file.fakta                               // data rahasia, tidak dikirim di awal sesi
+
+    sumber   <- cek_sumber(fakta.sumber, fakta.sumberResmi)
+    jenis    <- cek_jenis(fakta.jenisDiaku, jenis_asli(file.realExt))
+    checksum <- cek_checksum(file.hash, file.expectedHash)
+    konteks  <- cek_konteks(fakta.konteks)
+
+    skor <- 0
+    UNTUK SETIAP aturan DALAM [sumber, jenis, checksum, konteks]:
+        JIKA aturan.status = "cocok" MAKA
+            skor <- skor + BOBOT_ATURAN[aturan.nama]  // 2, 4, 4, 1
+        AKHIR JIKA
+    AKHIR UNTUK
+
+    KEMBALIKAN {skor, kategori: kategori_risiko_file(skor), aturan: keempat hasil cek}
+AKHIR FUNGSI
+
+
+FUNGSI cek_sumber(sumber, resmi) -> (status, alasan)
+    // huruf besar/kecil dan spasi berlebih diabaikan saat membandingkan
+    JIKA sumber kosong ATAU resmi kosong MAKA KEMBALIKAN "belum_bisa_dibuktikan"
+    JIKA sumber ≠ resmi MAKA KEMBALIKAN ("cocok", "Dikirim dari <sumber>, bukan dari <resmi>.")
+    KEMBALIKAN "tidak"
+AKHIR FUNGSI
+
+FUNGSI jenis_asli(realExt) -> teks
+    JIKA realExt kosong MAKA KEMBALIKAN ""
+    JIKA realExt ∈ {.apk, .exe, .msi, .bat, .cmd, .com, .scr, .vbs, .ps1, .sh, .jar} MAKA
+        KEMBALIKAN "Aplikasi"
+    KEMBALIKAN "Dokumen"
+AKHIR FUNGSI
+
+FUNGSI cek_jenis(diaku, asli) -> (status, alasan)
+    JIKA diaku kosong ATAU asli kosong MAKA KEMBALIKAN "belum_bisa_dibuktikan"
+    JIKA diaku ≠ asli MAKA KEMBALIKAN ("cocok", "Mengaku <diaku>, padahal aslinya <asli>.")
+    KEMBALIKAN "tidak"
+AKHIR FUNGSI
+
+FUNGSI cek_checksum(hash_file, hash_resmi) -> (status, alasan)
+    JIKA hash_file kosong ATAU hash_resmi kosong MAKA
+        KEMBALIKAN ("belum_bisa_dibuktikan", "Tidak ada kode resmi untuk dibandingkan.")
+    JIKA hash_file ≠ hash_resmi MAKA KEMBALIKAN ("cocok", "Kode file berbeda dengan kode resmi.")
+    KEMBALIKAN "tidak"
+AKHIR FUNGSI
+
+FUNGSI cek_konteks(daftar_desakan) -> (status, alasan)
+    // berapa pun jumlah desakannya, bobot konteks tetap 1
+    JIKA ada desakan yang tidak kosong MAKA KEMBALIKAN ("cocok", "Ada desakan: ...")
+    KEMBALIKAN "tidak"
+AKHIR FUNGSI
+
+
+FUNGSI kategori_risiko_file(skor) -> teks
+    JIKA skor >= BATAS_RISIKO_TINGGI MAKA KEMBALIKAN "TINGGI"   // 4 ke atas
+    JIKA skor >= BATAS_RISIKO_SEDANG MAKA KEMBALIKAN "SEDANG"   // 2-3
+    KEMBALIKAN "RENDAH"                                         // 0-1
+AKHIR FUNGSI
+```
+
+Skor maksimal 2 + 4 + 4 + 1 = 11. Contoh: undangan `.apk` dari nomor tak dikenal, mengaku dokumen, tanpa kode resmi, disertai desakan → sumber 2 + jenis 4 + konteks 1 = **7, TINGGI**.
+
+Flowchart penilaian risiko file:
+
+```mermaid
+flowchart TD
+    A([Risiko mulai 0]) --> B{Sumber beda dari sumber resmi?}
+    B -- "Ya, +2" --> C{Jenis asli beda dari pengakuan?}
+    B -- Tidak --> C
+    C -- "Ya, +4" --> D{Kode file beda dari kode resmi?}
+    C -- Tidak --> D
+    D -- "Ya, +4" --> E{Ada desakan?}
+    D -- Tidak --> E
+    E -- "Ya, +1" --> F{Risiko 4 atau lebih?}
+    E -- Tidak --> F
+    F -- Ya --> T[TINGGI]
+    F -- Tidak --> G{Risiko 2 atau lebih?}
+    G -- Ya --> S[SEDANG]
+    G -- Tidak --> R[RENDAH]
+```
+
+Data yang kurang (misalnya tidak ada kode resmi) dihitung sebagai "Tidak" di flowchart ini, karena tandanya belum terbukti.
 
 ---
 
 ## 5. Sensor nama dan sanitasi teks
 
-Sumber: [backend/app/common/sanitize.py](../backend/app/common/sanitize.py) `sensor_nama()`, `sanitasi_teks_csv()`
+Sumber: [backend/app/common/sanitize.py](../backend/app/common/sanitize.py) `sensor_nama()`, `bersihkan_masukan()`, `sanitasi_teks_csv()`
 
 ```text
 FUNGSI sensor_nama(nama_input) -> teks
@@ -222,7 +388,7 @@ FUNGSI sensor_nama(nama_input) -> teks
 AKHIR FUNGSI
 ```
 
-Contoh: `Rohit` → `R****T`, input kosong → `A****M`, `<script>` → `S****T`.
+Contoh: `Rohit` → `R****T`, input kosong → `A****M`, `<script>` → `S****T`. Papan peringkat menampilkan nomor peserta (`peserta-001`), bukan nama ini. Nama tersensor hanya dipakai untuk data lama tanpa nomor peserta dan inisial feedback.
 
 ```text
 // Saat menerima feedback: hanya dipotong panjangnya, karakter tidak diubah
@@ -232,12 +398,12 @@ AKHIR FUNGSI
 
 // Saat ekspor CSV: database tetap asli, sanitasi dilakukan di sini
 FUNGSI sanitasi_teks_csv(teks, max_len = 300) -> teks
-    bersih <- HAPUS karakter kontrol (kategori Cc) kecuali TAB, CR, LF
+    bersih <- GANTI TAB, CR, LF dengan spasi
+    bersih <- HAPUS karakter kontrol (Cc) dan karakter format (Cf, mis. zero-width, bidi)
     bersih <- AMBIL maksimal max_len karakter
 
     // Anti CSV Formula Injection: Excel menjalankan sel yang diawali = + - @ |
-    // Lewati spasi, karakter kontrol, dan karakter format (Cf) untuk mencari karakter pertama.
-    pertama <- karakter bermakna pertama dari bersih, dinormalisasi NFKC
+    pertama <- karakter pertama setelah spasi, dari bersih yang dinormalisasi NFKC
     JIKA pertama ∈ {"=", "+", "-", "@", "|"} MAKA
         bersih <- "'" + bersih
     AKHIR JIKA
@@ -250,46 +416,55 @@ AKHIR FUNGSI
 
 ## 6. Menyimpan dan membaca leaderboard
 
-Sumber: [backend/app/leaderboard/repository.py](../backend/app/leaderboard/repository.py) `simpan_skor()`, `top_skor()`, [backend/app/leaderboard/routes.py](../backend/app/leaderboard/routes.py)
+Sumber: [backend/app/leaderboard/repository.py](../backend/app/leaderboard/repository.py) `simpan_skor()`, `top_skor()`, `nomor_kosong_terkecil()`, [backend/app/leaderboard/routes.py](../backend/app/leaderboard/routes.py)
 
-Data disimpan di tabel `scores` pada database SQLite `data/filemate.db`. Semua query memakai
-parameter `?`, sehingga isi variabel tidak pernah dianggap sebagai perintah SQL.
+Data disimpan di tabel `scores` pada database SQLite. Semua query memakai parameter `?`, sehingga isi variabel tidak pernah dianggap sebagai perintah SQL.
+
+Syarat skor masuk papan peringkat (dicek di `simpan_hasil()`, bagian 11):
+
+1. Sesi sudah selesai (`/finish`) dan hasilnya belum kedaluwarsa.
+2. Skor sesi ini belum pernah disimpan.
+3. **Tidak ada file yang belum diputuskan** (`undecided_files = 0`). File di kasus yang terhenti karena jebakan tidak dihitung sebagai belum diputuskan.
+4. Belum melewati batas kiriman per IP (bagian 14).
 
 ```text
-PROSEDUR simpan_skor(nama_anonim, skor, waktu, kategori)
-    // nama_anonim sudah disensor oleh simpan_hasil() di bagian 11
+FUNGSI nomor_kosong_terkecil(terpakai) -> bilangan
+    // terpakai = nomor di tabel scores + nomor yang dipesan sesi aktif / hasil belum disimpan
+    UNTUK nomor DARI 1 SAMPAI 999:
+        JIKA nomor ∉ terpakai MAKA KEMBALIKAN nomor   // nomor sesi yang batal dipakai ulang
+    AKHIR UNTUK
+    LEMPAR PesertaPenuhError("Peserta sudah maksimal 999, harap reset jumlah peserta.")
+AKHIR FUNGSI
+
+
+PROSEDUR simpan_skor(nama_anonim, skor, waktu, kategori, kode_peserta)
     skor <- BATASI skor ke rentang 0..100
-
     JIKA kategori ∉ KATEGORI_RISIKO MAKA
-        kategori <- kategori_risiko(skor)       // daftar putih: jangan percaya input
+        kategori <- kategori_risiko(skor)           // daftar putih: jangan percaya input
     AKHIR JIKA
-
     SIMPAN ke tabel scores:
-        (nama_anonim, skor, waktu, kategori, cap_waktu())   // cap_waktu() = waktu WIB saat ini
+        (kode_peserta, nama_anonim, skor, waktu, kategori, cap_waktu())   // cap_waktu() = WIB
 AKHIR PROSEDUR
 
 
-FUNGSI top_skor(limit = 6) -> daftar
-    limit <- BATASI limit ke rentang 1..100
-
+FUNGSI top_skor(limit = 15) -> daftar
+    limit <- BATASI limit ke rentang 1..15
     baris <- AMBIL dari tabel scores
-             URUT skor MENURUN,                 // skor tertinggi di atas
-                  lalu waktu MENAIK,            // skor sama: yang lebih cepat lebih tinggi
-                  lalu id MENAIK                // waktu sama: yang lebih dulu masuk
+             URUT skor MENURUN, lalu waktu MENAIK, lalu id MENAIK
              BATAS limit baris
 
     hasil <- daftar kosong
     UNTUK SETIAP r DALAM baris:
-        TAMBAHKAN {name: r.nama_anonim, score: r.skor,
-                   time: r.waktu, risk: r.kategori_risiko} ke hasil
+        nama <- r.kode_peserta, atau r.nama_anonim untuk data lama tanpa nomor
+        TAMBAHKAN {name: nama, score: r.skor, time: r.waktu, risk: r.kategori_risiko} ke hasil
     AKHIR UNTUK
     KEMBALIKAN hasil
 AKHIR FUNGSI
 
 
 // Rute GET /api/leaderboard?limit=n (leaderboard/routes.py)
-//     limit <- ke_int(n, bawaan 6, minimum 1, maksimum 50)   // "abc" -> 6
-//     KEMBALIKAN top_skor(limit)                             // array JSON langsung
+//     limit <- ke_int(n, bawaan 15, minimum 1, maksimum 15)   // "abc" -> 15
+//     KEMBALIKAN top_skor(limit)                              // array JSON langsung
 ```
 
 ---
@@ -314,10 +489,10 @@ FUNGSI feedback_sesi(sid, message) -> respons
 
     ambil_hasil(sid)                     // sesi tidak ada -> 404, jatah kiriman tidak terpakai
     cek_batas_kiriman("feedback")        // bagian 14 (anti-spam) -> 429
-    data <- ambil_data_feedback(sid)     // inisial & skor dari server; kedua kali -> 409
+    data <- ambil_data_feedback(sid)     // inisial tersensor & skor dari server; kedua kali -> 409
 
     COBA
-        kode <- simpan_feedback(sanitasi_teks_csv(data.user, 10), data.score, pesan)
+        kode <- simpan_feedback(data.user, data.score, pesan)
     JIKA GAGAL
         batalkan_feedback(sid)           // pemain boleh mencoba lagi
         LEMPAR ulang error
@@ -327,11 +502,15 @@ FUNGSI feedback_sesi(sid, message) -> respons
 AKHIR FUNGSI
 ```
 
+Feedback boleh dikirim walaupun skor tidak masuk papan peringkat. Kalau skor belum disimpan, inisialnya `A****M`.
+
 ---
 
-## 8. Ringkasan statistik dashboard
+## 8. Statistik untuk halaman admin
 
 Sumber: [backend/app/leaderboard/routes.py](../backend/app/leaderboard/routes.py) `dashboard_stats()`, [backend/app/simulation/scenario.py](../backend/app/simulation/scenario.py) `ringkasan_bank()`, [backend/app/leaderboard/repository.py](../backend/app/leaderboard/repository.py) `statistik_skor()`
+
+Halaman dashboard lama sudah diganti Beranda (`page/dashboard.html` hanya mengalihkan ke `index.html`). Endpoint `/api/dashboard-stats` sekarang dipakai halaman admin ([admin/admin.js](../admin/admin.js)).
 
 ```text
 FUNGSI ringkasan_bank() -> (kategori, total)          // scenario.py
@@ -383,147 +562,329 @@ AKHIR FUNGSI
 
 ---
 
-## 9. Simulasi di browser (game.js)
+## 9. Simulasi di browser (game.js dan workspace)
 
-Sumber: [tampilan/js/game.js](../tampilan/js/game.js)
+Sumber: [tampilan/js/game.js](../tampilan/js/game.js), [tampilan/js/peta.js](../tampilan/js/peta.js), [tampilan/js/workspace_email.js](../tampilan/js/workspace_email.js), [tampilan/js/workspace_chat.js](../tampilan/js/workspace_chat.js), [tampilan/js/workspace_browser.js](../tampilan/js/workspace_browser.js)
 
-Browser tidak tahu file mana yang berbahaya. Setiap aksi dikirim ke server (bagian 11), lalu browser hanya menampilkan jawabannya.
+Browser tidak tahu file mana yang berbahaya. Setiap aksi dikirim ke server (bagian 11), lalu browser hanya menampilkan jawabannya. `game.js` mengatur alur hari. Isi tiap tempat diatur oleh satu workspace:
+
+| Tempat | Waktu | Kasus | Workspace | Tombol keluar |
+|--------|-------|-------|-----------|---------------|
+| Kantor | Pagi | Email kantor (FATIGUE) | `WorkspaceEmail` | Ke ruang rapat |
+| Halte | Sore | Chat undangan (SPOOFING) | `WorkspaceChat` | Masukin HP |
+| Kamar | Malam | Tutorial aplikasi (HASH) | `WorkspaceBrowser` | Tutup laptop |
 
 ### 9.1 Memulai sesi
 
 ```text
-PROSEDUR initSandboxSession()
-    // Cegah sesi hilang tanpa sengaja
-    SAAT pengguna menekan F5 / Ctrl+R ATAU mengklik menu navbar:
-        TAMPILKAN konfirmasi "Mulai ulang simulasi?"
-    SAAT pengguna menutup tab tanpa menyelesaikan simulasi:
-        TAMPILKAN peringatan browser
+PROSEDUR muatTeksUmum()
+    teksUmum <- KIRIM GET /api/simulation/texts      // prolog, dialog, label
+    JIKA gagal MAKA TAMPILKAN "Teks simulasi gagal dimuat" ; KELUAR
+    initSandboxSession()
+AKHIR PROSEDUR
 
-    MINTA nama agen (pratinjau nama tersensor ditampilkan langsung)
+
+PROSEDUR initSandboxSession()
+    SAAT pengguna menekan F5 / Ctrl+R:
+        TAMPILKAN dialog "Mulai ulang?"
+    SAAT halaman ditinggalkan (pagehide) DAN sesi belum selesai:
+        KIRIM POST /api/session/<sid>/cancel         // nomor peserta dilepas lagi
+    SAAT tab akan ditutup DAN sesi aktif DAN belum selesai:
+        TAMPILKAN peringatan browser
+    tampilkanLayarNama()                             // pratinjau nomor dari /next-participant
 AKHIR PROSEDUR
 
 
 PROSEDUR confirmStartAgentSession()
-    nama <- isi input nama, atau "Anonim"
-    SIMPAN nama di localStorage              // hanya untuk mengisi form & menyimpan skor
+    nama <- isi input nama, buang < > " ' &
+    JIKA nama tidak berisi satu huruf pun MAKA
+        TAMPILKAN pesan nama kosong ; KELUAR
+    AKHIR JIKA
+    SIMPAN nama di localStorage                     // dipakai saat menyimpan skor
 
     respons <- KIRIM POST /api/session/start {username: nama}
-    JIKA gagal MAKA
-        TAMPILKAN pesan error di form ; KELUAR
-    AKHIR JIKA
+    JIKA respons 409 MAKA TAMPILKAN popup "Kuota peserta penuh" ; KELUAR
+    JIKA gagal MAKA TAMPILKAN pesan error di form ; KELUAR
 
     sessionId <- respons.session_id
     SIMPAN sessionId di localStorage "filemate_session_id"
-    UNTUK SETIAP (indeks, sken) DALAM respons.scenarios:   // tanpa isMalware, hint, ending
+    UNTUK SETIAP (indeks, sken) DALAM respons.scenarios:   // tanpa kunci jawaban
+        UNTUK SETIAP f DALAM sken.files: f.status <- KOSONG
         sessionScenarios[indeks + 1] <- sken
     AKHIR UNTUK
     setScore(respons.current_score)                       // 100
-    switchScenario(1)
     MULAI timer tampilan
+    mulaiProlog(lalu: switchScenario(1))
+AKHIR PROSEDUR
+
+
+PROSEDUR mulaiProlog(selesai)
+    // 6 adegan: kamar gelap, alarm, kamar terang, jadwal hari, jembatan waktu, notifikasi email
+    UNTUK SETIAP adegan DALAM teksUmum.prolog:
+        TAMPILKAN adegan, ketik narasinya huruf demi huruf
+            (langsung utuh kalau prefers-reduced-motion)
+        TUNGGU klik, tombol, atau jeda otomatis
+    AKHIR UNTUK
+    // tombol "Lewati prolog" dan klik notifikasi email langsung memanggil selesai()
+    selesai()
 AKHIR PROSEDUR
 ```
 
-### 9.2 Memeriksa file
+### 9.2 Peta tiga tempat
 
 ```text
-PROSEDUR openXrayAnimated(idx)
-    f <- file ke-idx pada kasus aktif
-    JIKA bukti X-Ray file ini belum pernah diterima MAKA
-        respons <- KIRIM POST /api/session/<sid>/inspect {file_id: f.id, tool: "xray"}
-        f.isMalware     <- respons.is_threat
-        f.payloadStatus <- respons.payload_status
-    AKHIR JIKA
-    f.inspected <- BENAR
-    TAMPILKAN nama asli (realName), magic bytes, MIME, permission, dan cap
-        "THREAT DETECTED" / "VERIFIED AUTHENTIC" sesuai bukti dari server
+PROSEDUR switchScenario(nomor)
+    activeStage <- nomor
+    c  <- sessionScenarios[nomor]
+    ws <- workspace sesuai c.workspace.jenis    // email, chat, atau browser
+    KOSONGKAN layar workspace dan teks pembaca layar
+    Peta.tampilkan(c, nomor, lalu: ws.mulai(c, nomor, 3))
+    FOKUSKAN tombol perangkat yang terlihat
 AKHIR PROSEDUR
 
-PROSEDUR openHashAnimated(idx)
-    f <- file ke-idx pada kasus aktif
-    KIRIM POST /api/session/<sid>/inspect {file_id: f.id, tool: "hash"}   // hanya dicatat
-    f.inspected <- BENAR
-    TAMPILKAN hash file (f.hash) di samping hash resmi (f.expectedHash)
-    JIKA ada hash resmi MAKA TAMPILKAN animasi segel cocok / tidak cocok
+
+PROSEDUR Peta.tampilkan(kasus, nomor, semua, bukaWorkspace)
+    ATUR HUD: nama tempat, jam, dan penanda Pagi · Sore · Malam
+    TAMPILKAN gambar tempat dengan hotspot benda (notes, poster, amplop, ...)
+    TAMPILKAN hotspot perangkat "ada notifikasi baru"
+    // layar sempit: daftar tempat (Selesai / sekarang / Nanti) dan tombol benda
+    SAAT benda diklik: TAMPILKAN gelembung isi benda   // tidak memengaruhi skor
+    SAAT perangkat diklik: animasi masuk, lalu bukaWorkspace()
 AKHIR PROSEDUR
 ```
 
-### 9.3 Mengambil keputusan (inti permainan)
+Di antara dua tempat, `transisiHari()` menampilkan layar "Sore" atau "Malam" lalu memanggil `switchScenario()` berikutnya.
+
+### 9.3 Memeriksa file
+
+Setiap pemeriksaan dikirim ke `POST /api/session/<sid>/inspect {file_id, tool}`. Server mencatat aturan mana yang sudah dicek (bagian 11).
+
+| Tempat | Tindakan pemain | Alat / endpoint | Aturan yang tercatat |
+|--------|-----------------|-----------------|----------------------|
+| Kantor | Klik alamat pengirim | `sumber` | sumber |
+| Kantor | Properti lampiran | `properti` | jenis |
+| Kantor | Tanya pengirim lewat chat kantor atau telepon | `/ask` | sumber |
+| Kantor | Laporkan ke IT | `/report` | sumber |
+| Halte | Info file | `properti` | jenis |
+| Halte | Info kontak pengirim | `sumber` | sumber |
+| Halte | Balas atau telepon Rina | `/ask` | sumber (jika pilihan itu menanyakan file) |
+| Halte | Blokir & laporkan | `/report`, lalu `/decide delete` | sumber |
+| Kamar | Properti installer | `properti`, lalu `sumber` | jenis, sumber |
+| Kamar | Bandingkan kode atau Cek lewat Terminal | `hash` | checksum |
 
 ```text
-PROSEDUR takeAction(idx, aksi)        // aksi ∈ {"OPEN", "QUARANTINE"}
-    c <- kasus aktif
-    f <- c.files[idx]
-    JIKA f sudah diputuskan MAKA KELUAR
+FUNGSI periksa(idFile, alat) -> data         // sama di ketiga workspace
+    data <- KIRIM POST /api/session/<sid>/inspect {file_id: idFile, tool: alat}
+    JIKA data ada MAKA file(idFile).inspected <- BENAR
+    KEMBALIKAN data                          // fakta saja: nama asli, jenis, izin, kode, sumber
+AKHIR FUNGSI
+```
 
-    // Prinsip Zero Trust: tidak boleh memutuskan tanpa memeriksa
-    JIKA f.inspected = SALAH MAKA
-        GOYANGKAN panel & TAMPILKAN pesan "Wajib inspeksi file dulu!"
-        KELUAR dari prosedur              // keputusan tidak dikirim
+Pemeriksaan tidak wajib. Pemain boleh langsung memutuskan. Keputusan tanpa pemeriksaan hanya dicatat sebagai `IMPULSIVE` di hasil, tanpa pengurangan skor.
+
+### 9.4 Mengambil keputusan (inti permainan)
+
+```text
+FUNGSI putuskan(idFile, aksi) -> data        // aksi ∈ {"open", "delete"}; sama di ketiga workspace
+    f <- file(idFile)
+    JIKA f.status sudah terisi MAKA KEMBALIKAN KOSONG
+
+    data <- KIRIM POST /api/session/<sid>/decide {file_id: idFile, action: aksi}
+    JIKA gagal MAKA KEMBALIKAN KOSONG        // pesan error sudah ditampilkan
+
+    f.jebakan <- data.is_malware             // baru diketahui setelah diputuskan
+    JIKA data.outcome = "malware_opened" MAKA f.status <- "INFECTED"
+    SELAIN JIKA data.outcome = "false_alarm" MAKA f.status <- "FALSE_ALARM"
+    SELAIN JIKA aksi = "open" MAKA f.status <- "OPENED_SAFE"
+    SELAIN ITU f.status <- "QUARANTINED_CORRECT"
     AKHIR JIKA
 
-    respons <- KIRIM POST /api/session/<sid>/decide
-                   {file_id: f.id, action: "open" jika OPEN, "delete" jika QUARANTINE}
-    JIKA gagal MAKA TAMPILKAN pesan error ; KELUAR
-
-    f.isMalware <- respons.is_malware
-    setScore(respons.current_score)
-    JIKA respons.scenario_done MAKA
-        c.ending <- {teks ending, judul & isi pembahasan, tips} dari respons
+    setScore(data.current_score)
+    JIKA data.scenario_done MAKA
+        k.akhir <- data                      // pembahasan untuk kartu penutup
     AKHIR JIKA
+    GAMBAR ulang layar
+    KEMBALIKAN data
+AKHIR FUNGSI
 
-    JIKA respons.outcome = "malware_opened" MAKA
-        f.status <- "INFECTED"            ; TAMPILKAN efek layar terinfeksi (-15 Pts)
-    SELAIN JIKA respons.outcome = "false_alarm" MAKA
-        f.status <- "FALSE_ALARM"         ; TAMPILKAN peringatan (-5 Pts)
-    SELAIN JIKA aksi = "OPEN" MAKA
-        f.status <- "OPENED_SAFE"
+
+PROSEDUR buka(idFile)                        // Kantor dan Kamar
+    data <- putuskan(idFile, "open")
+    JIKA data.outcome = "malware_opened" MAKA
+        JALANKAN TANPA MENUNGGU adeganAkibat(file, data.real_name)   // bagian 9.5
     SELAIN ITU
-        f.status <- "QUARANTINED_CORRECT"
+        TAMPILKAN isi dokumen / "Aplikasi terpasang"
     AKHIR JIKA
+AKHIR PROSEDUR
 
-    renderFiles()      // tombol file ini dikunci; jika semua file selesai -> tampilkan ending
+
+PROSEDUR buka(idFile)                        // Halte: membuka APK belum memasang apa pun
+    cek <- KIRIM POST /api/session/<sid>/preview {file_id}
+    JIKA cek.needs_install MAKA
+        TAMPILKAN dialog "Pasang aplikasi ini?" [Batal] [Pasang]
+        SAAT Pasang: data <- putuskan(idFile, "open")
+                     JIKA data.outcome = "malware_opened" MAKA
+                         JALANKAN TANPA MENUNGGU adeganAkibat()
+    SELAIN ITU
+        putuskan(idFile, "open") ; TAMPILKAN undangan
+    AKHIR JIKA
 AKHIR PROSEDUR
 ```
 
-Tabel keputusan (dinilai server, lihat `hasil_keputusan()` di bagian 11):
+Tabel keputusan (dinilai server, lihat `_hasil_keputusan()` di bagian 11):
 
 | File sebenarnya | Aksi pengguna | Status | Penalti |
 |-----------------|---------------|--------|---------|
-| Malware | Buka | `INFECTED` | −15 |
+| Jebakan | Buka / pasang / jalankan | `INFECTED` | −15, kasus berakhir |
 | Aman | Buka | `OPENED_SAFE` | 0 |
-| Malware | Hapus | `QUARANTINED_CORRECT` | 0 |
+| Jebakan | Hapus | `QUARANTINED_CORRECT` | 0 |
 | Aman | Hapus | `FALSE_ALARM` | −5 |
 
-Jenis ending yang ditampilkan: **buruk** jika ada malware dibuka, **peringatan** jika tidak ada malware dibuka tetapi ada file aman terhapus, **baik** jika semua keputusan benar.
+Flowchart satu keputusan file:
 
-### 9.4 Hint, skor, dan pindah kasus
+```mermaid
+flowchart TD
+    A([Pemain memilih Buka atau Hapus]) --> B{Sudah diputuskan sebelumnya?}
+    B -- Ya --> X[Ditolak, keputusan terkunci]
+    B -- Tidak --> C{Sudah diperiksa?}
+    C -- Tidak --> D[Catat sebagai menebak]
+    D --> E{File jebakan?}
+    C -- Ya --> E
+    E -- Ya --> F{Dibuka?}
+    F -- Ya --> G[Skor −15, kasus berakhir]
+    F -- Tidak --> H[Keputusan tepat, skor tetap]
+    E -- Tidak --> I{Dihapus?}
+    I -- Ya --> J[Skor −5]
+    I -- Tidak --> H
+```
+
+### 9.5 Jebakan mengakhiri kasus
+
+```text
+PROSEDUR adeganAkibat(f, nama_asli)          // dijalankan tanpa ditunggu
+    k.akibat <- {nama: nama_asli, pesan: []}
+    KUNCI semua aplikasi di perangkat (tombol aplikasi nonaktif)
+    TAMPILKAN banner "<nama_asli> sudah dijalankan"
+    UNTUK SETIAP pesan DALAM w.akibat.pesan:  // orang lain ikut kena
+        TUNGGU sebentar
+        JIKA kasus sudah ditinggalkan MAKA KELUAR
+        TAMPILKAN pesan
+    AKHIR UNTUK
+AKHIR PROSEDUR
+```
+
+Di server, kasus itu masuk `skenario_terputus`. Pemeriksaan, keputusan, petunjuk, dan laporan lain untuk kasus itu ditolak (409). File yang belum diputuskan dihitung **tidak sempat diputuskan** (`interrupted`), bukan belum diputuskan. Respons `/decide` langsung membawa `scenario_done: BENAR` dan pembahasan lengkap. Tombol keluar tetap aktif dan langsung jalan tanpa dialog.
+
+### 9.6 Laporkan file
+
+```text
+PROSEDUR lapor(idFile)                       // Kantor: "Laporkan ke IT"
+    JIKA f sudah diputuskan ATAU sudah dilaporkan MAKA KELUAR
+    KIRIM POST /api/session/<sid>/report {file_id}
+    f.dilaporkan <- BENAR ; f.inspected <- BENAR
+    TAMPILKAN balasan IT
+    // file tetap harus diputuskan; laporan tidak mengubah skor
+AKHIR PROSEDUR
+
+
+PROSEDUR blokir()                            // Halte: "Blokir & laporkan" pada nomor tak dikenal
+    JIKA kontak ini pengirim file DAN file belum diputuskan MAKA
+        KIRIM POST /api/session/<sid>/report {file_id}
+        putuskan(file, "delete")             // file ikut dihapus dari chat
+    AKHIR JIKA
+    TANDAI kontak diblokir
+AKHIR PROSEDUR
+```
+
+Di Kamar, tombol "Langganan" menghapus installer dari luar situs resmi (`/decide delete`) tanpa laporan.
+
+### 9.7 Keluar dan kartu penutup kasus
+
+Ketiga workspace memakai pola yang sama (`keRuangRapat()`, `masukinHp()`, `tutupLaptop()`):
+
+```text
+PROSEDUR keluar()
+    belum <- file di kasus ini yang f.status masih kosong
+    JIKA belum tidak kosong DAN k.akibat kosong MAKA   // tidak kena jebakan
+        ya <- tanyaDialog("Masih ada ... yang belum kamu putuskan",
+                          "Kalau keluar sekarang, skormu nggak masuk papan peringkat.")
+        JIKA BUKAN ya MAKA KELUAR
+    AKHIR JIKA
+
+    hasilKeluar <- KIRIM POST /api/session/<sid>/leave {scenario_id}
+    JIKA gagal MAKA KELUAR
+    k.selesai <- BENAR ; batalkan pesan atau animasi yang tertunda
+    UNTUK SETIAP f DALAM belum: f.status <- "BELUM_DIPUTUSKAN"   // nextScenario() mengecek f.status
+    TAMPILKAN adegan keluar (ruang rapat / bus datang / lampu dimatikan)
+    penutup(hasilKeluar)
+AKHIR PROSEDUR
+
+
+PROSEDUR penutup(hasilKeluar)
+    // pembahasan dari /decide dipakai dulu; kalau belum ada, ambil dari /leave
+    a <- k.akhir, atau hasilKeluar jika berisi lesson_title
+    jumlahBelum <- hasilKeluar.undecided_files
+    bahaya <- ada file berstatus "INFECTED"
+
+    JIKA bahaya MAKA
+        judul <- w.penutup.bahaya ; teks <- a.ending
+    SELAIN JIKA a ada MAKA
+        judul <- a.lesson_title ; teks <- a.lesson_body
+        JIKA jumlahBelum > 0 MAKA
+            catatan <- w.penutup.awal + jumlahBelum + w.penutup.belum
+        AKHIR JIKA
+    SELAIN ITU
+        judul <- w.penutup.awal ; teks <- jumlahBelum + w.penutup.belum
+    AKHIR JIKA
+
+    tampilkanPenutupHari(judul, teks, catatan, bahaya,
+                         signs: a.signs atau hasilKeluar.signs,
+                         berita: a.real_case, filemate: a.filemate)
+AKHIR PROSEDUR
+
+
+PROSEDUR tampilkanPenutupHari(...)           // game.js
+    TAMPILKAN judul, teks, catatan
+    TAMPILKAN "Tanda yang kamu cek": sumber, jenis file, kode file
+        (Sudah / Sebagian / Terlewat / Tidak berlaku, "dicek di X dari Y file")
+    JIKA filemate ada MAKA TAMPILKAN kotak "Hasil cek FileMate" (bagian 4.2)
+    JIKA berita.url diawali "https://" MAKA TAMPILKAN kartu "Ini pernah terjadi"
+    TOMBOL "Lanjut ke sore / malam" atau "Lihat hasil" -> nextScenario()
+AKHIR PROSEDUR
+```
+
+Semua teks dari data lewat `escapeHTML()` sebelum ditampilkan.
+
+### 9.8 Petunjuk, skor, dan pindah kasus
 
 ```text
 PROSEDUR showHint()
     c <- kasus aktif
-    JIKA hint kasus ini belum pernah diminta MAKA
+    JIKA petunjuk kasus ini belum pernah diminta MAKA
         respons <- KIRIM POST /api/session/<sid>/hint {scenario_id: c.id}
         c.hint  <- {author: respons.hint_author, text: respons.hint_text}
-        setScore(respons.current_score)    // penalti -5 dihitung server, 1x per kasus
+        setScore(respons.current_score)    // −5 dihitung server, 1x per kasus
     AKHIR JIKA
-    TAMPILKAN pesan hint dari c.hint.author
+    TAMPILKAN petunjuk dari c.hint.author
 AKHIR PROSEDUR
 
 PROSEDUR setScore(nilai)
-    currentScore <- nilai                  // selalu dari server
-    TAMPILKAN currentScore di indikator skor
+    currentScore <- MAKS(0, nilai)         // selalu dari server
+    TAMPILKAN "Skor " + currentScore
 AKHIR PROSEDUR
 
 PROSEDUR nextScenario()
-    JIKA masih ada file di kasus aktif yang belum diputuskan MAKA
-        TAMPILKAN "Selesaikan keputusan seluruh file sebelum lanjut!"
-        KELUAR
+    JIKA ada file di kasus aktif yang f.status kosong MAKA
+        TAMPILKAN "Masih ada file yang belum diputuskan" ; KELUAR
+        // dalam alur normal tidak terjadi: keluar() sudah mengisi semua status
     AKHIR JIKA
 
     JIKA activeStage < 3 MAKA
-        switchScenario(activeStage + 1)
+        transisiHari(lalu: switchScenario(activeStage + 1))
     SELAIN ITU
-        KIRIM POST /api/session/<sid>/finish     // server menghitung skor akhir
+        KIRIM POST /api/session/<sid>/finish     // server menghitung hasil akhir
+        sessionFinished <- BENAR
+        TAMPILKAN "Hari selesai" sebentar
         ARAHKAN ke result.html
     AKHIR JIKA
 AKHIR PROSEDUR
@@ -533,52 +894,68 @@ Jika server menjawab "sesi tidak ditemukan" (lebih dari 1 jam, atau server dinya
 
 ---
 
-## 10. Halaman evaluasi akhir (result.js)
+## 10. Halaman hasil (result.js)
 
 Sumber: [tampilan/js/result.js](../tampilan/js/result.js)
 
 ```text
 PROSEDUR initResultPage()
     sid <- BACA localStorage "filemate_session_id"
-    JIKA sid kosong MAKA
-        TAMPILKAN "Belum ada hasil simulasi" ; KELUAR
-    AKHIR JIKA
+    JIKA sid kosong MAKA TAMPILKAN "Belum ada hasil simulasi" ; KELUAR
 
-    r <- KIRIM GET /api/session/<sid>/result         // dihitung server saat /finish
+    r <- KIRIM GET /api/session/<sid>/result      // dihitung server saat /finish
     JIKA gagal MAKA
-        TAMPILKAN "Hasil tidak ditemukan atau kedaluwarsa, silakan main lagi" ; KELUAR
+        TAMPILKAN pesan sesuai penyebab (404 kedaluwarsa, server mati, JSON rusak) ; KELUAR
     AKHIR JIKA
 
-    TAMPILKAN r.score + " / 100", r.risk_category (berwarna), dan r.time
-
-    // Diagnosis: kelemahan yang paling utama ditampilkan
-    JIKA r.mistakes.SPOOFING > 0 MAKA
-        diagnosis <- "Masih rentan terkecoh penyamaran ekstensi ganda / header program."
-    SELAIN JIKA r.mistakes.HASH > 0 MAKA
-        diagnosis <- "Kurang teliti mencocokkan SHA-256 dengan checksum resmi."
-    SELAIN JIKA r.mistakes.FATIGUE > 0 MAKA
-        diagnosis <- "Ketelitian menurun saat memeriksa banyak file (Awareness Fatigue)."
+    TAMPILKAN r.score + " / 100" dan waktu bermain
+    belum <- r.undecided_files
+    JIKA belum > 0 MAKA
+        label <- "Belum selesai" (warna netral)
+        TAMPILKAN "Simulasinya belum selesai karena <belum> file belum kamu putuskan.
+                   Skormu dihitung dari keputusan yang sudah kamu ambil."
     SELAIN ITU
-        diagnosis <- "Luar biasa! Selalu memeriksa ekstensi, magic bytes, dan SHA-256."
+        label <- "Kebiasaan amanmu: " + LABEL_KEBIASAAN_AMAN[r.risk_category]   // Baik / Perlu latihan / Rawan
     AKHIR JIKA
-    TAMPILKAN diagnosis
 
-    UNTUK SETIAP h DALAM r.history:
-        TAMPILKAN "Kasus h.stage: h.file — h.note" (hijau jika benar, merah jika salah)
-    AKHIR UNTUK
+    JIKA r.weakest_rule dan tanda tiap kasus tersedia MAKA
+        lemah <- kebiasaan untuk r.weakest_rule, atau "Periksa dulu sebelum memutuskan"
+                 jika ada keputusan IMPULSIVE
+        JIKA lemah ada MAKA TAMPILKAN "Kebiasaan yang perlu dilatih" + lemah + tautan Panduan
+        SELAIN ITU TAMPILKAN "Kebiasaan yang perlu dipertahankan"
+        TAMPILKAN tabel tanda: tiap kasus × (sumber, jenis file, kode file)
+        UNTUK SETIAP kasus: TAMPILKAN hitunganKasus(kasus) dan daftar keputusan dari r.history
+    AKHIR JIKA
 
     JIKA r.saved MAKA
-        TAMPILKAN "Skor telah tercatat di Papan Peringkat"
+        TAMPILKAN "Tercatat sebagai <kode peserta>"
+    SELAIN JIKA belum > 0 MAKA
+        // server pasti menolak, jadi /save tidak dipanggil
+        TAMPILKAN "Skor ini tidak masuk papan peringkat karena <belum> file belum kamu putuskan."
     SELAIN ITU
         saveScoreToLeaderboard()
     AKHIR JIKA
 AKHIR PROSEDUR
 
 
+FUNGSI hitunganKasus(s) -> teks
+    bagian <- [s.counts.deleted + " dihapus", s.counts.opened + " dibuka"]
+    terputus <- s.interrupted_files
+    JIKA terputus > 0 MAKA TAMBAHKAN terputus + " nggak sempat diputuskan"
+    JIKA s.undecided_files > 0 MAKA
+        TAMBAHKAN s.undecided_files + " belum diputuskan"
+                  (+ ", M di antaranya sudah dilaporkan" jika counts.reported > 0)
+    SELAIN JIKA counts.reported > 0 MAKA TAMBAHKAN counts.reported + " dilaporkan"
+    SELAIN JIKA terputus = 0 MAKA TAMBAHKAN "0 belum diputuskan"
+    AKHIR JIKA
+    KEMBALIKAN GABUNG bagian dengan " · "
+AKHIR FUNGSI
+
+
 PROSEDUR saveScoreToLeaderboard()
     respons <- KIRIM POST /api/session/<sid>/save {username: nama dari localStorage}
     JIKA berhasil ATAU kode 409 (sudah tersimpan) MAKA
-        TAMPILKAN "Skor Agen <nama tersensor> telah tercatat"
+        TAMPILKAN "Tercatat sebagai <kode peserta>"
     SELAIN ITU
         TAMPILKAN pesan error dari server (mis. batas kiriman per IP)
     AKHIR JIKA
@@ -586,15 +963,15 @@ AKHIR PROSEDUR
 
 
 PROSEDUR submitUserFeedback()
-    pesan <- isi textarea, buang < dan >
-    JIKA pesan kosong MAKA ARAHKAN ke index.html ; KELUAR
+    pesan <- isi textarea (maksimal 300 karakter), buang < dan >
+    JIKA pesan kosong MAKA KELUAR             // tombol Kirim juga nonaktif
 
     respons <- KIRIM POST /api/session/<sid>/feedback {message: pesan}
     // inisial & skor TIDAK dikirim browser: server mengambilnya dari sesi
-    JIKA berhasil MAKA
-        ARAHKAN ke index.html
+    JIKA berhasil ATAU kode 409 MAKA
+        TANDAI "Masukan terkirim", tutup modal
     SELAIN ITU
-        TAMPILKAN pesan error, form tetap terbuka agar pesan tidak hilang
+        TAMPILKAN pesan error, modal tetap terbuka agar pesan tidak hilang
     AKHIR JIKA
 AKHIR PROSEDUR
 ```
@@ -603,126 +980,204 @@ AKHIR PROSEDUR
 
 ## 11. Sesi simulasi di server
 
-Sumber: [backend/app/simulation/service.py](../backend/app/simulation/service.py)
+Sumber: [backend/app/simulation/service.py](../backend/app/simulation/service.py), [backend/app/simulation/routes.py](../backend/app/simulation/routes.py)
 
-Bagian ini dipanggil oleh game.js (bagian 9) dan result.js (bagian 10). Kunci jawaban dan skor hanya ada di server, sehingga tidak bisa dicontek atau diubah lewat DevTools.
+Bagian ini dipanggil oleh game.js dan workspace (bagian 9) serta result.js (bagian 10). Kunci jawaban dan skor hanya ada di server, sehingga tidak bisa dicontek atau diubah lewat DevTools. Semua state sesi disimpan di memori, jadi server memakai satu worker.
 
 ```text
-FUNGSI hasil_keputusan(is_malware, aksi) -> teks
+FUNGSI _hasil_keputusan(is_malware, aksi) -> teks
     JIKA is_malware DAN aksi = "open"         MAKA KEMBALIKAN "malware_opened"
     JIKA BUKAN is_malware DAN aksi = "delete" MAKA KEMBALIKAN "false_alarm"
     KEMBALIKAN "safe"
 AKHIR FUNGSI
 
 
-FUNGSI mulai_sesi() -> kamus
+PROSEDUR _pastikan_skenario_aktif(data, scenario_id)
+    JIKA scenario_id ∈ data.skenario_ditinggalkan ATAU ∈ data.skenario_terputus MAKA
+        LEMPAR Error("Skenario ini sudah ditinggalkan.", 409)
+    AKHIR JIKA
+AKHIR PROSEDUR
+
+
+FUNGSI mulai_sesi(username) -> kamus
     skenario <- pilih_skenario()                 // bagian 3
     sid      <- TOKEN_ACAK(16)
 
     KUNCI sesi
-        HAPUS sesi yang umurnya > 1 jam
-        JIKA jumlah sesi aktif >= 500 MAKA
-            LEMPAR Error("Server sedang penuh", 503)
-        AKHIR JIKA
-        _sesi[sid] <- {mulai: WAKTU_SEKARANG, skenario, urutan,
-                       file: kunci jawaban tiap file, keputusan: {},
-                       urutan_keputusan: [], diperiksa: himpunan kosong,
-                       impulsif: 0, hint: himpunan kosong}
+        HAPUS sesi dan hasil yang umurnya > 1 jam
+        JIKA jumlah sesi aktif >= 500 MAKA LEMPAR Error("Server sedang penuh", 503)
+        kode <- "peserta-" + nomor_kosong_terkecil(...)   // bagian 6; penuh -> 409
+        _sesi[sid] <- {nama: sensor_nama(username), kode_peserta: kode,
+                       mulai: WAKTU_SEKARANG, skenario, urutan,
+                       file: kunci jawaban tiap file,
+                       keputusan: {}, urutan_keputusan: [],
+                       diperiksa: {}, aturan_dicek: {}, laporan: {},
+                       skenario_ditinggalkan: {}, skenario_terputus: {},
+                       impulsif: 0, hint: {}}
     AKHIR KUNCI
 
-    KEMBALIKAN {session_id: sid, current_score: 100,
+    KEMBALIKAN {session_id: sid, participant_code: kode, current_score: 100,
                 scenarios: versi_publik(setiap skenario)}
 AKHIR FUNGSI
 
 
-FUNGSI periksa(sid, file_id, alat) -> kamus      // alat ∈ {"xray", "hash"}
-    JIKA alat ∉ {"xray", "hash"} MAKA LEMPAR Error("Alat tidak valid", 400)
+FUNGSI periksa(sid, file_id, alat) -> kamus      // alat ∈ {xray, hash, properti, sumber}
+    ATURAN_ALAT <- {sumber: "sumber", properti: "jenis", xray: "jenis", hash: "checksum"}
     KUNCI sesi
-        data <- _sesi[sid]          (LEMPAR Error 404 jika tidak ada)
-        info <- data.file[file_id]  (LEMPAR Error 404 jika tidak ada)
-        TAMBAHKAN file_id ke data.diperiksa      // dicatat server, bukan kata browser
+        data <- _sesi[sid]          (LEMPAR 404 jika tidak ada)
+        info <- data.file[file_id]  (LEMPAR 404 jika tidak ada)
+        _pastikan_skenario_aktif(data, info.scenario_id)
+        TAMBAHKAN file_id ke data.diperiksa
+        JIKA file belum diputuskan MAKA
+            TAMBAHKAN ATURAN_ALAT[alat] ke data.aturan_dicek[file_id]
+        AKHIR JIKA
     AKHIR KUNCI
 
-    hasil <- {file_id, tool: alat, inspected: BENAR}
-    JIKA alat = "xray" MAKA
-        // bukti forensik hanya untuk file YANG DIPERIKSA, bukan semua file di awal
-        TAMBAHKAN {is_threat: info.isMalware, payload_status: info.payloadStatus} ke hasil
-    AKHIR JIKA
-    KEMBALIKAN hasil
+    // bukti hanya untuk file YANG DIPERIKSA, tanpa vonis aman atau berbahaya
+    JIKA alat = "properti" MAKA KEMBALIKAN nama asli, jenis, ukuran, MIME, magic bytes, izin, SHA-256
+    JIKA alat = "hash"     MAKA KEMBALIKAN SHA-256 file
+    JIKA alat = "sumber"   MAKA KEMBALIKAN sumber file
+    JIKA alat = "xray"     MAKA KEMBALIKAN is_threat, payload_status   // alat lama
 AKHIR FUNGSI
 
 
-FUNGSI putuskan(sid, file_id, aksi) -> kamus
+FUNGSI tanya(sid, scenario_id, id_orang, pilihan) -> kamus
+    jawaban <- jawaban_orang(sken, id_orang, pilihan)   // scenario.py; tidak ada -> 404
+    _pastikan_skenario_aktif(data, scenario_id)
+    JIKA jawaban.checked_file ada MAKA catat aturan "sumber" untuk file itu
+    KEMBALIKAN {question, replies, checked_file, sent_file}
+    // sent_file: di kasus chat, Rina mengirim undangan asli setelah ditanya
+AKHIR FUNGSI
+
+
+FUNGSI coba_buka(sid, file_id) -> kamus           // POST /preview
+    _pastikan_skenario_aktif(...)
+    KEMBALIKAN {file_id, needs_install: realExt = ".apk"}   // bukan pemeriksaan, bukan keputusan
+AKHIR FUNGSI
+
+
+FUNGSI laporkan(sid, file_id) -> kamus            // POST /report
+    KUNCI sesi
+        JIKA file_id sudah dilaporkan MAKA KEMBALIKAN {reported: BENAR}
+        _pastikan_skenario_aktif(...)
+        JIKA file_id sudah diputuskan MAKA LEMPAR Error("File ini sudah diputuskan.", 409)
+        TAMBAHKAN file_id ke data.laporan
+        catat aturan "sumber" untuk file_id
+    AKHIR KUNCI
+    KEMBALIKAN {file_id, reported: BENAR, inspected: BENAR}
+AKHIR FUNGSI
+
+
+FUNGSI putuskan(sid, file_id, aksi) -> kamus     // POST /decide
     JIKA aksi ∉ {"open", "delete"} MAKA LEMPAR Error("Aksi tidak valid", 400)
 
     KUNCI sesi
-        data <- _sesi[sid]          (LEMPAR Error 404 jika tidak ada)
-        info <- data.file[file_id]  (LEMPAR Error 404 jika tidak ada)
-        JIKA file_id sudah ada di data.keputusan MAKA
-            LEMPAR Error("Keputusan sudah dikunci", 409)
-        AKHIR JIKA
+        data <- _sesi[sid] ; info <- data.file[file_id]     (404 jika tidak ada)
+        _pastikan_skenario_aktif(data, info.scenario_id)
+        JIKA file_id ∈ data.keputusan MAKA LEMPAR Error("Keputusan sudah dikunci", 409)
 
         data.keputusan[file_id] <- aksi
         TAMBAHKAN file_id ke data.urutan_keputusan
         JIKA file_id ∉ data.diperiksa MAKA data.impulsif <- data.impulsif + 1
 
-        sken    <- skenario milik file ini
-        selesai <- SEMUA file di sken sudah diputuskan
-        skor    <- skor_saat_ini(data)
+        JIKA aksi = "open" DAN info.isMalware MAKA
+            TAMBAHKAN info.scenario_id ke data.skenario_terputus    // jebakan mengakhiri kasus
+        AKHIR JIKA
+        selesai <- kasus terputus ATAU semua file di kasus sudah diputuskan
+        skor    <- skor_saat_ini(data)          // nilai() dari keputusan sejauh ini
+        JIKA selesai MAKA
+            pembahasan <- _pembahasan_skenario + signs + real_case + filemate
+        AKHIR JIKA
     AKHIR KUNCI
 
-    hasil <- {file_id, action: aksi, correct: (aksi = "delete") = info.isMalware,
-              outcome: hasil_keputusan(info.isMalware, aksi),
+    hasil <- {file_id, action, correct, is_malware, outcome: _hasil_keputusan(...),
               payload_status, current_score: skor, scenario_done: selesai}
-    JIKA selesai MAKA
-        TAMBAHKAN ending (good/bad) dan pembahasan kasus ke hasil
-    AKHIR JIKA
+    JIKA aksi = "open" MAKA hasil.real_name <- nama asli file
+    JIKA ada teks setelahKeputusan untuk file ini MAKA hasil.after_decision <- teks itu
+    JIKA selesai MAKA TAMBAHKAN pembahasan ke hasil
     KEMBALIKAN hasil
+AKHIR FUNGSI
+
+
+FUNGSI tinggalkan_skenario(sid, scenario_id) -> kamus   // POST /leave
+    // sengaja tidak memanggil _pastikan_skenario_aktif: tetap bisa dipanggil setelah jebakan
+    KUNCI sesi
+        TAMBAHKAN scenario_id ke data.skenario_ditinggalkan
+        counts <- _hitung_status_file(data, sken)
+    AKHIR KUNCI
+    KEMBALIKAN {scenario_id, left: BENAR,
+                undecided_files: _jumlah_belum_diputuskan(data, sken),
+                interrupted_files: counts.interrupted,
+                signs, ending_type, ending, lesson_title, lesson_body, real_life_tip,
+                real_case, filemate}
+AKHIR FUNGSI
+
+
+FUNGSI _hitung_status_file(data, sken) -> kamus
+    counts <- {reported: 0, deleted: 0, opened: 0, interrupted: 0, undecided: 0}
+    UNTUK SETIAP f DALAM sken.files:            // setiap file masuk tepat satu status
+        JIKA keputusan f = "delete"                MAKA counts.deleted++
+        SELAIN JIKA keputusan f = "open"           MAKA counts.opened++
+        SELAIN JIKA f ∈ data.laporan               MAKA counts.reported++
+        SELAIN JIKA sken ∈ data.skenario_terputus  MAKA counts.interrupted++
+        SELAIN ITU                                 counts.undecided++
+    AKHIR UNTUK
+    KEMBALIKAN counts
+AKHIR FUNGSI
+
+FUNGSI _jumlah_belum_diputuskan(data, sken) -> bilangan
+    JIKA sken ∈ data.skenario_terputus MAKA KEMBALIKAN 0
+    KEMBALIKAN banyak file di sken yang belum ada di data.keputusan   // termasuk yang dilaporkan
+AKHIR FUNGSI
+
+
+FUNGSI _temuan_skenario(data, sken) -> (temuan, terlewat)
+    signs <- {sumber, jenis, checksum}: {found: 0, total: 0}
+    UNTUK SETIAP f DALAM sken.files:
+        risiko <- nilai_risiko_file(f)                    // bagian 4.2
+        JIKA kasus terputus DAN f belum diputuskan MAKA LANJUTKAN
+        UNTUK SETIAP aturan DALAM risiko.aturan yang status "cocok", kecuali konteks:
+            signs[aturan].total++
+            JIKA aturan ∈ data.aturan_dicek[f] MAKA signs[aturan].found++
+            SELAIN ITU TAMBAHKAN aturan ke terlewat
+        AKHIR UNTUK
+    AKHIR UNTUK
+    KEMBALIKAN ({files_total, high_risk_files, signs}, terlewat)
 AKHIR FUNGSI
 
 
 FUNGSI minta_hint(sid, scenario_id) -> kamus
     KUNCI sesi
-        data <- _sesi[sid]
+        _pastikan_skenario_aktif(data, scenario_id)
         TAMBAHKAN scenario_id ke data.hint      // himpunan: penalti 1x per kasus
         skor <- skor_saat_ini(data)
     AKHIR KUNCI
-    KEMBALIKAN {hint_author, hint_text, hints_used: panjang(data.hint), current_score: skor}
+    KEMBALIKAN {hint_author, hint_text, hints_used, current_score: skor}
 AKHIR FUNGSI
 
 
-FUNGSI selesaikan(sid) -> kamus
+FUNGSI selesaikan(sid) -> kamus                 // POST /finish
     KUNCI sesi
-        data <- _sesi[sid]
-        HAPUS _sesi[sid]                        // sesi tidak bisa dimainkan lagi
+        data <- _sesi[sid] ; HAPUS _sesi[sid]   // sesi tidak bisa dimainkan lagi
     AKHIR KUNCI
 
-    malware_dibuka, salah_hapus <- 0, 0
-    kesalahan <- {SPOOFING: 0, HASH: 0, FATIGUE: 0, IMPULSIVE: data.impulsif}
-
     UNTUK SETIAP sken DALAM data.urutan:
-        salah <- 0
-        UNTUK SETIAP f DALAM sken.files:
-            JIKA f.id tidak ada di data.keputusan MAKA
-                LANJUTKAN                       // belum diputuskan: netral, bukan "open"
-            AKHIR JIKA
-            aksi    <- data.keputusan[f.id]
-            outcome <- hasil_keputusan(f.isMalware, aksi)
-            JIKA outcome = "malware_opened" MAKA
-                malware_dibuka <- malware_dibuka + 1 ; salah <- salah + 1
-            SELAIN JIKA outcome = "false_alarm" MAKA
-                salah_hapus <- salah_hapus + 1 ; salah <- salah + 1
-            AKHIR JIKA
-        AKHIR UNTUK
-        kesalahan[sken.type] <- kesalahan[sken.type] + salah
+        hitung jebakan dibuka dan file aman dihapus    // file tanpa keputusan: netral
+        kesalahan[sken.type] <- banyak keputusan salah di kasus ini
+        (temuan, terlewat) <- _temuan_skenario(data, sken)
+        ringkasan += {scenario_id, type, title, mistakes, counts,
+                      undecided_files, interrupted_files, signs, pembahasan, filemate}
     AKHIR UNTUK
 
-    (skor, kategori) <- nilai(malware_dibuka, salah_hapus, panjang(data.hint))
-    durasi <- WAKTU_SEKARANG - data.mulai
-    hasil  <- {score: skor, risk_category: kategori, time: FORMAT "MM:SS"(durasi),
-               malware_opened, false_alarm, hints_used, mistakes: kesalahan,
-               history, scenarios}
-
+    (skor, kategori) <- nilai(jebakan_dibuka, salah_hapus, panjang(data.hint))
+    hasil <- {score, risk_category, time "MM:SS", seconds,
+              malware_opened, false_alarm,
+              undecided_files: JUMLAH per kasus, interrupted_files: JUMLAH per kasus,
+              counts, hints_used,
+              mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE: data.impulsif},
+              history, scenarios: ringkasan,
+              weakest_rule: aturan paling sering terlewat (seri -> bobot terbesar),
+              participant_code}
     SIMPAN hasil di _hasil[sid] dengan nama = KOSONG, feedback = SALAH
     KEMBALIKAN hasil
 AKHIR FUNGSI
@@ -730,91 +1185,169 @@ AKHIR FUNGSI
 
 FUNGSI simpan_hasil(sid, username) -> kamus
     KUNCI sesi
-        data <- _hasil[sid]
+        data <- _hasil[sid]                                     (404 jika tidak ada)
         JIKA data.nama sudah terisi MAKA
-            LEMPAR Error("Skor sesi ini sudah disimpan", 409)   // cegah simpan ganda
+            LEMPAR Error("Skor sesi ini sudah disimpan", 409)  // cegah simpan ganda
+        AKHIR JIKA
+        JIKA data.hasil.undecided_files > 0 MAKA
+            LEMPAR Error("Masih ada file yang belum kamu putuskan, ...", 400)
         AKHIR JIKA
         data.nama <- sensor_nama(username)
     AKHIR KUNCI
-    KEMBALIKAN {masked_name: data.nama, score, time, risk_category}
+    KEMBALIKAN {participant_code, masked_name: data.nama, score, time,
+                risk_category: kategori_risiko(score)}
 AKHIR FUNGSI
 
 // Rute POST /api/session/<sid>/save (simulation/routes.py):
 //     ambil_hasil(sid)                    // sesi tidak ada -> 404
 //     cek_batas_kiriman("skor")           // bagian 14 (anti-spam)
 //     hasil <- simpan_hasil(sid, username)
-//     simpan_skor(hasil.masked_name, hasil.score, hasil.time, hasil.risk_category)   // bagian 6
+//     simpan_skor(hasil.masked_name, hasil.score, hasil.time, hasil.risk_category,
+//                 kode_peserta = hasil.participant_code)                       // bagian 6
 //
+// Rute POST /api/session/<sid>/cancel: pemain keluar sebelum selesai -> sesi dan
+//     nomor pesertanya dihapus, nomor itu dipakai peserta berikutnya.
 // Rute POST /api/session/<sid>/feedback: lihat feedback_sesi() di bagian 7.
 ```
 
 ---
 
-## 12. Pemeriksa file lokal (inspector.js)
+## 12. Pemeriksa file 3 tahap (inspector.js)
 
-Sumber: [tampilan/js/inspector.js](../tampilan/js/inspector.js)
+Sumber: [tampilan/js/inspector.js](../tampilan/js/inspector.js), `cekLanjut()` di [tampilan/js/api.js](../tampilan/js/api.js), [backend/app/virustotal/routes.py](../backend/app/virustotal/routes.py). Tampilannya ada di tab "Cek file" pada [page/index.html](../page/index.html).
 
-Semua pemeriksaan berjalan di browser. Isi file tidak diunggah ke server.
+| Tahap | Tempat berjalan | Yang dikirim | Hasil |
+|-------|-----------------|--------------|-------|
+| 1 · Lokal | Browser | Tidak ada | Fakta file dan skor risiko (bobot bagian 4.2) |
+| 2 · Reputasi | Server → VirusTotal | Kode SHA-256 saja | Terdeteksi atau belum |
+| 3 · Pindai mendalam | Server | Bagian berisiko saja (program, makro), setelah pemain setuju | Terdeteksi atau tidak |
+
+### 12.1 Tahap 1: analisis lokal
 
 ```text
 PROSEDUR handleLiveFile(file)
-    TAMPILKAN ukuran file (KB atau MB)
-
-    // 1. Baca magic bytes (8 byte pertama)
-    b <- 8 byte pertama file
-    tanda_tangan <- "Dokumen Teks / Data Umum"
-    JIKA b diawali 4D 5A          MAKA tanda_tangan <- "Program Windows (MZ)";  isMZ  <- BENAR
-    SELAIN JIKA b diawali 7F 45 4C 46 MAKA tanda_tangan <- "Program Linux (ELF)"; isELF <- BENAR
-    SELAIN JIKA b diawali FF D8 FF    MAKA tanda_tangan <- "Gambar JPEG"
-    SELAIN JIKA b diawali 89 50 4E 47 MAKA tanda_tangan <- "Gambar PNG"
-    SELAIN JIKA b diawali 25 50 44 46 MAKA tanda_tangan <- "Dokumen PDF"
-    SELAIN JIKA b diawali 50 4B 03 04 MAKA tanda_tangan <- "Arsip ZIP / Office"
-    ... (GIF, RAR, MP4, MKV, MP3)
-    AKHIR JIKA
-
-    // 2. Periksa ekstensi
-    bagian       <- PISAH nama file berdasarkan "."
-    ext_akhir    <- bagian terakhir (huruf kecil)
-    ext_kedua    <- bagian kedua dari akhir (jika ada)
-    EXT_PROGRAM  <- [exe, msi, bat, vbs, scr, sh, cmd, ps1, com, pif]
-    EXT_UMPAN    <- [pdf, doc, docx, xls, xlsx, ppt, pptx, txt, jpg, png, mp4, zip, ...]
-
-    is_ext_program  <- ext_akhir ∈ EXT_PROGRAM
-    ekstensi_ganda  <- panjang(bagian) > 2 DAN is_ext_program DAN ext_kedua ∈ EXT_UMPAN
-    program_tersembunyi <- (isMZ ATAU isELF) DAN BUKAN is_ext_program
-
-    // 3. Tentukan status
-    JIKA ekstensi_ganda ATAU program_tersembunyi MAKA
-        status <- "BAHAYA"       // file menyamar, jangan dibuka
-    SELAIN JIKA is_ext_program ATAU isMZ ATAU isELF MAKA
-        status <- "PERHATIAN"    // installer jujur, pastikan dari situs resmi
+    JIKA file kosong (0 byte) ATAU gagal dibaca MAKA TAMPILKAN kendala ; KELUAR
+    a <- analisisFile(file)
+    TAMPILKAN nama, ukuran, jenis asli, dan pertanyaan langkah 2
+    JALANKAN TANPA MENUNGGU analyzer tambahan (PE, tanda tangan digital, metadata,
+                                               format lanjutan, indikator statis)
+    JIKA ukuran file <= 200 MB MAKA
+        c.sha <- SHA256(seluruh isi file)     // crypto.subtle, tidak diunggah
     SELAIN ITU
-        status <- "AMAN"         // isi cocok dengan ekstensi
+        TAMPILKAN "Terlalu besar untuk dihitung di browser"
     AKHIR JIKA
-    TAMPILKAN status dan penjelasannya
-
-    // 4. Hitung sidik jari SHA-256
-    hash_file <- SHA256(seluruh isi file) dalam heksadesimal
-    TAMPILKAN hash_file
-    ATUR tautan VirusTotal ke "https://www.virustotal.com/gui/search/" + hash_file
-
-    JIKA kolom hash resmi sudah diisi MAKA checkManualHashMatch()
 AKHIR PROSEDUR
 
 
-PROSEDUR checkManualHashMatch()
-    hash_resmi <- HURUF_KECIL(POTONG(input pengguna))
-    JIKA hash_resmi kosong MAKA KOSONGKAN hasil ; KELUAR
-    JIKA hash_resmi bukan 64 digit heksadesimal MAKA TAMPILKAN "Format tidak valid" ; KELUAR
-    JIKA belum ada file dipindai MAKA TAMPILKAN "Pilih berkas dulu" ; KELUAR
-
-    JIKA hash_resmi = hash_file MAKA
-        TAMPILKAN "COCOK — sidik jari sama dengan kode yang dimasukkan"
-    SELAIN ITU
-        TAMPILKAN "TIDAK COCOK — file kemungkinan rusak, dimodifikasi, atau kode keliru"
+FUNGSI analisisFile(file) -> analisis
+    b <- 8 byte pertama file                  // magic bytes
+    JIKA b diawali 4D 5A              MAKA program Windows (EXE/MSI)
+    SELAIN JIKA b diawali 7F 45 4C 46 MAKA program Linux (ELF)
+    SELAIN JIKA b diawali 25 50 44 46 MAKA PDF -> cari perintah /JavaScript atau /Launch
+    SELAIN JIKA b diawali D0 CF 11 E0 MAKA Office format lama (atau MSI)
+    SELAIN JIKA b diawali 50 4B 03 04 MAKA baca daftar isi ZIP:
+        ada AndroidManifest.xml + .dex -> aplikasi Android (APK)
+        ada [Content_Types].xml        -> dokumen Office, bermakro jika ada vbaProject.bin
+        ada program atau skrip di dalam -> arsip berisi program
+        selain itu                      -> arsip biasa
+    SELAIN JIKA RAR, 7z, JPEG, PNG, GIF, MP4, MKV, MP3, atau diawali #! MAKA jenis itu
+    SELAIN ITU "Belum dikenali dari isinya"
     AKHIR JIKA
+
+    a.nama <- cekNama(file.name)    // karakter pembalik arah, akhiran ganda (.pdf.exe),
+                                    // spasi panjang sebelum akhiran, akhiran titik/spasi
+    a.bahayaKode <- jenis ∈ {program, skrip, arsip berisi program, dokumen bermakro}
+    a.bagian <- bagian yang boleh dipindai di tahap 3 (program itu sendiri,
+                program di dalam arsip, atau kode makro), atau KOSONG
+    KEMBALIKAN a
+AKHIR FUNGSI
+
+
+PROSEDUR lihatHasilFile()                    // setelah pemain menjawab langkah 2
+    jawaban <- {dugaan: "Kamu kira file ini apa?", asal: "Dapat dari mana?",
+                desakan: daftar desakan, sha: kode resmi yang ditempel (boleh kosong)}
+    c.tahap1 <- nilaiRisikoFile(jawaban, a, c.sha)
+    TAMPILKAN level, meter risiko, temuan dalam bahasa awam, langkah aman,
+              dan "Skor teknis X dari 11" di Detail teknis
+AKHIR PROSEDUR
+
+
+FUNGSI nilaiRisikoFile(f) -> {skor, level, tanda}
+    // bobot sama dengan server (bagian 4.2); status: bahaya / aman / belum
+    sumber   <- belum   jika asal belum dipilih
+                aman    jika asal = "Situs resmi pembuatnya"
+                bahaya  selain itu
+    jenis    <- belum   jika isi tidak dikenali atau dugaan "Nggak tahu"
+                aman    jika jenis isi cocok dengan dugaan
+                bahaya  selain itu
+    checksum <- aman    jika tahap 2 menyebut file dikenal resmi
+                belum   jika kode resmi kosong, bukan 64 digit heksadesimal,
+                        atau SHA file tidak bisa dihitung
+                aman    jika SHA file = kode resmi
+                bahaya  selain itu
+    konteks  <- bahaya  jika ada desakan selain "Nggak ada", SELAIN ITU aman
+
+    skor <- JUMLAH bobot tanda yang berstatus bahaya
+    level <- tinggi jika skor >= 4, sedang jika skor >= 2, rendah selain itu
+    KEMBALIKAN {skor, level, tanda}
+AKHIR FUNGSI
+
+
+FUNGSI gabungKategori(c) -> level
+    JIKA tahap 3 terdeteksi MAKA KEMBALIKAN "tinggi"   // terdeteksi antivirus
+    JIKA tahap 2 terdeteksi MAKA KEMBALIKAN "tinggi"   // dikenal sebagai malware
+    KEMBALIKAN c.tahap1.level
+AKHIR FUNGSI
+```
+
+### 12.2 Tahap 2: cek reputasi
+
+```text
+PROSEDUR jalankanReputasiFile()              // pilihan pemain, tidak otomatis
+    jawab <- cekLanjut("reputasi-file", {sha256: c.sha})   // POST /api/cek/reputasi-file
+    JIKA gagal MAKA TAMPILKAN kendala ; KELUAR
+    c.reputasi <- jawab.data
+    hitung ulang tahap 1                     // dikenalResmi bisa mengubah status checksum
+AKHIR PROSEDUR
+
+
+// Server (virustotal/routes.py)
+FUNGSI reputasi_file(sha256) -> kamus
+    cek_batas_kiriman("virustotal", batas 4, jendela 60 detik)   // bagian 14
+    JIKA body bukan tepat {sha256} ATAU bukan 64 digit heksadesimal MAKA 400
+    hasil <- lookup_hash(sha256)             // hanya hash yang dikirim ke VirusTotal, ada cache
+    JIKA hasil "unavailable" MAKA 503 "Layanan reputasi belum tersedia."
+    JIKA hasil "not_found" MAKA KEMBALIKAN {terdeteksi: SALAH, "Hash belum ditemukan"}
+    terdeteksi <- jumlah mesin "malicious" >= 5
+    KEMBALIKAN {terdeteksi, dikenalResmi: SALAH, sumber: [hasil VirusTotal]}
+AKHIR FUNGSI
+```
+
+"Belum terdeteksi" selalu ditampilkan dengan catatan bahwa itu bukan jaminan aman.
+
+### 12.3 Tahap 3: pindai mendalam
+
+```text
+PROSEDUR bukaPersetujuan()
+    JIKA a.bagian kosong MAKA tahap 3 tidak ditawarkan    // PDF, gambar, dokumen tanpa makro
+    JIKA ukuran bagian > 20 MB MAKA TAMPILKAN "Tahap 3 nggak tersedia" ; KELUAR
+    TAMPILKAN "Yang dikirim" dan "Tetap di perangkatmu"
+    TOMBOL "Kirim dan pindai" aktif setelah kotak persetujuan dicentang
+AKHIR PROSEDUR
+
+PROSEDUR jalankanPindai()
+    bagian <- pisahkan program atau makro dari file (ZIP dibuka tanpa library)
+    JIKA gagal dipisah MAKA TAMPILKAN kendala ; KELUAR
+    jawab <- cekLanjut("pindai", {bagian})   // POST /api/cek/pindai
+    JIKA gagal MAKA TAMPILKAN kendala SELAIN ITU c.pindai <- jawab.data
 AKHIR PROSEDUR
 ```
+
+Rute `/api/cek/pindai` belum ada di backend saat dokumen ini ditulis, jadi tahap 3 selalu berakhir dengan pesan kendala.
+
+### 12.4 Cek link
+
+Pseudocode cek link menyusul setelah rumus skor link selesai.
 
 ---
 
@@ -868,7 +1401,7 @@ FUNGSI jalankan_sha256sum_linux(nama_file) -> kamus
         engine <- "Linux CLI (sha256sum)"
     SELAIN ITU
         hash   <- SHA256 dari isi file, dibaca per blok 8192 byte
-        engine <- "Python hashlib (fallback NON-Linux)"
+        engine <- "Python hashlib (fallback NON-Linux, hanya untuk pengembangan)"
     AKHIR JIKA
 
     KEMBALIKAN {file: nama, sha256: hash, engine}
@@ -910,12 +1443,18 @@ ditemukan dijawab `400`.
 
 Sumber: [backend/app/common/kiriman.py](../backend/app/common/kiriman.py)
 
-Skor tidak bisa dipalsukan karena dihitung server (bagian 11). Batas ini mencegah bot memainkan sesi berulang-ulang untuk membanjiri leaderboard atau feedback. Dipanggil oleh `POST /api/session/<sid>/save` (jenis `"skor"`) dan `POST /api/session/<sid>/feedback` (jenis `"feedback"`).
+Skor tidak bisa dipalsukan karena dihitung server (bagian 11). Batas ini mencegah bot memainkan sesi berulang-ulang untuk membanjiri leaderboard atau feedback, dan membatasi lookup VirusTotal.
+
+| Jenis | Dipanggil oleh | Batas bawaan |
+|-------|----------------|--------------|
+| `"skor"` | `POST /api/session/<sid>/save` | 5 kiriman per 600 detik |
+| `"feedback"` | `POST /api/session/<sid>/feedback` | 5 kiriman per 600 detik |
+| `"virustotal"` | `POST /api/virustotal/lookup`, `POST /api/cek/reputasi-file` | 4 permintaan per 60 detik |
 
 ```text
-PROSEDUR cek_batas_kiriman(jenis)          // jenis ∈ {"skor", "feedback"}
-    batas   <- SUBMIT_BATAS_PER_IP    (bawaan 5)
-    jendela <- SUBMIT_JENDELA_DETIK   (bawaan 600 detik)
+PROSEDUR cek_batas_kiriman(jenis, batas = KOSONG, jendela = KOSONG)
+    batas   <- batas,   atau SUBMIT_BATAS_PER_IP  (bawaan 5)
+    jendela <- jendela, atau SUBMIT_JENDELA_DETIK (bawaan 600 detik)
     kunci   <- (jenis, IP pengirim)
 
     KUNCI riwayat
@@ -927,10 +1466,11 @@ PROSEDUR cek_batas_kiriman(jenis)          // jenis ∈ {"skor", "feedback"}
             boleh <- SALAH
         AKHIR JIKA
         riwayat[kunci] <- jejak
+        JIKA jumlah kunci > 5000 MAKA buang jejak yang sudah kedaluwarsa
     AKHIR KUNCI
 
     JIKA BUKAN boleh MAKA
-        LEMPAR KirimanError("Terlalu banyak kiriman. Coba lagi nanti.", 429)
+        LEMPAR KirimanError("Terlalu banyak kiriman ... Coba lagi nanti.", 429)
     AKHIR JIKA
 AKHIR PROSEDUR
 ```
