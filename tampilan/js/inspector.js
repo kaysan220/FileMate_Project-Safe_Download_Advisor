@@ -1268,7 +1268,6 @@ function renderCekFile() {
                 <ul class="rincian-aturan">${rincian}</ul>
                 <p>Magic bytes ${e(a.hex || '-')} · jenis asli ${e(a.label)}${a.pdfSkrip.length ? ` · perintah PDF ${e(a.pdfSkrip.join(', '))}` : ''}</p>
                 ${isiZip}
-                <p>Aturan YARA di browser: belum aktif di versi ini.</p>
                 <div id="detailAnalyzerEvidence">${c.contoh
         ? '<p>Analyzer tambahan tidak dijalankan pada data contoh.</p>'
         : renderBuktiAnalyzer(c.analyzerResults)}</div>
@@ -1303,6 +1302,10 @@ async function jalankanReputasiFile() {
 
 function bukaPersetujuan() {
     const c = cekFile;
+    if (!c || c.contoh || !c.file) {
+        showToastNotification('Pindai mendalam hanya tersedia untuk file asli.');
+        return;
+    }
     const b = c.analisis.bagian;
     if (b.ukuran > BATAS_TAHAP3) {
         c.kendala = 'besar';
@@ -1319,7 +1322,7 @@ function bukaPersetujuan() {
             <div class="kotak-kirim"><span>Yang dikirim</span><strong>${escapeHTML(b.teksKirim)}</strong></div>
             <div class="kotak-tetap"><span>Tetap di perangkatmu</span><strong>${escapeHTML(b.tetap)}</strong></div>
             <ul class="janji-pindai">
-                <li>Dipindai ClamAV dan aturan YARA, nggak pernah dijalankan.</li>
+                <li>Dipindai ClamAV, nggak pernah dijalankan.</li>
                 <li>Langsung dihapus dari server setelah dipindai.</li>
                 <li>Nama file dan alamat IP-mu nggak dicatat.</li>
             </ul>
@@ -1337,6 +1340,10 @@ function bukaPersetujuan() {
 
 async function jalankanPindai() {
     const c = cekFile;
+    if (!c || c.contoh || !c.file) {
+        showToastNotification('Pindai mendalam hanya tersedia untuk file asli.');
+        return;
+    }
     const b = c.analisis.bagian;
     closeModal();
     c.kendala = '';
@@ -1354,7 +1361,7 @@ async function jalankanPindai() {
     panel.innerHTML = '<h3 class="judul-panel">Tahap 3 · Pindai mendalam</h3><div class="kotak-proses"></div>';
     const namaKirim = b.kirim.length === 1 ? `${b.kirim[0].nama} (${formatUkuran(b.ukuran)})` : `${b.kirim.length} bagian (${formatUkuran(b.ukuran)})`;
     const proses = {
-        langkah: [`Mengirim ${namaKirim}`, 'Memindai dengan ClamAV', 'Mencocokkan aturan YARA', 'Menghapus dari server'],
+        langkah: [`Mengirim ${namaKirim}`, 'Memindai dengan ClamAV', 'Menghapus dari server'],
         catatan: 'Biasanya selesai dalam beberapa detik.'
     };
     const jawab = await prosesDanTunggu(panel.querySelector('.kotak-proses'), proses, cekLanjut('pindai', { bagian }));

@@ -155,8 +155,9 @@ def jumlah_cek_30_hari():
     conn = _koneksi()
     try:
         return conn.execute(
-            "SELECT COUNT(*) FROM log_kejadian WHERE jenis = ? AND created_at >= ?",
-            ("cek", batas),
+            "SELECT COUNT(*) FROM log_kejadian "
+            "WHERE jenis = ? AND created_at >= ? AND ringkas NOT LIKE ?",
+            ("cek", batas, "Pindai file:%"),
         ).fetchone()[0]
     finally:
         conn.close()

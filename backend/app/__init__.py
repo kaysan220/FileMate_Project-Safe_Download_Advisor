@@ -135,12 +135,20 @@ def create_app(config_override=None):
 
     from .admin.routes import bp as admin_bp
     from .leaderboard.routes import bp as leaderboard_bp
+    from .pindai.routes import bp as pindai_bp
     from .simulation.routes import bp as simulation_bp
     from .virustotal.routes import bp as virustotal_bp
     from .virustotal.routes import cek_bp as filemate_check_bp
 
     # Blueprint dipisah menurut fitur dan didaftarkan melalui application factory.
-    for bp in (simulation_bp, leaderboard_bp, admin_bp, virustotal_bp, filemate_check_bp):
+    for bp in (
+        simulation_bp,
+        leaderboard_bp,
+        admin_bp,
+        virustotal_bp,
+        filemate_check_bp,
+        pindai_bp,
+    ):
         app.register_blueprint(bp)
 
     _pasang_proxy_fix(app)
