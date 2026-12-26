@@ -467,6 +467,12 @@ async function renderRingkasan() {
     const s = stat.body.data;
     const total = Number(s.total);
     const cek30Hari = Number(s.cek_reputasi_30_hari) || 0;
+    const rataRataSkor = s.rata_rata_skor === null || s.rata_rata_skor === undefined
+        ? null
+        : Number(s.rata_rata_skor);
+    const rataRataSkorTampil = Number.isFinite(rataRataSkor)
+        ? String(Number(rataRataSkor.toFixed(1)))
+        : null;
     const adaPeserta = Number.isFinite(total) && total > 0;
     const adaWaktu = typeof s.rata_rata_detik === 'number' && s.detik_tercepat !== null;
     const sebaran = s.sebaran_risiko || {};
@@ -484,14 +490,14 @@ async function renderRingkasan() {
             <li>
                 <span>${LABEL_KEBIASAAN[k]}</span>
                 <span class="adm-batang" aria-hidden="true"><i class="${KELAS_KEBIASAAN[k]}" style="width: ${persen}%"></i></span>
-                <strong>${escapeHTML(n)}</strong>
+                <strong>${escapeHTML(String(n))}</strong>
             </li>`;
     }).join('') : '<li class="adm-kosong">Belum ada data peserta selesai.</li>';
     const aturanTerlewat = Array.isArray(s.aturan_terlewat) ? s.aturan_terlewat : [];
     const barisAturan = aturanTerlewat.length
         ? aturanTerlewat.map(r => {
             const label = LABEL_ATURAN_TERLEWAT[r.aturan] || r.aturan;
-            return `<li><span>${escapeHTML(label)}</span><strong>${escapeHTML(r.jumlah)} peserta</strong></li>`;
+            return `<li><span>${escapeHTML(label)}</span><strong>${escapeHTML(String(r.jumlah))} peserta</strong></li>`;
         }).join('')
         : '<li class="adm-kosong">Belum ada data aturan terlewat.</li>';
     const jebakanDibuka = Array.isArray(s.jebakan_dibuka) ? s.jebakan_dibuka : [];
@@ -500,18 +506,18 @@ async function renderRingkasan() {
             <tr>
                 <td>${escapeHTML(r.nama_file)}</td>
                 <td>${escapeHTML(r.judul_kasus)}</td>
-                <td>${escapeHTML(r.jumlah)}</td>
-                <td>${escapeHTML(r.persen)}%</td>
+                <td>${escapeHTML(String(r.jumlah))}</td>
+                <td>${escapeHTML(String(r.persen))}%</td>
             </tr>`).join('')
         : '<tr><td colspan="4" class="adm-kosong">Belum ada jebakan yang dibuka.</td></tr>';
-    const median = adaPeserta && s.median_skor !== null ? escapeHTML(s.median_skor) : '—';
+    const median = adaPeserta && s.median_skor !== null ? escapeHTML(String(s.median_skor)) : '—';
     isiBagian(kepala('Ringkasan', deskripsi) + `
         <div class="adm-grid-kpi">
-            ${kpi('Peserta', adaPeserta ? escapeHTML(total) : '—', adaPeserta ? 'Hasil simulasi tersimpan.' : 'Belum ada peserta selesai.')}
-            ${kpi('Rata-rata skor', adaPeserta && s.rata_rata_skor !== null ? `${escapeHTML(s.rata_rata_skor)} / 100` : '—', `Median ${median}`)}
-            ${kpi('Rata-rata waktu', adaWaktu ? escapeHTML(formatDetik(s.rata_rata_detik)) : '—',
-        adaWaktu ? `Tercepat ${escapeHTML(formatDetik(s.detik_tercepat))}` : 'Belum ada waktu valid.')}
-            ${kpi('Cek reputasi file', escapeHTML(cek30Hari), 'Pemeriksaan dalam 30 hari terakhir.')}
+            ${kpi('Peserta', adaPeserta ? escapeHTML(String(total)) : '—', adaPeserta ? 'Hasil simulasi tersimpan.' : 'Belum ada peserta selesai.')}
+            ${kpi('Rata-rata skor', adaPeserta && rataRataSkorTampil !== null ? `${escapeHTML(String(rataRataSkorTampil))} / 100` : '—', `Median ${median}`)}
+            ${kpi('Rata-rata waktu', adaWaktu ? escapeHTML(String(formatDetik(s.rata_rata_detik))) : '—',
+        adaWaktu ? `Tercepat ${escapeHTML(String(formatDetik(s.detik_tercepat)))}` : 'Belum ada waktu valid.')}
+            ${kpi('Cek reputasi file', escapeHTML(String(cek30Hari)), 'Pemeriksaan dalam 30 hari terakhir.')}
         </div>
         <div class="adm-grid-dua">
             <section class="adm-kartu">
@@ -596,9 +602,8 @@ async function muatLog(requestId, fokusAksi) {
                 <td>${escapeHTML(r.peserta || '—')}</td>
             </tr>`;
     }).join('');
-    const kosong = total
-        ? 'Nggak ada log yang cocok.'
-        : 'Belum ada log.';
+    const adaSaringan = filterLog.jenis !== 'semua' || Boolean(filterLog.cari);
+    const kosong = adaSaringan ? 'Nggak ada log yang cocok.' : 'Belum ada log.';
     const awal = total ? (halaman - 1) * PER_HALAMAN_LOG + 1 : 0;
     const akhir = total ? awal + items.length - 1 : 0;
     $('hasilLog').innerHTML = `
@@ -609,7 +614,7 @@ async function muatLog(requestId, fokusAksi) {
             </table>
         </section>
         <div class="adm-halaman">
-            <span>Menampilkan ${escapeHTML(awal)}–${escapeHTML(akhir)} dari ${escapeHTML(total)}${jumlahHalaman ? ` · Halaman ${escapeHTML(halaman)} dari ${escapeHTML(jumlahHalaman)}` : ''}</span>
+            <span>Menampilkan ${escapeHTML(String(awal))}–${escapeHTML(String(akhir))} dari ${escapeHTML(String(total))}${jumlahHalaman ? ` · Halaman ${escapeHTML(String(halaman))} dari ${escapeHTML(String(jumlahHalaman))}` : ''}</span>
             <div>
                 <button type="button" class="btn btn-outline" data-aksi="log-sebelum"${halaman <= 1 ? ' disabled' : ''}>‹ Sebelumnya</button>
                 <button type="button" class="btn btn-outline" data-aksi="log-berikut"${halaman >= jumlahHalaman ? ' disabled' : ''}>Berikutnya ›</button>
@@ -680,13 +685,13 @@ async function renderPeringkat() {
         const curiga = detik !== null && detik < BATAS_WAKTU_WAJAR;
         return `
             <tr>
-                <td>${i + 1}</td>
+                <td>${escapeHTML(String(i + 1))}</td>
                 <td>${escapeHTML(r.participant_code || '—')}</td>
                 <td>${escapeHTML(r.masked_name)}</td>
-                <td>${escapeHTML(r.score)}</td>
+                <td>${escapeHTML(String(r.score))}</td>
                 <td class="adm-nowrap">${escapeHTML(formatWaktuMain(r.time))}</td>
                 <td>${badgeKebiasaan(r.risk)}${curiga ? ' <span class="adm-badge curiga">Waktu nggak wajar</span>' : ''}</td>
-                <td><button type="button" class="btn btn-ghost btn-sm" data-aksi="hapus-entri" data-id="${escapeHTML(r.id)}" data-kode="${escapeHTML(r.participant_code || '')}" data-nama="${escapeHTML(r.masked_name || '')}" data-skor="${escapeHTML(r.score)}">Hapus</button></td>
+                <td><button type="button" class="btn btn-ghost btn-sm" data-aksi="hapus-entri" data-id="${escapeHTML(String(r.id))}" data-kode="${escapeHTML(r.participant_code || '')}" data-nama="${escapeHTML(r.masked_name || '')}" data-skor="${escapeHTML(String(r.score))}">Hapus</button></td>
             </tr>`;
     }).join('');
     isiBagian(kepala('Papan peringkat', sub, aksi) + `
@@ -794,7 +799,7 @@ function aksiIsi(e) {
     else if (aksi === 'csv-scores') unduhCSV('scores');
     else if (aksi === 'kosongkan-feedback') konfirmasiKosongkan('feedback');
     else if (aksi === 'kosongkan-scores') konfirmasiKosongkan('scores');
-    else if (aksi === 'hapus-entri') konfirmasiHapusEntri(t.dataset.id, t.dataset.nama);
+    else if (aksi === 'hapus-entri') konfirmasiHapusEntri(t.dataset.id, t.dataset.kode, t.dataset.nama, t.dataset.skor);
     else if (aksi === 'mode-demo') aturModeDemo();
     else if (aksi === 'reset-demo') konfirmasiResetDemo();
     else if (aksi === 'csv-log') unduhCSV('logs');

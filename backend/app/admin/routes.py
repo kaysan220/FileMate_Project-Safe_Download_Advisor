@@ -8,6 +8,7 @@ from werkzeug.exceptions import MethodNotAllowed
 
 from ..common.responses import ambil_json, gagal, sukses
 from ..common.sanitize import ke_int
+from ..db import get_db
 from ..feedback import repository as feedback_repo
 from ..leaderboard import repository as skor_repo
 from ..log_kejadian import (
@@ -194,9 +195,15 @@ def lihat_log():
 @bp.delete("/scores/<int:id_skor>")
 @wajib_admin
 def hapus_skor(id_skor):
+    row = get_db().execute(
+        "SELECT kode_peserta FROM scores WHERE id = ?",
+        (id_skor,),
+    ).fetchone()
+    if row is None:
+        return gagal("Entri skor tidak ditemukan.", 404)
     if not skor_repo.hapus_skor(id_skor):
         return gagal("Entri skor tidak ditemukan.", 404)
-    catat_aman("aksi", "info", "Skor dihapus")
+    catat_aman("aksi", "info", "Skor dihapus", row["kode_peserta"])
     return sukses({"deleted": True, "id": id_skor})
 
 

@@ -1332,6 +1332,27 @@ class TesAdminSkor(_DasarServer):
         self.assertEqual(self.client.get("/api/admin/summary").get_json()["data"]["total"], 2)
         self.assertTrue(all("id" not in row for row in self.client.get("/api/leaderboard").get_json()))
 
+    def test_log_hapus_skor_mencatat_nomor_peserta_atau_null(self):
+        token = self.masuk_admin()
+        self.tambah_skor("peserta-003", "B****I", 55, "01:00", "SEDANG")
+        self.tambah_skor(None, "A****M", 60, "01:00", "SEDANG")
+        with sqlite3.connect(self.db) as conn:
+            ids = [row[0] for row in conn.execute("SELECT id FROM scores ORDER BY id")]
+
+        header = {"X-CSRF-Token": token}
+        for id_skor in ids:
+            respons = self.client.delete(
+                f"/api/admin/scores/{id_skor}", headers=header
+            )
+            self.assertEqual(respons.status_code, 200)
+
+        with sqlite3.connect(self.db) as conn:
+            peserta_log = conn.execute(
+                "SELECT peserta FROM log_kejadian "
+                "WHERE jenis = 'aksi' AND ringkas = 'Skor dihapus' ORDER BY id"
+            ).fetchall()
+        self.assertEqual(peserta_log, [("peserta-003",), (None,)])
+
 
 class TesMetadataSkor(_DasarServer):
     def test_metadata_jebakan_disimpan_di_luar_respons_sesi(self):
