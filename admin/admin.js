@@ -36,7 +36,7 @@ const BAGIAN = {
     sistem: { judul: 'Sistem', render: renderSistem }
 };
 
-const JENIS_LOG = { sesi: 'Sesi', keputusan: 'Keputusan', cek: 'Cek reputasi file', error: 'Error', login: 'Login admin', aksi: 'Aksi admin' };
+const JENIS_LOG = { sesi: 'Sesi', keputusan: 'Keputusan', cek: 'FileMate Check', error: 'Error', login: 'Login admin', aksi: 'Aksi admin' };
 const LABEL_LEVEL_LOG = { info: 'Info', peringatan: 'Peringatan', error: 'Error' };
 const LABEL_STATUS_SISTEM = { aman: 'Aman', waspada: 'Perlu dicek', mati: 'Mati' };
 
