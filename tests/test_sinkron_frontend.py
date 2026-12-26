@@ -48,6 +48,12 @@ DUMMY_DIR = os.path.join(ROOT, "data", "dummy_files")
 class _DasarServer(unittest.TestCase):
     """create_app() dengan database & file admin sementara."""
 
+    def _buat_app(self, config_tambahan=None):
+        config = {"TESTING": True, "DB_PATH": self.db}
+        config.update(config_tambahan or {})
+        self.app = create_app(config)
+        self.client = self.app.test_client()
+
     def setUp(self):
         kiriman.reset_batas_kiriman()
         self.addCleanup(kiriman.reset_batas_kiriman)
@@ -65,8 +71,7 @@ class _DasarServer(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         self.db = os.path.join(self.tmp, "test.db")
-        self.app = create_app({"TESTING": True, "DB_PATH": self.db})
-        self.client = self.app.test_client()
+        self._buat_app()
 
     def putuskan_semua_file(self, sid, scenarios):
         for skenario in scenarios:
@@ -939,6 +944,13 @@ class TesAdmin(_DasarServer):
         return self.client.post("/api/admin/login", json={"password_hash": h},
                                 environ_base={"REMOTE_ADDR": ip})
 
+    def csrf_header(self):
+        token = self.client.get("/api/admin/status").get_json()["data"]["csrf_token"]
+        return {"X-CSRF-Token": token}
+
+    def admin_post(self, path):
+        return self.client.post(path, headers=self.csrf_header())
+
     def pasang_password(self, client_hash=None):
         """Seperti hasil `python backend/atur_password_admin.py` (hash di .env)."""
         nilai = auth.buat_hash_password(client_hash or self.HASH_BENAR)
@@ -952,10 +964,13 @@ class TesAdmin(_DasarServer):
         st = self.client.get("/api/admin/status").get_json()["data"]
         self.assertTrue(st["has_password"])
         self.assertFalse(st["blocked"])
+        self.assertNotIn("csrf_token", st)
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)  # belum login
 
         r = self.login(self.HASH_BENAR)
-        self.assertEqual(r.get_json(), {"status": "ok", "data": {"logged_in": True}})
+        token = r.get_json()["data"]["csrf_token"]
+        self.assertEqual(len(token), 43)
+        self.assertEqual(self.client.get("/api/admin/status").get_json()["data"]["csrf_token"], token)
         self.assertEqual(self.client.get("/api/admin/feedback").get_json(), {"status": "ok", "data": []})
 
         unduh = self.client.get("/api/admin/export/scores")
@@ -963,9 +978,9 @@ class TesAdmin(_DasarServer):
         self.assertTrue(unduh.data.startswith("﻿".encode("utf-8")))         # BOM agar terbaca Excel
         self.assertIn('attachment; filename="hasil_', unduh.headers["Content-Disposition"])
         self.assertEqual(self.client.get("/api/admin/export/lain").status_code, 404)
-        self.assertEqual(self.client.post("/api/admin/clear/scores").get_json()["data"],
+        self.assertEqual(self.admin_post("/api/admin/clear/scores").get_json()["data"],
                          {"cleared": "scores", "deleted": 0})
-        self.assertEqual(self.client.post("/api/admin/clear/peserta").status_code, 404)  # sudah digabung
+        self.assertEqual(self.admin_post("/api/admin/clear/peserta").status_code, 404)  # sudah digabung
         # Reset leaderboard juga mengatur ulang nomor peserta.
         def simpan_baru():
             mulai = self.client.post("/api/session/start", json={}).get_json()["data"]
@@ -975,14 +990,65 @@ class TesAdmin(_DasarServer):
             return self.client.post(f"/api/session/{sid}/save", json={"username": "Rohit"}).get_json()["data"]
         simpan_baru()
         simpan_baru()
-        self.client.post("/api/admin/clear/scores")
+        self.admin_post("/api/admin/clear/scores")
         self.assertEqual(simpan_baru()["participant_code"], "peserta-001")
 
-        self.client.post("/api/admin/logout")
+        self.client.post("/api/admin/logout", headers=self.csrf_header())
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)
         self.assertEqual(self.login(self.HASH_SALAH).status_code, 401)
         self.assertEqual(self.login(self.HASH_BENAR).status_code, 200)
         self.assertEqual(self.client.get("/api/admin/feedback").status_code, 200)
+
+    def test_write_admin_memerlukan_login_dan_token_csrf(self):
+        self.pasang_password()
+        self.assertEqual(self.client.post("/api/admin/clear/scores").status_code, 401)
+        self.assertEqual(self.client.post("/api/admin/logout").status_code, 200)
+        token = self.login(self.HASH_BENAR).get_json()["data"]["csrf_token"]
+
+        tanpa_token = self.client.post("/api/admin/clear/scores")
+        self.assertEqual(tanpa_token.status_code, 403)
+        self.assertIn("Token CSRF", tanpa_token.get_json()["message"])
+        salah = self.client.post(
+            "/api/admin/clear/scores", headers={"X-CSRF-Token": "token-yang-salah"}
+        )
+        self.assertEqual(salah.status_code, 403)
+        benar = self.client.post(
+            "/api/admin/clear/scores", headers={"X-CSRF-Token": token}
+        )
+        self.assertEqual(benar.status_code, 200)
+
+        for metode in ("put", "patch", "delete"):
+            respons = getattr(self.client, metode)("/api/admin/clear/scores")
+            self.assertEqual(respons.status_code, 403, metode)
+
+    def test_token_csrf_lama_ditolak_setelah_login_ulang(self):
+        self.pasang_password()
+        token_lama = self.login(self.HASH_BENAR).get_json()["data"]["csrf_token"]
+        self.assertEqual(
+            self.client.post("/api/admin/logout", headers={"X-CSRF-Token": token_lama}).status_code,
+            200,
+        )
+        token_baru = self.login(self.HASH_BENAR).get_json()["data"]["csrf_token"]
+        self.assertNotEqual(token_lama, token_baru)
+        self.assertEqual(
+            self.client.post("/api/admin/clear/scores", headers={"X-CSRF-Token": token_lama}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post("/api/admin/clear/scores", headers={"X-CSRF-Token": token_baru}).status_code,
+            200,
+        )
+
+    def test_sesi_lama_tanpa_token_csrf_dikeluarkan(self):
+        self.pasang_password()
+        sekarang = int(time.time())
+        with self.client.session_transaction() as sesi:
+            sesi.update({"is_admin": True, "admin_mulai": sekarang, "admin_aktif": sekarang})
+
+        status = self.client.get("/api/admin/status")
+        self.assertEqual(status.status_code, 200)
+        self.assertNotIn("csrf_token", status.get_json()["data"])
+        self.assertEqual(self.client.get("/api/admin/feedback").status_code, 401)
 
     def test_tanpa_password_di_env_login_ditolak_503(self):
         st = self.client.get("/api/admin/status").get_json()["data"]
@@ -1132,6 +1198,60 @@ class TesAdmin(_DasarServer):
                 mock.patch("builtins.print"):
             self.assertEqual(skrip.main(["skrip", "--buka-kunci"]), 0)
         self.assertFalse(os.path.exists(auth.LOCK_PATH))
+
+
+class TesAdminPath(_DasarServer):
+    ADMIN_PATH = "maintainer_hidden-01"
+
+    def test_admin_path_kosong_menonaktifkan_halaman(self):
+        self._buat_app({"ADMIN_PATH": "", "SERVE_STATIC": False})
+        for path in ("/admin/", f"/{self.ADMIN_PATH}/"):
+            self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_admin_path_valid_menyajikan_hanya_tiga_file_dan_header(self):
+        self._buat_app({"ADMIN_PATH": self.ADMIN_PATH, "SERVE_STATIC": False})
+        prefix = f"/{self.ADMIN_PATH}"
+        halaman = self.client.get(prefix + "/")
+        self.assertEqual(halaman.status_code, 200)
+        self.assertEqual(halaman.headers["Cache-Control"], "no-store")
+        self.assertEqual(halaman.headers["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(halaman.headers["Referrer-Policy"], "no-referrer")
+        halaman.close()
+
+        for nama_file in ("admin.js", "admin.css"):
+            aset = self.client.get(f"{prefix}/{nama_file}")
+            self.assertEqual(aset.status_code, 200, nama_file)
+            self.assertEqual(aset.headers["Cache-Control"], "no-store")
+            self.assertEqual(aset.headers["X-Robots-Tag"], "noindex, nofollow")
+            self.assertEqual(aset.headers["Referrer-Policy"], "no-referrer")
+            aset.close()
+
+        tanpa_garis_miring = self.client.get(prefix, follow_redirects=False)
+        self.assertEqual(tanpa_garis_miring.status_code, 308)
+        self.assertEqual(tanpa_garis_miring.headers["Location"], prefix + "/")
+        for path in (
+            f"{prefix}/index.html",
+            f"{prefix}/lainnya.txt",
+            f"{prefix}/../admin.js",
+            f"{prefix}/%2e%2e/admin.js",
+            "/path-admin-lain/",
+        ):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+
+    def test_admin_path_tidak_valid_dinonaktifkan_tanpa_mencatat_nilainya(self):
+        for nilai_tidak_valid in ("too-short", "maintainer hidden!", "x" * 65):
+            with self.subTest(nilai=nilai_tidak_valid):
+                with self.assertLogs(self.app.logger.name, level="WARNING") as log:
+                    self._buat_app({"ADMIN_PATH": nilai_tidak_valid, "SERVE_STATIC": False})
+                pesan = "\n".join(log.output)
+                self.assertIn("ADMIN_PATH tidak valid", pesan)
+                self.assertNotIn(nilai_tidak_valid, pesan)
+                self.assertEqual(self.client.get(f"/{nilai_tidak_valid}/").status_code, 404)
+
+    def test_admin_path_salah_tetap_404(self):
+        self._buat_app({"ADMIN_PATH": self.ADMIN_PATH})
+        self.assertEqual(self.client.get("/admin/").status_code, 404)
+        self.assertEqual(self.client.get("/path-admin-lain/").status_code, 404)
 
 
 # Endpoint inspeksi Linux.

@@ -1,7 +1,9 @@
 # Rute admin; autentikasi dan pembatasan percobaan ditangani di auth.py.
+import hmac
 from functools import wraps
 
 from flask import Blueprint, Response, jsonify, request, session
+from werkzeug.exceptions import MethodNotAllowed
 
 from ..common.responses import ambil_json, gagal, sukses
 from ..common.sanitize import ke_int
@@ -22,6 +24,7 @@ def _jawab(hasil, login_berhasil=False):
     if login_berhasil and kode == 200:
         admin_auth.mulai_sesi_admin(session)
         session.permanent = True
+        body.setdefault("data", {})["csrf_token"] = session["csrf_token"]
     resp = jsonify(body)
     resp.status_code = kode
     if body.get("retry_after"):
@@ -29,13 +32,38 @@ def _jawab(hasil, login_berhasil=False):
     return resp
 
 
-@bp.before_request
+@bp.before_app_request
 def tutup_saat_ditunda():
-    """Selama penundaan aktif, semua endpoint admin ditolak."""
+    """Terapkan rate limit, autentikasi, lalu CSRF untuk request tulis admin."""
+    if not request.path.startswith("/api/admin/"):
+        return None
+
     hasil = admin_auth.cek_akses_api(_ip())
     if hasil is not None:
         session.pop("is_admin", None)
+        session.pop("csrf_token", None)
         return _jawab(hasil)
+
+    if request.endpoint is None and not isinstance(request.routing_exception, MethodNotAllowed):
+        return None
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        return None
+    if request.endpoint == "admin.login":
+        return None
+    if request.endpoint == "admin.logout" and not admin_auth.cek_sesi_admin(session):
+        return None
+    if not admin_auth.cek_sesi_admin(session):
+        return gagal("Sesi admin berakhir atau belum login. Silakan login lagi.", 401)
+
+    token_sesi = session.get("csrf_token")
+    token_request = request.headers.get("X-CSRF-Token")
+    if (
+        not isinstance(token_sesi, str)
+        or not token_sesi
+        or not token_request
+        or not hmac.compare_digest(token_sesi, token_request)
+    ):
+        return gagal("Token CSRF tidak ada atau tidak valid. Muat ulang halaman admin dan coba lagi.", 403)
     return None
 
 
@@ -50,7 +78,15 @@ def wajib_admin(fn):
 
 @bp.get("/status")
 def status():
-    return _jawab(admin_auth.rute_status(_ip()))
+    hasil = admin_auth.rute_status(_ip())
+    if admin_auth.cek_sesi_admin(session):
+        token = session.get("csrf_token")
+        if isinstance(token, str) and token:
+            body, _ = hasil
+            body["data"]["csrf_token"] = token
+        else:
+            session.clear()
+    return _jawab(hasil)
 
 
 @bp.post("/login")

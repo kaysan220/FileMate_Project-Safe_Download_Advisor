@@ -45,6 +45,7 @@ class Config:
     # Kunci sementara dibuat saat SECRET_KEY kosong.
     SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
     # Atur hash password melalui backend/atur_password_admin.py.
+    ADMIN_PATH = os.environ.get("ADMIN_PATH", "")
 
     # Cookie sesi admin.
     SESSION_COOKIE_HTTPONLY = True        # cookie tidak bisa dibaca JavaScript

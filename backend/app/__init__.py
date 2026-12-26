@@ -11,7 +11,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from .admin import auth
 from .common.kiriman import KirimanError
 from .common.responses import gagal
-from .config import Config
+from .config import Config, ROOT_DIR
 
 _KUNCI_KREDENSIAL = re.compile(
     r"secret|password|passwd|token|api.?key|credential|authorization",
@@ -143,6 +143,7 @@ def create_app(config_override=None):
         app.register_blueprint(bp)
 
     _pasang_proxy_fix(app)
+    _pasang_rute_admin(app)
     _pasang_security_headers(app)
     _pasang_error_handler(app)
     if app.config["SERVE_STATIC"]:
@@ -168,13 +169,56 @@ def _pasang_proxy_fix(app):
 def _pasang_security_headers(app):
     @app.after_request
     def tambah_header(resp):
+        admin_path = app.config.get("ADMIN_PATH", "")
+        halaman_admin = bool(admin_path) and (
+            request.path == f"/{admin_path}" or request.path.startswith(f"/{admin_path}/")
+        )
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        resp.headers["Referrer-Policy"] = (
+            "no-referrer" if halaman_admin else "strict-origin-when-cross-origin"
+        )
         resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        if resp.mimetype in ("application/json", "text/csv"):
+        if halaman_admin:
+            resp.headers["Cache-Control"] = "no-store"
+            resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        elif resp.mimetype in ("application/json", "text/csv"):
             resp.headers["Cache-Control"] = "no-store"
         return resp
+
+
+def _pasang_rute_admin(app):
+    """Sajikan hanya halaman admin dan dua asetnya pada path rahasia yang valid."""
+    admin_path = app.config.get("ADMIN_PATH", "")
+    if admin_path == "":
+        return
+    if not isinstance(admin_path, str) or re.fullmatch(r"[A-Za-z0-9_-]{12,64}", admin_path) is None:
+        app.logger.warning("ADMIN_PATH tidak valid; halaman admin dinonaktifkan.")
+        app.config["ADMIN_PATH"] = ""
+        return
+
+    folder_admin = os.path.join(ROOT_DIR, "admin")
+
+    def halaman_admin():
+        return send_from_directory(folder_admin, "index.html")
+
+    def arahkan_ke_halaman_admin():
+        return redirect(f"/{admin_path}/", code=308)
+
+    app.add_url_rule(f"/{admin_path}/", endpoint="halaman_admin", view_func=halaman_admin, methods=["GET"])
+    app.add_url_rule(
+        f"/{admin_path}",
+        endpoint="arahkan_ke_halaman_admin",
+        view_func=arahkan_ke_halaman_admin,
+        methods=["GET"],
+    )
+    for nama_file in ("admin.js", "admin.css"):
+        app.add_url_rule(
+            f"/{admin_path}/{nama_file}",
+            endpoint=f"aset_admin_{nama_file.replace('.', '_')}",
+            view_func=lambda nama_file=nama_file: send_from_directory(folder_admin, nama_file),
+            methods=["GET"],
+        )
 
 
 def _pasang_error_handler(app):
