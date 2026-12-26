@@ -17,7 +17,7 @@ Dokumen ini menjelaskan alur logika FileMate dalam bentuk pseudocode. Setiap bag
 9. [Simulasi di browser (game.js dan workspace)](#9-simulasi-di-browser-gamejs-dan-workspace)
 10. [Halaman hasil (result.js)](#10-halaman-hasil-resultjs)
 11. [Sesi simulasi di server](#11-sesi-simulasi-di-server)
-12. [Pemeriksa file 3 tahap (inspector.js)](#12-pemeriksa-file-3-tahap-inspectorjs)
+12. [Pemeriksa file dan link](#12-pemeriksa-file-dan-link)
 13. [Utilitas Linux: sha256sum, file, ls](#13-utilitas-linux-sha256sum-file-ls)
 14. [Batas kiriman per IP](#14-batas-kiriman-per-ip)
 15. [Login admin dan penundaan percobaan](#15-login-admin-dan-penundaan-percobaan)
@@ -352,6 +352,9 @@ flowchart TD
     F -- Tidak --> G{Risiko 2 atau lebih?}
     G -- Ya --> S[SEDANG]
     G -- Tidak --> R[RENDAH]
+    T --> Z([Selesai])
+    S --> Z
+    R --> Z
 ```
 
 Data yang kurang (misalnya tidak ada kode resmi) dihitung sebagai "Tidak" di flowchart ini, karena tandanya belum terbukti.
@@ -756,6 +759,10 @@ flowchart TD
     E -- Tidak --> I{Dihapus?}
     I -- Ya --> J[Skor −5]
     I -- Tidak --> H
+    X --> Z([Selesai])
+    G --> Z
+    H --> Z
+    J --> Z
 ```
 
 ### 9.5 Jebakan mengakhiri kasus
@@ -1146,6 +1153,27 @@ FUNGSI _temuan_skenario(data, sken) -> (temuan, terlewat)
 AKHIR FUNGSI
 
 
+FUNGSI _hasil_filemate(sken, data) -> kamus atau KOSONG
+    // isi kotak "Hasil cek FileMate"; hanya dikirim bersama pembahasan
+    // (/decide saat kasus selesai, /leave, /finish)
+    JIKA sken tidak punya workspace ATAU sken.files kosong MAKA KEMBALIKAN KOSONG
+
+    // 1. jebakan yang dibuka pemain
+    file <- file PERTAMA di sken.files yang isMalware DAN data.keputusan[f] = "open"
+    // 2. kalau tidak ada: file dengan skor risiko tertinggi (bagian 4.2)
+    JIKA file KOSONG MAKA
+        file <- file di sken.files dengan nilai_risiko_file(f).skor terbesar
+                // skor sama: yang lebih dulu di sken.files
+    AKHIR JIKA
+
+    analisis <- nilai_risiko_file(file)
+    KEMBALIKAN {file: file.realName (atau file.id),
+                risk_score: analisis.skor, risk_category: analisis.kategori,
+                checks: UNTUK SETIAP aturan DALAM analisis.aturan:
+                            {rule: nama, weight: bobot, status, reason: alasan}}
+AKHIR FUNGSI
+
+
 FUNGSI minta_hint(sid, scenario_id) -> kamus
     KUNCI sesi
         _pastikan_skenario_aktif(data, scenario_id)
@@ -1212,9 +1240,11 @@ AKHIR FUNGSI
 
 ---
 
-## 12. Pemeriksa file 3 tahap (inspector.js)
+## 12. Pemeriksa file dan link
 
-Sumber: [tampilan/js/inspector.js](../tampilan/js/inspector.js), `cekLanjut()` di [tampilan/js/api.js](../tampilan/js/api.js), [backend/app/virustotal/routes.py](../backend/app/virustotal/routes.py). Tampilannya ada di tab "Cek file" pada [page/index.html](../page/index.html).
+Sumber: [tampilan/js/inspector.js](../tampilan/js/inspector.js), `cekLanjut()` di [tampilan/js/api.js](../tampilan/js/api.js), [backend/app/virustotal/routes.py](../backend/app/virustotal/routes.py). Tampilannya ada di tab "Cek file" dan "Cek link" pada [page/index.html](../page/index.html).
+
+Cek file (12.1–12.3):
 
 | Tahap | Tempat berjalan | Yang dikirim | Hasil |
 |-------|-----------------|--------------|-------|
@@ -1347,7 +1377,173 @@ Rute `/api/cek/pindai` belum ada di backend saat dokumen ini ditulis, jadi tahap
 
 ### 12.4 Cek link
 
-Pseudocode cek link menyusul setelah rumus skor link selesai.
+Link tidak pernah dibuka di browser pemain atau di server FileMate. Yang dinilai hanya alamatnya.
+
+| Tahap | Tempat berjalan | Yang dikirim | Hasil |
+|-------|-----------------|--------------|-------|
+| 1 · Ciri link | Browser | Tidak ada | Mirip merek, ciri teknis, desakan |
+| 2 · Reputasi | Server | Host dan path, tanpa query string | Pernah dilaporkan, umur domain |
+| 3 · Sandbox | Server → urlscan.io | Host dan path, tanpa query string | Screenshot halaman |
+
+Bobot tanda link:
+
+```text
+KONSTANTA
+    BOBOT_LINK <- {mirip_merek: 4, pernah_dilaporkan: 4, umur_domain_baru: 2,
+                   ciri_teknis: 2, desakan: 1}
+    SKOR_MAKS_LINK <- 13
+    // batas level sama dengan file: rendah 0-1, sedang 2-3, tinggi 4 ke atas
+    DAFTAR_MEREK  <- domain resmi fiktif (mitraniaga.example, editvideo.example, ...)
+    PEMENDEK_LINK <- [bit.ly, s.id, tinyurl.com, t.co, goo.gl, cutt.ly, shorturl.at, rb.gy, is.gd, ow.ly]
+```
+
+```text
+FUNGSI rapikanLink(teks) -> kamus atau KOSONG
+    JIKA teks tidak diawali skema "xxx://" MAKA teks <- "https://" + teks
+    url <- URAI teks sebagai URL ; JIKA gagal MAKA KEMBALIKAN KOSONG
+    JIKA url.protocol ∉ {"http:", "https:"} MAKA KEMBALIKAN KOSONG
+
+    host <- HURUF_KECIL(url.hostname), buang titik di akhir
+    JIKA host tidak berisi "." DAN bukan alamat IPv6 "[...]" MAKA KEMBALIKAN KOSONG
+    path <- url.pathname, atau "" jika hanya "/"
+
+    // query string dan #... dibuang di sini, sebelum alamat dipakai atau dikirim
+    KEMBALIKAN {host, path, tampil: host + path,
+                https: url.protocol = "https:",
+                adaAt: ada username atau password di URL,     // tanda @ sebelum host
+                dibuang: ada query string atau #,
+                query: query string + #}
+AKHIR FUNGSI
+
+
+FUNGSI domainUtama(host) -> teks
+    label <- PISAH host dengan "."
+    SLD <- [co, ac, go, or, web, my, sch, net, com]
+    JIKA panjang(label) >= 3 DAN label kedua dari akhir ∈ SLD
+         DAN label terakhir 2 huruf MAKA
+        KEMBALIKAN 3 label terakhir          // mis. bank.co.id
+    AKHIR JIKA
+    KEMBALIKAN 2 label terakhir              // mis. mitraniaga.example
+AKHIR FUNGSI
+
+
+FUNGSI cekMirip(host) -> kamus atau KOSONG
+    utama <- domainUtama(host)
+
+    // domain resmi dicek LEBIH DULU, jadi domain resmi tidak pernah dianggap tiruan
+    JIKA utama ∈ DAFTAR_MEREK MAKA KEMBALIKAN {resmi: utama}
+
+    UNTUK SETIAP merek DALAM DAFTAR_MEREK:
+        nama_merek <- label pertama merek            // "mitraniaga"
+        nama_host  <- label pertama utama            // "mitranlaga"
+        JIKA jarak_edit(nama_host, nama_merek) <= 2 MAKA
+            KEMBALIKAN {mirip: merek, alasan: "Beda tipis dengan <merek> ..."}
+        JIKA nama_host mengandung nama_merek MAKA
+            KEMBALIKAN {mirip: merek, alasan: "Memakai nama <merek> dengan tambahan kata ..."}
+        JIKA nama_merek ada sebagai subdomain di depan host MAKA
+            KEMBALIKAN {mirip: merek, alasan: "Nama <merek> cuma ada di depan alamat ..."}
+    AKHIR UNTUK
+    KEMBALIKAN KOSONG
+AKHIR FUNGSI
+
+
+FUNGSI ciriTeknis(r) -> daftar
+    ciri <- daftar kosong
+    JIKA r.host berupa IPv4 atau IPv6 MAKA TAMBAHKAN "alamatnya berupa angka IP"
+    JIKA r.adaAt MAKA TAMBAHKAN "ada tanda @ yang bisa menyamarkan tujuan"
+    JIKA r.host ∈ PEMENDEK_LINK MAKA TAMBAHKAN "memakai pemendek link"
+    JIKA host punya 5 label atau lebih MAKA TAMBAHKAN "subdomainnya berlapis-lapis"
+    JIKA BUKAN r.https MAKA TAMBAHKAN "bukan HTTPS"
+    JIKA ada label diawali "xn--" MAKA TAMBAHKAN "memakai huruf non-Latin (punycode)"
+    KEMBALIKAN ciri
+AKHIR FUNGSI
+
+
+FUNGSI nilaiRisikoLink(r, jawaban) -> hasil        // tahap 1, di browser
+    mirip   <- cekMirip(r.host)
+    ciri    <- ciriTeknis(r)
+    desakan <- jawaban.desakan tanpa "Nggak ada"
+
+    tanda <- [
+        Mirip merek       (4): bahaya JIKA mirip.mirip ada, SELAIN ITU aman,
+        Pernah dilaporkan (4): belum  // "Dicek di tahap 2."
+        Umur domain       (2): belum  // "Dicek di tahap 2 lewat RDAP."
+        Ciri teknis       (2): bahaya JIKA ciri tidak kosong, SELAIN ITU aman,
+        Desakan           (1): bahaya JIKA desakan tidak kosong, SELAIN ITU aman
+    ]
+    langkah <- saran keras ("Jangan isi login, OTP, atau data apa pun") JIKA jawaban.minta
+               berisi login, OTP, bayar, atau data pribadi; SELAIN ITU saran umum
+    KEMBALIKAN {judul: r.host, tanda, langkah, yang dicek: r.tampil, ...}
+AKHIR FUNGSI
+
+
+FUNGSI terapkanReputasiLink(dasar, rep) -> hasil    // setelah tahap 2 berhasil
+    h <- salinan dasar
+
+    JIKA rep.dilaporkan MAKA
+        tanda "Pernah dilaporkan" <- bahaya    // tercatat di daftar phishing atau malware
+    SELAIN ITU
+        tanda "Pernah dilaporkan" <- belum     // belum tercatat bukan tanda aman
+    AKHIR JIKA
+
+    JIKA rep.umurHari tidak diketahui MAKA
+        tanda "Umur domain" <- belum           // tidak menambah risiko
+    SELAIN JIKA rep.umurHari < 30 MAKA
+        tanda "Umur domain" <- bahaya          // "Baru dibuat N hari lalu."
+    SELAIN ITU
+        tanda "Umur domain" <- aman
+    AKHIR JIKA
+    h.umurDomain <- umur dalam hari atau tahun, untuk ditampilkan
+    KEMBALIKAN h
+AKHIR FUNGSI
+
+
+FUNGSI hitungLevelLink(h) -> hasil
+    h.skor  <- JUMLAH bobot tanda yang berstatus bahaya
+    h.level <- levelDariSkor(h.skor)           // >= 4 tinggi, >= 2 sedang, selain itu rendah
+    KEMBALIKAN h
+AKHIR FUNGSI
+
+
+PROSEDUR lihatHasilLink()                       // urutan pemanggilan di tahap 1
+    r <- rapikanLink(isi kolom link)
+    JIKA r KOSONG MAKA TAMPILKAN "Alamatnya belum lengkap." ; KELUAR
+    JIKA pemain memakai contoh dan host-nya sama MAKA
+        dasar <- hasil contoh yang sudah disiapkan
+    SELAIN ITU
+        dasar <- nilaiRisikoLink(r, jawaban)
+    AKHIR JIKA
+    TAMPILKAN hitungLevelLink(dasar)
+    // tahap 2: rep <- cekLanjut("reputasi-link", {host, path})
+    //          TAMPILKAN hitungLevelLink(terapkanReputasiLink(dasar, rep))
+AKHIR PROSEDUR
+```
+
+Status `belum` tidak menambah skor. Karena itu umur domain yang tidak diketahui, atau link yang belum tercatat di daftar laporan, tidak menaikkan risiko.
+
+Tahap 2 memanggil `POST /api/cek/reputasi-link` dan tahap 3 memanggil `POST /api/cek/sandbox`. Kedua rute itu belum ada di backend saat dokumen ini ditulis, jadi keduanya selalu berakhir dengan pesan kendala.
+
+Flowchart penilaian risiko link:
+
+```mermaid
+flowchart TD
+    A([Risiko mulai 0]) --> B{Domain resmi?}
+    B -- Ya --> D{Ada ciri teknis?}
+    B -- Tidak --> C{Mirip merek?}
+    C -- "Ya, +4" --> D
+    C -- Tidak --> D
+    D -- "Ya, +2" --> E{Ada desakan?}
+    D -- Tidak --> E
+    E -- "Ya, +1" --> F{Tercatat dilaporkan?}
+    E -- Tidak --> F
+    F -- "Ya, +4" --> G{Domain di bawah 30 hari?}
+    F -- Tidak --> G
+    G -- "Ya, +2" --> H[Tentukan level dengan batas file]
+    G -- Tidak --> H
+    H --> Z([Selesai])
+```
+
+Dua pertanyaan terakhir baru terjawab setelah tahap 2. Umur domain yang tidak diketahui dihitung "Tidak".
 
 ---
 
