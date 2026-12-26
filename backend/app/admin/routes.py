@@ -10,7 +10,7 @@ import stat
 import sys
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 from flask import Blueprint, Response, current_app, jsonify, request, session
@@ -18,6 +18,7 @@ from werkzeug.exceptions import MethodNotAllowed
 
 from ..common.responses import ambil_json, gagal, sukses
 from ..common.sanitize import ke_int
+from ..config import DATA_DIR
 from ..db import get_db
 from ..feedback import repository as feedback_repo
 from ..leaderboard import repository as skor_repo
@@ -192,6 +193,64 @@ def _cek_virustotal():
         f"{lookup} / {batas_harian} lookup",
         "Jumlah lookup 24 jam terakhir dan batas harian.",
     )
+
+
+def _parse_waktu_feed(nilai):
+    if not isinstance(nilai, str) or not nilai.strip():
+        return None
+    teks = nilai.strip()
+    if teks.endswith(("Z", "z")):
+        teks = teks[:-1] + "+00:00"
+    try:
+        waktu = datetime.fromisoformat(teks)
+    except ValueError:
+        return None
+    if waktu.tzinfo is None:
+        waktu = waktu.replace(tzinfo=timezone.utc)
+    else:
+        waktu = waktu.astimezone(timezone.utc)
+    return waktu
+
+
+def _cek_daftar_phishing():
+    path_waktu = os.path.join(DATA_DIR, "feed", "terakhir.json")
+    try:
+        with open(path_waktu, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+
+    sekarang = datetime.now(timezone.utc)
+    waktu_sumber = {
+        nama: _parse_waktu_feed(data.get(nama))
+        for nama in ("urlhaus", "openphish")
+    }
+    baru = {
+        nama: waktu is not None and timedelta(0) <= sekarang - waktu < timedelta(hours=24)
+        for nama, waktu in waktu_sumber.items()
+    }
+    jumlah_waktu = sum(waktu is not None for waktu in waktu_sumber.values())
+
+    if all(baru.values()):
+        status = "aman"
+        keterangan = "Kedua sumber diperbarui dalam 24 jam terakhir."
+    elif jumlah_waktu:
+        status = "waspada"
+        keterangan = "Satu atau lebih sumber tidak tersedia atau pembaruannya lebih dari 24 jam."
+    else:
+        status = "mati"
+        keterangan = "Belum ada waktu pembaruan yang dapat dibaca."
+
+    nilai = " · ".join(
+        f"{nama}: {waktu.strftime('%Y-%m-%d %H:%M UTC') if waktu else 'Tidak tersedia'}"
+        for nama, waktu in (
+            ("URLhaus", waktu_sumber["urlhaus"]),
+            ("OpenPhish", waktu_sumber["openphish"]),
+        )
+    )
+    return status, nilai, keterangan
 
 
 def _cek_disk():
@@ -391,6 +450,7 @@ def status_sistem():
         ("aplikasi", "Aplikasi", _cek_aplikasi),
         ("clamav", "ClamAV", _cek_clamav),
         ("virustotal", "VirusTotal", _cek_virustotal),
+        ("daftar_phishing", "Daftar phishing", _cek_daftar_phishing),
         ("disk", "Disk", _cek_disk),
         ("database", "Database", _cek_database),
     )

@@ -7,8 +7,9 @@ itu → `413`); endpoint pindai menerima body sampai 21 MiB untuk menampung over
 isi semua bagian dibatasi 20 MiB.
 
 Semua endpoint dilayani satu server, `backend/`, dengan data di `data/filemate.db` (SQLite).
-Kontrak endpoint simulasi diuji di `tests/test_sinkron_frontend.py`; endpoint VirusTotal dan
-utilitas file diuji di `tests/test_virustotal.py` serta `tests/test_simulation_utils_endpoints.py`.
+Kontrak endpoint simulasi diuji di `tests/test_sinkron_frontend.py`; endpoint reputasi link diuji
+di `tests/test_cek_link.py`, dan endpoint VirusTotal serta utilitas file diuji di
+`tests/test_virustotal.py` serta `tests/test_simulation_utils_endpoints.py`.
 Pemeriksaan dasar berjalan di browser; pindai mendalam hanya mengirim bagian berisiko setelah
 persetujuan pengguna. *(Diperbarui 2026-12-26.)*
 
@@ -69,6 +70,7 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/hash?file=<nama>` | `simulation/routes.py` | – | – |
 | POST   | `/api/virustotal/lookup` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` (aksi eksplisit) |
 | POST   | `/api/cek/reputasi-file` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` |
+| POST   | `/api/cek/reputasi-link` | `cek_link/routes.py` | – (10 request/IP/60 detik) | `inspector.js` |
 | POST   | `/api/cek/pindai` | `pindai/routes.py` | – (5 request/IP/60 detik; maks. 2 pindai bersamaan) | `inspector.js` (setelah persetujuan) |
 | GET    | `/api/admin/status` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/login` | `admin/routes.py` | – | `admin.js` |
@@ -82,9 +84,52 @@ karena frontend membacanya apa adanya.
 | POST   | `/api/admin/clear/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
 
 > **Status FileMate Check tahap lanjut (2026-12-26):** `POST /api/cek/reputasi-file` tersedia sebagai
-> adapter VirusTotal dan `POST /api/cek/pindai` tersedia untuk ClamAV. YARA belum dipakai.
-> `/api/cek/reputasi-link` dan `/api/cek/sandbox` belum tersedia dan menjawab `404`.
+> adapter VirusTotal, `POST /api/cek/reputasi-link` memeriksa URLhaus, OpenPhish, dan umur domain
+> lewat RDAP, serta `POST /api/cek/pindai` tersedia untuk ClamAV. Sandbox dan Google Safe Browsing
+> tidak dipakai di versi ini; YARA juga belum dipakai.
 > `POST /api/virustotal/lookup` tetap menjadi endpoint lookup mentah.
+
+### 2.1 `POST /api/cek/reputasi-link`
+
+Menerima JSON yang tepat berisi `host` dan `path` sebagai teks. Host maksimal 253 karakter dan
+tidak boleh mengandung `/`, `@`, `?`, `#`, spasi, atau karakter kontrol. Path maksimal 2048 karakter
+dan tidak boleh mengandung `?` atau `#`. Field tambahan, tipe selain teks, dan input tidak valid
+menjawab `400`.
+
+Server tidak membuka host atau link. Pencocokan daftar URLhaus/OpenPhish memakai data lokal; lookup
+umur hanya meminta data RDAP domain lewat server RDAP resmi. Maksimal 10 request per IP per 60 detik
+dan 2 pencarian umur domain bersamaan. Jika kedua sumber tidak tersedia, respons `503`; bila salah
+satu tersedia, respons tetap `200`. Link yang belum tercatat tidak dinyatakan aman.
+
+**Respons `200`** (dibungkus format standar):
+```json
+{
+  "status": "ok",
+  "data": {
+    "dilaporkan": false,
+    "umurHari": 30,
+    "umurKet": "Tanggal pendaftaran: 2026-11-26",
+    "sumber": [
+      {
+        "nama": "Daftar phishing (URLhaus dan OpenPhish)",
+        "hasil": "Belum tercatat.",
+        "status": "belum"
+      },
+      {
+        "nama": "Umur domain (RDAP)",
+        "hasil": "Terdaftar 2026-11-26; umur 30 hari.",
+        "status": "aman"
+      }
+    ]
+  }
+}
+```
+
+Status daftar `bahaya` berarti tercatat; `belum` dengan hasil `Belum tercatat.` berarti daftar
+tersedia tanpa kecocokan, sedangkan `Daftar belum tersedia.` berarti hasil daftar tidak diketahui.
+Umur di bawah 30 hari berstatus `bahaya`, umur 30 hari atau lebih `aman`, dan umur tidak diketahui
+`belum`. Ringkasan log tidak menyimpan host atau path; entri `Cek link:` tidak dihitung sebagai
+cek reputasi file oleh ringkasan admin.
 
 > Browser hanya menyimpan ID sesi (`filemate_session_id`) dan nama panggilan. Soal, penilaian, skor,
 > ending, dan hint semuanya dari server.

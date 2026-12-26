@@ -1,4 +1,4 @@
-// FileMate Check di Beranda; tahap 1 jalan di browser, tahap 2 dan 3 lewat cekLanjut() di api.js.
+// FileMate Check di Beranda; tahap 1 jalan di browser dan tahap lanjut lewat cekLanjut() di api.js.
 
 const KETERANGAN_TAB = {
     tabCekFile: 'Cek file dan link sebelum dibuka. Pemeriksaan dasar jalan di perangkatmu.',
@@ -38,8 +38,7 @@ const LANGKAH_PROSES = {
     file: { langkah: ['Membaca isi file', 'Cek jenis asli dan isi arsip', 'Cek nama yang menipu', 'Mencocokkan aturan'], catatan: 'File tetap di perangkatmu. Nggak ada yang diunggah.' },
     link: { langkah: ['Merapikan alamat', 'Cek ciri teknis', 'Cek kemiripan merek'], catatan: 'Link-nya nggak dibuka. Yang dicek cuma alamatnya.' },
     reputasiFile: { langkah: ['Mengirim kode SHA-256', 'Memeriksa laporan VirusTotal', 'Menampilkan jumlah deteksi'], catatan: 'Isi file tetap di perangkatmu.' },
-    reputasiLink: { langkah: ['Mengirim nama domain', 'Mencocokkan ke daftar phishing', 'Cek Google Safe Browsing', 'Cek umur domain (RDAP)'], catatan: 'Query string sudah dibuang sebelum dikirim.' },
-    sandbox: { langkah: ['Mengirim alamat tanpa query string', 'Membuka di sandbox urlscan.io', 'Mengambil screenshot halaman'], catatan: 'Situsnya nggak dibuka di perangkatmu atau server FileMate.' }
+    reputasiLink: { langkah: ['Mengirim host dan path tanpa query string', 'Mencocokkan URLhaus dan OpenPhish', 'Memeriksa umur domain lewat RDAP'], catatan: 'Link tidak dibuka. Query string dan fragment tidak dikirim.' }
 };
 const JEDA_LANGKAH = 450;
 const STATUS_PROSES = { menunggu: 'Menunggu', sedang: 'Sedang dicek', selesai: 'Selesai' };
@@ -49,7 +48,6 @@ const KENDALA = {
     baca: { judul: 'File nggak bisa dibaca', teks: 'File mungkin rusak atau masih diunduh. Coba pilih ulang setelah unduhan selesai.', tombol: 'Pilih file lagi', aksi: 'pilih-ulang' },
     reputasi: { judul: 'Cek reputasi belum tersedia', teks: 'Layanan reputasi belum tersedia atau tidak dapat dihubungi. Hasil tahap 1 tetap berlaku.', tombol: 'Tutup', aksi: 'tutup-kendala' },
     pindai: { judul: 'Pindai mendalam belum tersedia', teks: 'Layanan pindai belum tersedia atau tidak dapat dihubungi. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Tutup', aksi: 'tutup-kendala' },
-    sandbox: { judul: 'Sandbox belum tersedia', teks: 'Layanan sandbox belum tersedia atau tidak dapat dihubungi. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Tutup', aksi: 'tutup-kendala' },
     pisah: { judul: 'Bagian berisiko nggak bisa dipisah', teks: 'Browser ini belum bisa membuka isi arsip itu, atau arsipnya dikunci kata sandi. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Oke', aksi: 'tutup-kendala' }
 };
 
@@ -1155,7 +1153,10 @@ function tabelSumber(judulKolom, baris) {
     return `
         <table class="tabel-sumber">
             <thead><tr><th scope="col">${escapeHTML(judulKolom)}</th><th scope="col">Hasil</th></tr></thead>
-            <tbody>${baris.map(b => `<tr><td>${escapeHTML(b.nama)}</td><td class="hasil-db ${b.status}">${escapeHTML(b.hasil)}</td></tr>`).join('')}</tbody>
+            <tbody>${baris.map(b => {
+                const status = ['bahaya', 'aman', 'belum'].includes(b.status) ? b.status : 'belum';
+                return `<tr><td>${escapeHTML(b.nama)}</td><td class="hasil-db ${status}">${escapeHTML(b.hasil)}</td></tr>`;
+            }).join('')}</tbody>
         </table>`;
 }
 
@@ -1519,6 +1520,9 @@ function terapkanReputasiLink(dasar, rep) {
         ? { status: 'bahaya', teks: 'Tercatat di daftar phishing atau penyebar malware.' }
         : { status: 'belum', teks: 'Belum tercatat. Link penipuan yang baru dibuat sering belum masuk daftar, jadi ini bukan tanda aman.' });
     const umur = h.tanda.find(t => t.nama === 'Umur domain');
+    const daftar = Array.isArray(rep.sumber)
+        ? rep.sumber.find(s => s.nama === 'Daftar phishing (URLhaus dan OpenPhish)')
+        : null;
     if (rep.umurHari === null || rep.umurHari === undefined) {
         Object.assign(umur, { status: 'belum', teks: 'Umur domain nggak tersedia, jadi nggak dihitung.' });
         h.umurDomain = { nilai: 'Nggak tersedia', ket: rep.umurKet || 'Data RDAP nggak tersedia', nada: '' };
@@ -1527,6 +1531,12 @@ function terapkanReputasiLink(dasar, rep) {
         const nilai = rep.umurHari >= 365 ? `${Math.floor(rep.umurHari / 365)} tahun` : `${rep.umurHari} hari`;
         Object.assign(umur, { status: baru ? 'bahaya' : 'aman', teks: baru ? `Baru dibuat ${nilai} lalu.` : `Sudah ${nilai}.` });
         h.umurDomain = { nilai, ket: rep.umurKet, nada: baru ? 'bahaya' : 'aman' };
+    }
+    if (!rep.dilaporkan && daftar && daftar.hasil === 'Daftar belum tersedia.') {
+        Object.assign(lapor, {
+            status: 'belum',
+            teks: 'Daftar phishing belum tersedia, jadi status laporan tidak dapat dibuktikan.'
+        });
     }
     return h;
 }
@@ -1589,7 +1599,7 @@ function lihatHasilLink(e) {
     };
     const contoh = contohLinkAktif && contohLinkAktif === r.host ? contohLinkAktif : null;
     const dasar = contoh ? JSON.parse(JSON.stringify(CONTOH_LINK[contoh].hasil)) : nilaiRisikoLink(r, jawaban);
-    cekLink = { r, contoh, dasar: hitungLevelLink(dasar), reputasi: null, sandbox: null, kendala: '' };
+    cekLink = { r, contoh, dasar: hitungLevelLink(dasar), reputasi: null, kendala: '' };
     box.hidden = true;
     jalankanProses(box, 'link', () => {
         box.hidden = true;
@@ -1604,40 +1614,34 @@ function lihatHasilLink(e) {
 function renderPanelLink(c) {
     const e = escapeHTML;
     const kendala = c.kendala ? kotakKendala(c.kendala) : '';
-    const kartuSandbox = `
-        <div class="kartu-lanjut">
-            <h4>Tahap 3 (opsional) · Lihat lewat sandbox</h4>
-            <p>Situsnya dibuka di sandbox urlscan.io, bukan di perangkatmu atau server FileMate. Hasilnya screenshot halaman, dan nggak dipublikasikan. Yang dikirim: ${e(c.r.tampil)}.</p>
-            <button type="button" class="btn btn-outline" data-aksi="sandbox">Lihat lewat sandbox</button>
-        </div>`;
     if (!c.reputasi) {
         return `
             <h3 class="judul-panel">Mau cek lebih dalam?</h3>
             <p class="sub-panel">Pilih sendiri. Hasil tahap 1 tetap berlaku.</p>
             ${kendala}
-            <div class="daftar-lanjut dua">
+            <div class="daftar-lanjut">
                 <div class="kartu-lanjut">
                     <h4>Tahap 2 · Cek reputasi</h4>
-                    <p>Nama domain dicocokkan dengan daftar phishing dan malware, Google Safe Browsing, dan umur domain lewat RDAP. Yang dikirim cuma ${e(c.r.tampil)}, tanpa query string.</p>
+                    <p>Host dan path dicocokkan dengan URLhaus dan OpenPhish, serta umur domain diperiksa lewat RDAP. Link tidak dibuka. Query string tidak dikirim. Yang dikirim cuma ${e(c.r.tampil)}.</p>
                     <button type="button" class="btn btn-primary" data-aksi="reputasi-link">Cek reputasi</button>
                 </div>
             </div>`;
     }
-    const sandbox = c.sandbox ? `
-        <section class="blok-lanjut" aria-labelledby="judulSandbox">
-            <h3 class="judul-panel" id="judulSandbox">Tahap 3 · Hasil sandbox</h3>
-            <p class="kotak-status ${c.contoh === 'mitranlaga.example' ? 'danger' : 'warning'}"><strong>Screenshot halaman</strong>${e(c.sandbox.teks)}</p>
-            <p class="cek-catatan">Dibuka di urlscan.io mode unlisted. Server FileMate nggak membuka link-nya.</p>
-        </section>` : '';
+    const daftar = Array.isArray(c.reputasi.sumber)
+        ? c.reputasi.sumber.find(s => s.nama === 'Daftar phishing (URLhaus dan OpenPhish)')
+        : null;
+    const catatanDaftar = c.reputasi.dilaporkan ? '' : daftar && daftar.hasil === 'Daftar belum tersedia.'
+        ? '<p class="kotak-status warning"><strong>Daftar belum tersedia</strong>Status laporan link belum bisa dipastikan.</p>'
+        : '<p class="kotak-status warning"><strong>Tidak tercatat bukan berarti aman</strong>Link penipuan yang baru dibuat sering belum masuk daftar laporan.</p>';
     return `
         ${kendala}
         <section class="blok-lanjut" aria-labelledby="judulReputasiLink">
             <h3 class="judul-panel" id="judulReputasiLink">Tahap 2 · Cek reputasi</h3>
             ${tabelSumber('Sumber', c.reputasi.sumber)}
-            ${c.reputasi.dilaporkan ? '' : '<p class="kotak-status warning"><strong>Tidak tercatat bukan berarti aman</strong>Link penipuan yang baru dibuat biasanya belum masuk daftar laporan.</p>'}
+            ${catatanDaftar}
             <p class="cek-catatan">Yang dikirim: ${e(c.r.tampil)}. Query string dibuang sebelum dicek.</p>
         </section>
-        ${c.sandbox ? sandbox : `<div class="daftar-lanjut dua">${kartuSandbox}</div>`}`;
+        `;
 }
 
 function renderCekLink() {
@@ -1653,7 +1657,6 @@ function perbaruiPanelLink(fokusId) {
     renderCekLink();
     const selesai = [1];
     if (cekLink.reputasi) selesai.push(2);
-    if (cekLink.sandbox) selesai.push(3);
     aturTahap('tahapLink', selesai, 0);
     const tujuan = fokusId && $(fokusId);
     if (tujuan) { tujuan.setAttribute('tabindex', '-1'); tujuan.focus(); }
@@ -1672,26 +1675,11 @@ async function jalankanReputasiLink() {
     perbaruiPanelLink(jawab.ok ? 'judulReputasiLink' : 'panelLanjutLink');
 }
 
-async function jalankanSandbox() {
-    const c = cekLink;
-    const panel = $('panelLanjutLink');
-    aturTahap('tahapLink', [1, 2], 3);
-    const wadah = document.createElement('div');
-    wadah.className = 'kotak-proses';
-    panel.querySelector('.daftar-lanjut').replaceWith(wadah);
-    const jawab = await prosesDanTunggu(wadah, 'sandbox', cekLanjut('sandbox', { host: c.r.host, path: c.r.path }));
-    if (cekLink !== c) return;
-    if (!jawab.ok) c.kendala = 'sandbox';
-    else c.sandbox = jawab.data;
-    perbaruiPanelLink(jawab.ok ? 'judulSandbox' : 'panelLanjutLink');
-}
-
 function aksiPanelLink(ev) {
     const tombol = ev.target.closest('[data-aksi]');
     if (!tombol || !cekLink) return;
     const aksi = tombol.dataset.aksi;
     if (aksi === 'reputasi-link') jalankanReputasiLink();
-    else if (aksi === 'sandbox') jalankanSandbox();
     else if (aksi === 'tutup-kendala') { cekLink.kendala = ''; perbaruiPanelLink('panelLanjutLink'); }
 }
 

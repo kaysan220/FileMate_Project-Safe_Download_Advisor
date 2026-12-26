@@ -5,12 +5,14 @@ Dec 24, 2026 · fd
 > **Status implementasi (2026-12-26):** pemeriksaan lokal tahap 1 tersedia di beranda.
 > `/api/cek/reputasi-file` memakai VirusTotal (ambang 5 deteksi) dan `/api/cek/pindai` tersedia
 > dengan ClamAV setelah pengguna menyetujui pengiriman bagian berisiko. YARA belum dipakai.
-> `/api/cek/reputasi-link` dan `/api/cek/sandbox` belum tersedia. Frontend tidak mengganti kegagalan
+> `/api/cek/reputasi-link` memakai URLhaus, OpenPhish, dan umur domain lewat RDAP.
+> Sandbox link dan Google Safe Browsing tidak dipakai di versi ini. Frontend tidak mengganti kegagalan
 > layanan dengan data contoh; bagian lain di dokumen ini yang belum aktif adalah rancangan/target.
 
 ## Ringkasan
 
-FileMate Check v2 memeriksa file dan link dalam tiga tahap. Tiap tahap lebih akurat dari sebelumnya, dan tiap tahap mengirim data lebih sedikit dari yang orang kira. Isi file pribadi tidak pernah meninggalkan perangkat pengguna.
+Pemeriksaan file FileMate Check v2 memiliki tiga tahap; pemeriksaan link berhenti pada tahap 2.
+Tiap tahap mengirim data seperlunya. Isi file pribadi tidak pernah meninggalkan perangkat pengguna.
 
 | Tahap | Jalan di | Yang dikirim keluar | Wajib? |
 | --- | --- | --- | --- |
@@ -48,15 +50,15 @@ YARA belum dipakai di pemeriksaan browser.
 
 ## Tahap 2: cek reputasi tanpa mengirim isi
 
-Tahap 2 mencocokkan sidik file atau domain dengan basis data ancaman yang sudah dikenal. Untuk reputasi file, isi file tidak dikirim dan kode SHA-256 tidak bisa dibalik menjadi isi file. Endpoint reputasi-link belum tersedia.
+Tahap 2 mencocokkan sidik file atau domain dengan basis data ancaman yang sudah dikenal. Untuk reputasi file, isi file tidak dikirim dan kode SHA-256 tidak bisa dibalik menjadi isi file. Untuk link, pengguna secara eksplisit menjalankan endpoint reputasi-link.
 
 | Untuk | Yang dikirim | Dicek ke | Yang dideteksi |
 | --- | --- | --- | --- |
 | File | Kode SHA-256 | VirusTotal (aktif; ambang 5 deteksi malware) | Malware yang sudah dikenal |
 | File | Kode SHA-256 | CIRCL hashlookup (belum dipasang) | File asli yang dikenal (installer resmi, file sistem), untuk mengurangi peringatan palsu |
 | Link | Nama domain | Daftar URLhaus dan OpenPhish yang disimpan di server FileMate | Link phishing dan penyebar malware |
-| Link | Potongan hash URL | Google Safe Browsing | Situs berbahaya yang dilaporkan Google |
-| Link | Nama domain | RDAP / WHOIS | Umur domain, ditampilkan ke pengguna (“terdaftar 3 hari lalu”) |
+| Link | Host dan path tanpa query/fragment | Pencocokan URLhaus dan OpenPhish | Link phishing dan penyebar malware yang sudah tercatat |
+| Link | Nama domain | RDAP resmi | Umur domain; di bawah 30 hari menambah tanda bahaya |
 
 Aturan perantara:
 
@@ -65,6 +67,9 @@ Aturan perantara:
 - File tidak pernah diunggah ke VirusTotal, karena sampel di sana bisa diakses pengguna lain.
 - Hasil “tidak dikenal” berarti belum pernah tercatat, bukan berarti aman.
 - Saat ini reputasi file hanya memakai VirusTotal; `dikenalResmi` tetap `false` karena CIRCL belum tersedia.
+- Server tidak membuka link. `POST /api/cek/reputasi-link` membatasi 10 request/IP/60 detik dan
+  paling banyak 2 pencarian RDAP bersamaan; saat penuh, umur tidak diketahui tanpa menunggu.
+- Daftar yang belum tersedia dan link yang tidak tercatat ditampilkan sebagai keadaan berbeda.
 
 ## Tahap 3: pindai mendalam, hanya bagian berisiko
 
@@ -92,11 +97,13 @@ dijalankan atau ditulis ke disk.
 Ukuran isi semua bagian maksimal 20 MiB (body multipart maksimal 21 MiB), batas 5 request per IP per
 60 detik, dan maksimal 2 pindai bersamaan. Nama bagian diunggah sebagai `bagian-1`, `bagian-2`, dan
 seterusnya; nama file asli tidak dikirim. Gagal ClamAV tidak pernah dianggap aman. Endpoint sandbox
-untuk link belum tersedia.
+untuk link dan Google Safe Browsing tidak dipakai pada versi ini.
 
 ## Aturan naik tahap dan penggabungan skor
 
-Tahap 3 hanya terbuka bila tahap 1 menemukan tanda bahaya, dan hasil deteksi tahap 2 atau 3 selalu menang atas skor tahap 1.
+Untuk file, tahap 3 hanya terbuka bila tahap 1 menemukan tanda bahaya, dan hasil deteksi tahap 2
+atau 3 selalu menang atas skor tahap 1. Pemeriksaan link berakhir di tahap 2; bobot dan batas
+risikonya tetap sama.
 
 *Diagram: Hanya tanda bahaya di tahap 1 yang membuka tahap 3 (alur naik tahap FileMate Check · 3 tahap, 1 gerbang)*
 
@@ -161,9 +168,11 @@ FileMate Check bukan pengganti antivirus. Batasnya perlu ditulis di laporan akhi
 - Tahap 2 hanya mengenali ancaman yang sudah tercatat di basis data pihak ketiga.
 - Phishing di domain lama yang dibobol lolos dari cek umur domain.
 - Beberapa domain negara tidak menyediakan data RDAP. Hasilnya “umur tidak tersedia” dan tidak dihitung.
-- Kuota API gratis (VirusTotal, Safe Browsing) terbatas, jadi tahap 2 bisa sementara tidak tersedia.
+- Feed URLhaus/OpenPhish dan data RDAP dapat sementara tidak tersedia; hasil yang belum diketahui
+  tidak berarti aman.
 
-Rencana pengembangan: sandbox dinamis yang menjalankan file di mesin virtual (misalnya CAPE). Cara ini paling akurat, tetapi terlalu berat dan berisiko untuk proyek semester 1.
+Sandbox dinamis untuk file (misalnya CAPE) hanya rencana pengembangan dan tidak dipakai di versi ini.
+Cara ini lebih berat dan berisiko untuk proyek semester 1.
 
 ## Pembagian tugas logika inti v2 (diperbarui)
 
@@ -181,7 +190,7 @@ Logika inti v2 dikembangkan dari Sprint 1, bukan dibuat dari nol. Status: **Ada*
 | Rohit | Aturan YARA buatan sendiri (belum dipakai) | Baru | folder baru `rules/yara/` |
 | Rohit | Data uji: dokumen bermakro dummy, arsip berisi program dummy, daftar merek, contoh link `.example` + hasil yang diharapkan | Baru | `data/uji/` |
 | Yazid | `clamd` + `freshclam` di server, pindai dari memori, user non-root; YARA belum dipakai | Ubah | server Linux |
-| Yazid | Perantara reputasi tanpa log (MalwareBazaar, VirusTotal, CIRCL, Safe Browsing) dan RDAP/WHOIS | Baru | `backend/app/` (endpoint baru) |
+| Yazid | Perantara reputasi VirusTotal/CIRCL untuk file dan URLhaus/OpenPhish/RDAP untuk link | Ubah | `backend/app/` |
 | Yazid | Feed URLhaus dan OpenPhish diunduh berkala (cron), hak akses dan log tanpa IP | Baru | server Linux, konfigurasi Nginx |
 | Yazid | `file`, `sha256sum`, `ls -l`, `stat` pada file dummy; semua tes jalan di Linux sampai 0 skipped | Ada | `backend/app/simulation/linux_utils.py` |
 | Fardan | Tahap 1 di browser: magic bytes, isi ZIP, RTLO, SHA-256, perapian link (YARA belum dipakai) | Ubah | `tampilan/js/inspector.js` |
@@ -196,7 +205,8 @@ Logika inti v2 dikembangkan dari Sprint 1, bukan dibuat dari nol. Status: **Ada*
 4. Semua diuji dengan data uji tanpa menyimpan sampel malware di repository.
 5. PR ke `main`, uji ulang kasus B04 (scanner), B06 (feedback kosong), dan A10 (CSV injection), lalu tes bersama.
 
-Prioritas berikutnya: reputasi-link dan sandbox masih belum tersedia; YARA juga belum dipakai.
+Prioritas berikutnya: tingkatkan pemantauan feed URLhaus/OpenPhish; sandbox link dan Google Safe
+Browsing tidak dipakai di versi ini, dan YARA belum dipakai.
 
 ## Acuan layar di Figma
 
@@ -210,7 +220,7 @@ Semua layar ada di [file Figma prototype - filemate 2D](https://www.figma.com/de
 | C3b | Proses pindai, diakhiri “Menghapus dari server” |
 | C3c | Hasil terdeteksi dari respons ClamAV |
 | C3d | Hasil tidak terdeteksi, dengan catatan “bukan berarti aman” |
-| L4 | Rancangan cek link tahap 2 dan sandbox (belum tersedia) |
+| L4 | Rancangan cek link tahap 2; sandbox link tidak diimplementasikan |
 | E1 | Pesan kendala: file terlalu besar, file tidak terbaca, layanan reputasi tidak tersedia |
 | A1 sampai A3 | Menu Satgas: masuk maintainer, rekap masukan, konfirmasi hapus |
 | D1 | Contoh tema gelap bagian atas Beranda |
