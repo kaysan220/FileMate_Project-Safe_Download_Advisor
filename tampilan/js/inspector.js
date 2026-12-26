@@ -1,4 +1,4 @@
-// FileMate Check di Beranda; tahap 1 jalan di browser, tahap 2 dan 3 lewat cekLanjut() di api.js.
+// FileMate Check di Beranda; tahap 1 jalan di browser dan tahap lanjut lewat cekLanjut() di api.js.
 
 const KETERANGAN_TAB = {
     tabCekFile: 'Cek file dan link sebelum dibuka. Pemeriksaan dasar jalan di perangkatmu.',
@@ -38,8 +38,7 @@ const LANGKAH_PROSES = {
     file: { langkah: ['Membaca isi file', 'Cek jenis asli dan isi arsip', 'Cek nama yang menipu', 'Mencocokkan aturan'], catatan: 'File tetap di perangkatmu. Nggak ada yang diunggah.' },
     link: { langkah: ['Merapikan alamat', 'Cek ciri teknis', 'Cek kemiripan merek'], catatan: 'Link-nya nggak dibuka. Yang dicek cuma alamatnya.' },
     reputasiFile: { langkah: ['Mengirim kode SHA-256', 'Memeriksa laporan VirusTotal', 'Menampilkan jumlah deteksi'], catatan: 'Isi file tetap di perangkatmu.' },
-    reputasiLink: { langkah: ['Mengirim nama domain', 'Mencocokkan ke daftar phishing', 'Cek Google Safe Browsing', 'Cek umur domain (RDAP)'], catatan: 'Query string sudah dibuang sebelum dikirim.' },
-    sandbox: { langkah: ['Mengirim alamat tanpa query string', 'Membuka di sandbox urlscan.io', 'Mengambil screenshot halaman'], catatan: 'Situsnya nggak dibuka di perangkatmu atau server FileMate.' }
+    reputasiLink: { langkah: ['Mengirim host dan path tanpa query string', 'Mencocokkan URLhaus dan OpenPhish', 'Memeriksa umur domain lewat RDAP'], catatan: 'Link tidak dibuka. Query string dan fragment tidak dikirim.' }
 };
 const JEDA_LANGKAH = 450;
 const STATUS_PROSES = { menunggu: 'Menunggu', sedang: 'Sedang dicek', selesai: 'Selesai' };
@@ -49,7 +48,6 @@ const KENDALA = {
     baca: { judul: 'File nggak bisa dibaca', teks: 'File mungkin rusak atau masih diunduh. Coba pilih ulang setelah unduhan selesai.', tombol: 'Pilih file lagi', aksi: 'pilih-ulang' },
     reputasi: { judul: 'Cek reputasi belum tersedia', teks: 'Layanan reputasi belum tersedia atau tidak dapat dihubungi. Hasil tahap 1 tetap berlaku.', tombol: 'Tutup', aksi: 'tutup-kendala' },
     pindai: { judul: 'Pindai mendalam belum tersedia', teks: 'Layanan pindai belum tersedia atau tidak dapat dihubungi. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Tutup', aksi: 'tutup-kendala' },
-    sandbox: { judul: 'Sandbox belum tersedia', teks: 'Layanan sandbox belum tersedia atau tidak dapat dihubungi. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Tutup', aksi: 'tutup-kendala' },
     pisah: { judul: 'Bagian berisiko nggak bisa dipisah', teks: 'Browser ini belum bisa membuka isi arsip itu, atau arsipnya dikunci kata sandi. Hasil tahap 1 dan 2 tetap berlaku.', tombol: 'Oke', aksi: 'tutup-kendala' }
 };
 
@@ -414,6 +412,31 @@ function cekNama(nama) {
     }
     const spasi = /\s{3,}\.[a-z0-9]{1,5}$/i.test(bersih);
     return { bersih, tersembunyi, ganda, spasi, akhirTitikSpasi };
+}
+
+function kelompokYangDiakui(ext) {
+    const kelompok = kelompokEkstensi(ext);
+    if (kelompok === 'pdf') return 'dokumen';
+    return ['dokumen', 'gambar', 'video', 'audio'].includes(kelompok) ? kelompok : '';
+}
+
+function pesanNamaMenyamar(analisis) {
+    if (!['program', 'skrip'].includes(analisis.kelompok)) return '';
+    const nama = analisis.nama || {};
+    const isi = huruf(analisis.label);
+
+    if (nama.ganda) {
+        const extSebelumnya = nama.ganda.split('.').filter(Boolean)[0];
+        const kelompokDiakui = kelompokYangDiakui(extSebelumnya);
+        if (kelompokDiakui) return `Namanya mengaku ${kelompokDiakui}, padahal isinya ${isi}.`;
+    }
+    if (nama.tersembunyi) return `Nama file memakai karakter pembalik, padahal isinya ${isi}.`;
+    if (nama.spasi) return `Nama file memakai spasi panjang sebelum akhiran, padahal isinya ${isi}.`;
+
+    const kelompokDiakui = kelompokYangDiakui(analisis.ext);
+    return kelompokDiakui
+        ? `Namanya mengaku ${kelompokDiakui}, padahal isinya ${isi}.`
+        : '';
 }
 
 async function bacaIsiZip(file) {
@@ -922,12 +945,16 @@ function nilaiRisikoFile(f) {
             ? { id: 'sumber', nama: 'Sumber', bobot: BOBOT_FILE.sumber, status: 'aman', teks: 'Diunduh dari situs resmi pembuatnya.' }
             : { id: 'sumber', nama: 'Sumber', bobot: BOBOT_FILE.sumber, status: 'bahaya', teks: `Dari ${asalTeks}, bukan dari situs resmi pembuatnya.` });
 
+    const pesanMenyamar = typeof f.namaMenyamar === 'string' ? f.namaMenyamar : '';
     let jenis;
-    if (f.kelompok === 'lain') jenis = { status: 'belum', teks: 'Jenis aslinya belum dikenali dari isinya.' };
+    if (pesanMenyamar) jenis = { status: 'bahaya', teks: pesanMenyamar };
+    else if (f.kelompok === 'lain') jenis = { status: 'belum', teks: 'Jenis aslinya belum dikenali dari isinya.' };
     else if (!f.dugaan || f.dugaan === 'Nggak tahu') jenis = { status: 'belum', teks: 'Kamu belum tahu file ini apa, jadi belum bisa dibandingkan.' };
     else if ((COCOK_DUGAAN[f.dugaan] || []).includes(f.kelompok)) jenis = { status: 'aman', teks: `Kamu kira ${huruf(f.dugaan)}, isinya memang ${huruf(f.label)}.` };
     else jenis = { status: 'bahaya', teks: `Kamu kira ${huruf(f.dugaan)}, padahal isinya ${huruf(f.label)}.` };
-    tanda.push({ id: 'jenis', nama: 'Jenis file', bobot: BOBOT_FILE.jenis, ...jenis });
+    const tandaJenis = { id: 'jenis', nama: 'Jenis file', bobot: BOBOT_FILE.jenis, ...jenis };
+    if (pesanMenyamar) tandaJenis.namaMenyamar = true;
+    tanda.push(tandaJenis);
 
     let checksum;
     const shaResmi = typeof f.shaResmi === 'string' ? f.shaResmi.trim() : '';
@@ -953,17 +980,21 @@ function temuanTahap1(c) {
     const j = c.jawaban;
     const r = c.tahap1;
     const status = (id) => r.tanda.find(t => t.id === id).status;
+    const tandaJenis = r.tanda.find(t => t.id === 'jenis');
+    const namaMenyamar = tandaJenis.namaMenyamar;
     const daftar = [];
-    if (a.nama.tersembunyi) daftar.push({ nada: 'bahaya', teks: `Nama file berisi karakter tersembunyi yang membalik urutan teks. Nama aslinya: ${a.nama.bersih}.` });
-    if (a.nama.ganda) daftar.push({ nada: 'bahaya', teks: `Namanya punya dua akhiran (${a.nama.ganda}). Akhiran terakhir yang menentukan jenis file.` });
-    if (a.nama.spasi) daftar.push({ nada: 'bahaya', teks: 'Ada spasi panjang sebelum akhiran, biasanya supaya akhiran aslinya nggak kelihatan.' });
+    if (!namaMenyamar && a.nama.tersembunyi) daftar.push({ nada: 'bahaya', teks: `Nama file berisi karakter tersembunyi yang membalik urutan teks. Nama aslinya: ${a.nama.bersih}.` });
+    if (!namaMenyamar && a.nama.ganda) daftar.push({ nada: 'bahaya', teks: `Namanya punya dua akhiran (${a.nama.ganda}). Akhiran terakhir yang menentukan jenis file.` });
+    if (!namaMenyamar && a.nama.spasi) daftar.push({ nada: 'bahaya', teks: 'Ada spasi panjang sebelum akhiran, biasanya supaya akhiran aslinya nggak kelihatan.' });
     if (a.nama.akhirTitikSpasi) daftar.push({ nada: 'bahaya', teks: 'Nama file berakhir dengan titik atau spasi; sebagian sistem dapat mengubah cara nama itu dibaca.' });
     const kelompokNama = kelompokEkstensi(a.ext);
     const kelompokIsi = a.kelompok === 'arsip-program' ? 'arsip' : (a.kelompok === 'makro' ? 'dokumen' : a.kelompok);
-    if (kelompokNama && a.kelompok !== 'lain' && kelompokNama !== kelompokIsi && !(kelompokNama === 'dokumen' && kelompokIsi === 'pdf')) {
+    if (!namaMenyamar && kelompokNama && a.kelompok !== 'lain' && kelompokNama !== kelompokIsi && !(kelompokNama === 'dokumen' && kelompokIsi === 'pdf')) {
         daftar.push({ nada: 'bahaya', teks: `Namanya berakhiran .${a.ext}, tapi isinya ${huruf(a.label)}.` });
     }
-    if (status('jenis') === 'bahaya') {
+    if (namaMenyamar) {
+        daftar.push({ nada: 'bahaya', teks: tandaJenis.teks });
+    } else if (status('jenis') === 'bahaya') {
         daftar.push({
             nada: 'bahaya',
             teks: a.kelompok === 'arsip-program'
@@ -1004,7 +1035,8 @@ function hitungTahap1(c) {
     c.tahap1 = nilaiRisikoFile({
         asal: c.jawaban.asal, dugaan: c.jawaban.dugaan, desakan: c.jawaban.desakan,
         kelompok: c.analisis.kelompok, label: c.analisis.label,
-        sha: c.sha, shaResmi: c.jawaban.sha, dikenalResmi: !!(c.reputasi && c.reputasi.dikenalResmi)
+        sha: c.sha, shaResmi: c.jawaban.sha, dikenalResmi: !!(c.reputasi && c.reputasi.dikenalResmi),
+        namaMenyamar: pesanNamaMenyamar(c.analisis)
     });
 }
 
@@ -1155,7 +1187,10 @@ function tabelSumber(judulKolom, baris) {
     return `
         <table class="tabel-sumber">
             <thead><tr><th scope="col">${escapeHTML(judulKolom)}</th><th scope="col">Hasil</th></tr></thead>
-            <tbody>${baris.map(b => `<tr><td>${escapeHTML(b.nama)}</td><td class="hasil-db ${b.status}">${escapeHTML(b.hasil)}</td></tr>`).join('')}</tbody>
+            <tbody>${baris.map(b => {
+                const status = ['bahaya', 'aman', 'belum'].includes(b.status) ? b.status : 'belum';
+                return `<tr><td>${escapeHTML(b.nama)}</td><td class="hasil-db ${status}">${escapeHTML(b.hasil)}</td></tr>`;
+            }).join('')}</tbody>
         </table>`;
 }
 
@@ -1519,6 +1554,9 @@ function terapkanReputasiLink(dasar, rep) {
         ? { status: 'bahaya', teks: 'Tercatat di daftar phishing atau penyebar malware.' }
         : { status: 'belum', teks: 'Belum tercatat. Link penipuan yang baru dibuat sering belum masuk daftar, jadi ini bukan tanda aman.' });
     const umur = h.tanda.find(t => t.nama === 'Umur domain');
+    const daftar = Array.isArray(rep.sumber)
+        ? rep.sumber.find(s => s.nama === 'Daftar phishing (URLhaus dan OpenPhish)')
+        : null;
     if (rep.umurHari === null || rep.umurHari === undefined) {
         Object.assign(umur, { status: 'belum', teks: 'Umur domain nggak tersedia, jadi nggak dihitung.' });
         h.umurDomain = { nilai: 'Nggak tersedia', ket: rep.umurKet || 'Data RDAP nggak tersedia', nada: '' };
@@ -1527,6 +1565,12 @@ function terapkanReputasiLink(dasar, rep) {
         const nilai = rep.umurHari >= 365 ? `${Math.floor(rep.umurHari / 365)} tahun` : `${rep.umurHari} hari`;
         Object.assign(umur, { status: baru ? 'bahaya' : 'aman', teks: baru ? `Baru dibuat ${nilai} lalu.` : `Sudah ${nilai}.` });
         h.umurDomain = { nilai, ket: rep.umurKet, nada: baru ? 'bahaya' : 'aman' };
+    }
+    if (!rep.dilaporkan && daftar && daftar.hasil === 'Daftar belum tersedia.') {
+        Object.assign(lapor, {
+            status: 'belum',
+            teks: 'Daftar phishing belum tersedia, jadi status laporan tidak dapat dibuktikan.'
+        });
     }
     return h;
 }
@@ -1589,7 +1633,7 @@ function lihatHasilLink(e) {
     };
     const contoh = contohLinkAktif && contohLinkAktif === r.host ? contohLinkAktif : null;
     const dasar = contoh ? JSON.parse(JSON.stringify(CONTOH_LINK[contoh].hasil)) : nilaiRisikoLink(r, jawaban);
-    cekLink = { r, contoh, dasar: hitungLevelLink(dasar), reputasi: null, sandbox: null, kendala: '' };
+    cekLink = { r, contoh, dasar: hitungLevelLink(dasar), reputasi: null, kendala: '' };
     box.hidden = true;
     jalankanProses(box, 'link', () => {
         box.hidden = true;
@@ -1604,40 +1648,34 @@ function lihatHasilLink(e) {
 function renderPanelLink(c) {
     const e = escapeHTML;
     const kendala = c.kendala ? kotakKendala(c.kendala) : '';
-    const kartuSandbox = `
-        <div class="kartu-lanjut">
-            <h4>Tahap 3 (opsional) · Lihat lewat sandbox</h4>
-            <p>Situsnya dibuka di sandbox urlscan.io, bukan di perangkatmu atau server FileMate. Hasilnya screenshot halaman, dan nggak dipublikasikan. Yang dikirim: ${e(c.r.tampil)}.</p>
-            <button type="button" class="btn btn-outline" data-aksi="sandbox">Lihat lewat sandbox</button>
-        </div>`;
     if (!c.reputasi) {
         return `
             <h3 class="judul-panel">Mau cek lebih dalam?</h3>
             <p class="sub-panel">Pilih sendiri. Hasil tahap 1 tetap berlaku.</p>
             ${kendala}
-            <div class="daftar-lanjut dua">
+            <div class="daftar-lanjut">
                 <div class="kartu-lanjut">
                     <h4>Tahap 2 · Cek reputasi</h4>
-                    <p>Nama domain dicocokkan dengan daftar phishing dan malware, Google Safe Browsing, dan umur domain lewat RDAP. Yang dikirim cuma ${e(c.r.tampil)}, tanpa query string.</p>
+                    <p>Host dan path dicocokkan dengan URLhaus dan OpenPhish, serta umur domain diperiksa lewat RDAP. Link tidak dibuka. Query string tidak dikirim. Yang dikirim cuma ${e(c.r.tampil)}.</p>
                     <button type="button" class="btn btn-primary" data-aksi="reputasi-link">Cek reputasi</button>
                 </div>
             </div>`;
     }
-    const sandbox = c.sandbox ? `
-        <section class="blok-lanjut" aria-labelledby="judulSandbox">
-            <h3 class="judul-panel" id="judulSandbox">Tahap 3 · Hasil sandbox</h3>
-            <p class="kotak-status ${c.contoh === 'mitranlaga.example' ? 'danger' : 'warning'}"><strong>Screenshot halaman</strong>${e(c.sandbox.teks)}</p>
-            <p class="cek-catatan">Dibuka di urlscan.io mode unlisted. Server FileMate nggak membuka link-nya.</p>
-        </section>` : '';
+    const daftar = Array.isArray(c.reputasi.sumber)
+        ? c.reputasi.sumber.find(s => s.nama === 'Daftar phishing (URLhaus dan OpenPhish)')
+        : null;
+    const catatanDaftar = c.reputasi.dilaporkan ? '' : daftar && daftar.hasil === 'Daftar belum tersedia.'
+        ? '<p class="kotak-status warning"><strong>Daftar belum tersedia</strong>Status laporan link belum bisa dipastikan.</p>'
+        : '<p class="kotak-status warning"><strong>Tidak tercatat bukan berarti aman</strong>Link penipuan yang baru dibuat sering belum masuk daftar laporan.</p>';
     return `
         ${kendala}
         <section class="blok-lanjut" aria-labelledby="judulReputasiLink">
             <h3 class="judul-panel" id="judulReputasiLink">Tahap 2 · Cek reputasi</h3>
             ${tabelSumber('Sumber', c.reputasi.sumber)}
-            ${c.reputasi.dilaporkan ? '' : '<p class="kotak-status warning"><strong>Tidak tercatat bukan berarti aman</strong>Link penipuan yang baru dibuat biasanya belum masuk daftar laporan.</p>'}
+            ${catatanDaftar}
             <p class="cek-catatan">Yang dikirim: ${e(c.r.tampil)}. Query string dibuang sebelum dicek.</p>
         </section>
-        ${c.sandbox ? sandbox : `<div class="daftar-lanjut dua">${kartuSandbox}</div>`}`;
+        `;
 }
 
 function renderCekLink() {
@@ -1653,7 +1691,6 @@ function perbaruiPanelLink(fokusId) {
     renderCekLink();
     const selesai = [1];
     if (cekLink.reputasi) selesai.push(2);
-    if (cekLink.sandbox) selesai.push(3);
     aturTahap('tahapLink', selesai, 0);
     const tujuan = fokusId && $(fokusId);
     if (tujuan) { tujuan.setAttribute('tabindex', '-1'); tujuan.focus(); }
@@ -1672,26 +1709,11 @@ async function jalankanReputasiLink() {
     perbaruiPanelLink(jawab.ok ? 'judulReputasiLink' : 'panelLanjutLink');
 }
 
-async function jalankanSandbox() {
-    const c = cekLink;
-    const panel = $('panelLanjutLink');
-    aturTahap('tahapLink', [1, 2], 3);
-    const wadah = document.createElement('div');
-    wadah.className = 'kotak-proses';
-    panel.querySelector('.daftar-lanjut').replaceWith(wadah);
-    const jawab = await prosesDanTunggu(wadah, 'sandbox', cekLanjut('sandbox', { host: c.r.host, path: c.r.path }));
-    if (cekLink !== c) return;
-    if (!jawab.ok) c.kendala = 'sandbox';
-    else c.sandbox = jawab.data;
-    perbaruiPanelLink(jawab.ok ? 'judulSandbox' : 'panelLanjutLink');
-}
-
 function aksiPanelLink(ev) {
     const tombol = ev.target.closest('[data-aksi]');
     if (!tombol || !cekLink) return;
     const aksi = tombol.dataset.aksi;
     if (aksi === 'reputasi-link') jalankanReputasiLink();
-    else if (aksi === 'sandbox') jalankanSandbox();
     else if (aksi === 'tutup-kendala') { cekLink.kendala = ''; perbaruiPanelLink('panelLanjutLink'); }
 }
 

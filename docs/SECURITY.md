@@ -173,7 +173,10 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - Analyzer membaca struktur/pola secara statis, tidak mengeksekusi executable, macro, atau script.
   Cakupan terbatas ditandai `partial`, `unsupported`, atau `unknown`; limit per format ada di
   [SCANNER.md](SCANNER.md).
-- YARA belum dipakai. `/api/cek/reputasi-link` dan `/api/cek/sandbox` belum tersedia.
+- `/api/cek/reputasi-link` memeriksa daftar phishing lokal URLhaus/OpenPhish dan umur domain melalui
+  RDAP; server tidak membuka host atau link dan tidak menyimpan host/path di log. Ada batas 10
+  request/IP/60 detik serta maksimal 2 lookup umur bersamaan. Sandbox link dan Google Safe Browsing
+  tidak dipakai di versi ini. YARA belum dipakai.
 - Hash browser dibatasi 2 GiB. Hash dihitung per chunk 1 MiB, sehingga memori tetap terbatas;
   file yang lebih besar tidak di-hash dan tidak dapat di-lookup, dan analyzer lokal yang relevan tetap mematuhi limitnya.
 
@@ -218,8 +221,8 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - **Retensi:** Log lebih dari 30 hari dibersihkan maksimal sekali per jam; jumlah tabel dibatasi
   20.000 baris dengan membuang yang tertua lebih dulu. Pencarian admin memakai parameter dan
   memperlakukan `%` / `_` sebagai teks literal. Ekspor memakai `sanitasi_teks_csv()` dan BOM UTF-8.
-- `jumlah_cek_30_hari()` mengecualikan ringkasan berawalan `Pindai file:` agar pindai tidak dihitung
-  sebagai cek reputasi.
+- `jumlah_cek_30_hari()` mengecualikan ringkasan berawalan `Pindai file:` dan `Cek link:` agar hanya
+  cek reputasi file yang dihitung.
 - **Akses:** `GET /api/admin/logs` dan `GET /api/admin/export/logs` memerlukan sesi admin.
 - **Kode:** `log_kejadian/`, `db.py`, `admin/routes.py`, `admin/export.py`, `_pasang_error_handler()` di `__init__.py`.
 
@@ -235,7 +238,8 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
   garis bawah, dan tanda hubung, lalu dibatasi 100 karakter.
 - Log hanya menyimpan kategori anonim `Pindai file: terdeteksi`, `Pindai file: tidak terdeteksi`,
   atau `Pindai file: layanan tidak tersedia`; nama file, isi, ukuran, hash, dan IP tidak dicatat.
-- YARA belum dipakai. `/api/cek/reputasi-link` dan `/api/cek/sandbox` belum tersedia.
+- YARA belum dipakai. Sandbox link tidak dibuat; pemeriksaan link menggunakan endpoint reputasi
+  tersendiri, bukan tahap pindai ClamAV.
 - **Kode:** `pindai/clamav.py`, `pindai/routes.py`, `config.py`, `common/kiriman.py`.
 - **Bukti uji:** `tests/test_clamav.py` memakai server `clamd` tiruan lokal.
 
@@ -248,6 +252,9 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
   dalam lock yang sama dengan pembatas kuota dan tidak membuat request keluar.
 - Pemeriksaan database memberi peringatan jika di Linux file dapat dibaca group atau pengguna lain;
   pemeriksaan disk dan kuota juga memberi peringatan pada ambang kapasitas yang ditetapkan.
+- Status daftar phishing membaca waktu pembaruan URLhaus dan OpenPhish dari `terakhir.json`.
+  Respons tidak menampilkan path file dan file JSON yang hilang atau rusak tidak menggagalkan
+  endpoint.
 
 Konfigurasi dan nilai default tanpa rahasia ada di [PANDUAN_KONFIGURASI.md](PANDUAN_KONFIGURASI.md).
 Pengujian regresi dan known limitations dicatat di [TESTING.md](TESTING.md).
