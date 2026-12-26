@@ -122,8 +122,12 @@ const CONTOH_FILE = {
     }
 };
 
-// CONTOH — daftar merek menunggu data dari Rohit (TODO data)
-const MEREK_CONTOH = ['mitraniaga.example', 'editvideo.example', 'nontonin.example', 'sinarjaya.example'];
+const DAFTAR_MEREK = [
+    'mitraniaga.example', 'editvideo.example', 'nontonin.example', 'sinarjaya.example',
+    'tokobuku.example', 'bankcendana.example', 'kirimkilat.example', 'dompetrupa.example',
+    'kampusnalar.example', 'layanwarga.example', 'pasarlembayung.example', 'tiketjelajah.example',
+    'klinikteduh.example', 'listrikpijar.example', 'sekolahrimba.example'
+];
 const PEMENDEK_LINK = ['bit.ly', 's.id', 'tinyurl.com', 't.co', 'goo.gl', 'cutt.ly', 'shorturl.at', 'rb.gy', 'is.gd', 'ow.ly'];
 
 const CONTOH_LINK = {
@@ -1425,8 +1429,9 @@ function domainUtama(host) {
 
 function cekMirip(host) {
     const utama = domainUtama(host);
-    for (const merek of MEREK_CONTOH) {
-        if (utama === merek) return { resmi: merek };
+    const merekResmi = DAFTAR_MEREK.find(merek => utama === merek);
+    if (merekResmi) return { resmi: merekResmi };
+    for (const merek of DAFTAR_MEREK) {
         const namaMerek = merek.split('.')[0];
         const namaHost = utama.split('.')[0];
         if (jarakEdit(namaHost, namaMerek) <= 2) return { mirip: merek, alasan: `Beda tipis dengan ${merek} ("${namaHost}" vs "${namaMerek}").` };

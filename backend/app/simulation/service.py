@@ -166,23 +166,27 @@ def _pembahasan_skenario(data, sken):
     }
 
 
-def _hasil_filemate(sken):
+def _hasil_filemate(sken, data):
     """Analisis FileMate untuk file utama workspace; hanya kirim di pembahasan."""
     workspace = sken.get("workspace")
     if not workspace:
         return None
-    file_id = workspace.get("filePenipu")
-    file = next((f for f in sken.get("files", []) if f["id"] == file_id), None)
+    files = sken.get("files", [])
+    if not files:
+        return None
+    file = next(
+        (
+            f for f in files
+            if f.get("isMalware") and data["keputusan"].get(f["id"]) == "open"
+        ),
+        None,
+    )
     if file is None:
-        files = sken.get("files", [])
-        if not files:
-            return None
         file = max(files, key=lambda f: nilai_risiko_file(f)["skor"])
-        file_id = file["id"]
 
     analisis = nilai_risiko_file(file)
     return {
-        "file": file.get("realName", file_id),
+        "file": file.get("realName", file["id"]),
         "risk_score": analisis["skor"],
         "risk_category": analisis["kategori"],
         "checks": [
@@ -369,7 +373,7 @@ def tinggalkan_skenario(sid, scenario_id):
         "signs": temuan["signs"],
         **_pembahasan_skenario(data, sken),
         "real_case": sken.get("workspace", {}).get("kasusNyata"),
-        "filemate": _hasil_filemate(sken),
+        "filemate": _hasil_filemate(sken, data),
     }
 
 
@@ -404,7 +408,7 @@ def putuskan(sid, file_id, aksi):
                 **_pembahasan_skenario(data, sken),
                 "signs": _temuan_skenario(data, sken)[0]["signs"],
                 "real_case": sken.get("workspace", {}).get("kasusNyata"),
-                "filemate": _hasil_filemate(sken),
+                "filemate": _hasil_filemate(sken, data),
             }
 
     malware = info["isMalware"]
@@ -489,7 +493,7 @@ def selesaikan(sid):
             "counts": counts,
             **temuan,
             **_pembahasan_skenario(data, sken),
-            "filemate": _hasil_filemate(sken),
+            "filemate": _hasil_filemate(sken, data),
         })
 
     riwayat = []

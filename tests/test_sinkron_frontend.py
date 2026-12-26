@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import random
 import re
 import shutil
 import sqlite3
@@ -458,6 +459,11 @@ class TesKontrakFrontend(_DasarServer):
         )
         self.assertEqual(data_ditinggalkan["interrupted_files"], 0)
         self.assertEqual(data_ditinggalkan["undecided_files"], len(sken["files"]))
+        sken_asli = service._sesi[sid]["skenario"][sken["id"]]
+        file_tertinggi = max(
+            sken_asli["files"], key=lambda file: nilai_risiko_file(file)["skor"]
+        )
+        self.assertEqual(data_ditinggalkan["filemate"]["file"], file_tertinggi["realName"])
         for field in ("ending_type", "ending", "lesson_title", "lesson_body", "real_life_tip",
                       "signs", "real_case", "filemate"):
             self.assertIn(field, data_ditinggalkan)
@@ -472,6 +478,48 @@ class TesKontrakFrontend(_DasarServer):
         self.assertEqual((hasil["score"], hasil["malware_opened"], hasil["false_alarm"]), (100, 0, 0))
         self.assertEqual(hasil["history"], [])
         self.assertEqual(sum(s["undecided_files"] for s in hasil["scenarios"]), jumlah_file)
+
+    def test_filemate_membahas_jebakan_yang_dibuka_di_decide_dan_leave(self):
+        state = random.getstate()
+        random.seed(20261226)
+        urutan_file = set()
+        try:
+            for file_id, nama in (
+                ("ek1_f4", "Tagihan_Jatuh_Tempo.pdf.exe"),
+                ("ek1_f5", "Revisi_Rapat.pdf.exe"),
+            ):
+                for _ in range(8):
+                    mulai = self.mulai_sesi()
+                    sid = mulai["session_id"]
+                    sken_publik = next(
+                        sken for sken in mulai["scenarios"]
+                        if sken["id"] == "email_kantor_01"
+                    )
+                    sken = service._sesi[sid]["skenario"][sken_publik["id"]]
+                    urutan_file.add(tuple(file["id"] for file in sken["files"]))
+                    jebakan = next(file for file in sken["files"] if file["id"] == file_id)
+                    self.assertTrue(jebakan["isMalware"])
+                    self.assertNotIn("filemate", mulai)
+
+                    dibuka = self.sesi(
+                        sid, "decide", {"file_id": file_id, "action": "open"}
+                    )
+                    self.assertEqual(dibuka.status_code, 200)
+                    hasil_buka = dibuka.get_json()["data"]
+                    self.assertTrue(hasil_buka["scenario_done"])
+                    self.assertEqual(hasil_buka["filemate"]["file"], nama)
+
+                    ditinggalkan = self.sesi(
+                        sid, "leave", {"scenario_id": sken_publik["id"]}
+                    )
+                    self.assertEqual(ditinggalkan.status_code, 200)
+                    self.assertEqual(
+                        ditinggalkan.get_json()["data"]["filemate"]["file"], nama
+                    )
+                    self.assertEqual(self.sesi(sid, "finish").status_code, 200)
+        finally:
+            random.setstate(state)
+        self.assertGreater(len(urutan_file), 1)
 
     def test_jebakan_memutus_kasus_dan_sisa_tidak_menghalangi_simpan(self):
         self.assertEqual(os.path.realpath(self.app.config["SKENARIO_PATH"]), os.path.realpath(SKENARIO_JSON))
@@ -595,10 +643,9 @@ class TesKontrakFrontend(_DasarServer):
 
         sken_publik = next(s for s in mulai["scenarios"] if "workspace" in s)
         sken_asli = service._sesi[sid]["skenario"][sken_publik["id"]]
-        file_utama_id = sken_asli["workspace"].get("filePenipu")
-        file_utama = next((f for f in sken_asli["files"] if f["id"] == file_utama_id), None)
-        if file_utama is None:
-            file_utama = max(sken_asli["files"], key=lambda f: nilai_risiko_file(f)["skor"])
+        file_utama = max(
+            sken_asli["files"], key=lambda f: nilai_risiko_file(f)["skor"]
+        )
         filemate_expected = nilai_risiko_file(file_utama)
 
         respons_akhir = None
@@ -715,7 +762,7 @@ class TesKontrakFrontend(_DasarServer):
         self.assertNotIn("rinaTanya", config)
         self.assertIn("apiKirimJSON(endpoint, data)", api)
         self.assertNotIn("CONTOH_LANJUT_UMUM", inspector)
-        self.assertIn("MEREK_CONTOH", inspector)
+        self.assertIn("DAFTAR_MEREK", inspector)
         self.assertIn("function cekMirip(host)", inspector)
         self.assertIn("const mirip = cekMirip(r.host);", inspector)
         self.assertNotIn("CONTOH — menunggu backend item #", inspector)
