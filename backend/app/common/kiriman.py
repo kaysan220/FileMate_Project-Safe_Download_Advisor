@@ -18,6 +18,7 @@ _PESAN_BATAS = {
     "skor": "Terlalu banyak kiriman skor. Coba lagi nanti.",
     "feedback": "Terlalu banyak kiriman masukan. Coba lagi nanti.",
     "virustotal": "Terlalu banyak permintaan lookup VirusTotal. Coba lagi nanti.",
+    "pindai": "Terlalu banyak permintaan pindai. Coba lagi nanti.",
 }
 
 

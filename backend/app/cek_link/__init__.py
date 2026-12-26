@@ -1,0 +1,1 @@
+# Modul pemeriksaan link (umur domain dan daftar phishing).

@@ -90,3 +90,8 @@ class Config:
     VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_HARI = angka_env(
         "VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_HARI", 100
     )
+
+    # ClamAV clamd; host kosong menonaktifkan pindai mendalam.
+    CLAMAV_HOST = (os.environ.get("CLAMAV_HOST") or "").strip()
+    CLAMAV_PORT = angka_env("CLAMAV_PORT", 3310)
+    CLAMAV_TIMEOUT_DETIK = angka_env("CLAMAV_TIMEOUT_DETIK", 60)

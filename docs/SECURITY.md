@@ -144,7 +144,8 @@ Dipasang `_pasang_security_headers()` di `__init__.py` untuk setiap respons:
 Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 
 ### S-11 Pembatasan sumber daya (DoS sederhana)
-- `MAX_CONTENT_LENGTH = 16 KB` → `413`.
+- Batas body umum `MAX_CONTENT_LENGTH = 16 KB` → `413`. Hanya `POST /api/cek/pindai` yang menaikkan
+  batas request per-request menjadi 21 MiB; byte file gabungan dibatasi 20 MiB.
 - Maks 500 sesi aktif → `503`; TTL sesi 1 jam.
 - `limit` pada leaderboard (1–50) dan admin feedback (1–1000) dibatasi.
 - File dummy di atas 50 MB tidak di-hash (`MAX_FILE_SIZE_BYTES`).
@@ -162,13 +163,15 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 
 ### S-14 Privasi scanner beranda
 - `inspector.js` membaca file pengguna dan menghitung SHA-256 **di browser** (implementasi JavaScript yang dibaca per chunk).
-- Byte file tidak dikirim ke server FileMate. Lookup reputasi hanya berlangsung setelah pengguna
-  memilih tombolnya dan hanya mengirim SHA-256; hash tersebut dapat diketahui VirusTotal.
+- Pemeriksaan dasar tidak mengirim byte file. Lookup reputasi file hanya berlangsung setelah pengguna
+  memilih tombolnya dan hanya mengirim SHA-256; hash tersebut dapat diketahui VirusTotal. Pindai
+  mendalam ClamAV hanya mengirim bagian berisiko setelah persetujuan eksplisit.
 - Hasil lokal, reputasi eksternal, dan keputusan risiko ditampilkan terpisah. Kegagalan lookup
   tidak menghapus temuan lokal; kategori `safe` bukan bukti keamanan mutlak.
 - Analyzer membaca struktur/pola secara statis, tidak mengeksekusi executable, macro, atau script.
   Cakupan terbatas ditandai `partial`, `unsupported`, atau `unknown`; limit per format ada di
   [SCANNER.md](SCANNER.md).
+- YARA belum dipakai. `/api/cek/reputasi-link` dan `/api/cek/sandbox` belum tersedia.
 - Hash browser dibatasi 2 GiB. Hash dihitung per chunk 1 MiB, sehingga memori tetap terbatas;
   file yang lebih besar tidak di-hash dan tidak dapat di-lookup, dan analyzer lokal yang relevan tetap mematuhi limitnya.
 
@@ -213,8 +216,25 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - **Retensi:** Log lebih dari 30 hari dibersihkan maksimal sekali per jam; jumlah tabel dibatasi
   20.000 baris dengan membuang yang tertua lebih dulu. Pencarian admin memakai parameter dan
   memperlakukan `%` / `_` sebagai teks literal. Ekspor memakai `sanitasi_teks_csv()` dan BOM UTF-8.
+- `jumlah_cek_30_hari()` mengecualikan ringkasan berawalan `Pindai file:` agar pindai tidak dihitung
+  sebagai cek reputasi.
 - **Akses:** `GET /api/admin/logs` dan `GET /api/admin/export/logs` memerlukan sesi admin.
 - **Kode:** `log_kejadian/`, `db.py`, `admin/routes.py`, `admin/export.py`, `_pasang_error_handler()` di `__init__.py`.
+
+### S-19 Pindai mendalam ClamAV
+- **Ancaman:** unggahan bagian yang sensitif, konsumsi resource, atau menyatakan aman saat pemindai gagal.
+- **Kontrol:** `POST /api/cek/pindai` meminta persetujuan di browser, menerima 1–50 bagian dengan total
+  maksimal 20 MiB, mengirim `zINSTREAM` ke ClamAV dari memori, dan tidak pernah menulis unggahan ke disk
+  atau menjalankannya. Nama file asli tidak dikirim dari browser.
+- Maksimal 5 request/IP/60 detik dan 2 pindai aktif per proses; `CLAMAV_HOST` kosong menonaktifkan
+  layanan. Timeout, koneksi gagal, respons kosong/ERROR/tidak dikenal, atau kegagalan bagian tanpa
+  deteksi positif menjadi `503`, tidak pernah “aman”. Jika ada deteksi positif, temuannya tetap
+  ditampilkan meskipun bagian lain gagal.
+- Log hanya menyimpan kategori anonim `Pindai file: terdeteksi`, `Pindai file: tidak terdeteksi`,
+  atau `Pindai file: layanan tidak tersedia`; nama file, isi, ukuran, hash, dan IP tidak dicatat.
+- YARA belum dipakai. `/api/cek/reputasi-link` dan `/api/cek/sandbox` belum tersedia.
+- **Kode:** `pindai/clamav.py`, `pindai/routes.py`, `config.py`, `common/kiriman.py`.
+- **Bukti uji:** `tests/test_clamav.py` memakai server `clamd` tiruan lokal.
 
 Konfigurasi dan nilai default tanpa rahasia ada di [PANDUAN_KONFIGURASI.md](PANDUAN_KONFIGURASI.md).
 Pengujian regresi dan known limitations dicatat di [TESTING.md](TESTING.md).

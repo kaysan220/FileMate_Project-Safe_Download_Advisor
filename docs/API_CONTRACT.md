@@ -1,13 +1,16 @@
 # API CONTRACT — FileMate
 
 Base URL: `/api` (pengembangan: `http://127.0.0.1:5000/api`, server dijalankan dengan `python backend/wsgi.py`).
-Semua body request & respons berformat JSON (`Content-Type: application/json`), kecuali unduhan CSV.
-Body request maksimal **16 KB** (lebih dari itu → `413`).
+Semua body request & respons berformat JSON (`Content-Type: application/json`), kecuali unduhan CSV
+dan `POST /api/cek/pindai` yang memakai `multipart/form-data`. Batas body umum **16 KB** (lebih dari
+itu → `413`); endpoint pindai menerima body sampai 21 MiB untuk menampung overhead multipart, dengan
+isi semua bagian dibatasi 20 MiB.
 
 Semua endpoint dilayani satu server, `backend/`, dengan data di `data/filemate.db` (SQLite).
 Kontrak endpoint simulasi diuji di `tests/test_sinkron_frontend.py`; endpoint VirusTotal dan
 utilitas file diuji di `tests/test_virustotal.py` serta `tests/test_simulation_utils_endpoints.py`.
-Scanner lokal berjalan di browser dan tidak memiliki endpoint upload file. *(Diperbarui 2026-12-22.)*
+Pemeriksaan dasar berjalan di browser; pindai mendalam hanya mengirim bagian berisiko setelah
+persetujuan pengguna. *(Diperbarui 2026-12-26.)*
 
 ---
 
@@ -39,7 +42,7 @@ karena frontend membacanya apa adanya.
 | 423  | Login admin dari IP ini diblokir (dibuka tim backend di server) |
 | 429  | Terlalu banyak percobaan / kiriman |
 | 500  | Error server (traceback tersanitasi di log server; respons tetap generik) |
-| 503  | Server penuh (sesi) / perintah Linux gagal / password admin belum diatur di server |
+| 503  | Server penuh (sesi/pemindai) / layanan pindai atau reputasi gagal / perintah Linux gagal / password admin belum diatur di server |
 
 ---
 
@@ -66,6 +69,7 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/hash?file=<nama>` | `simulation/routes.py` | – | – |
 | POST   | `/api/virustotal/lookup` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` (aksi eksplisit) |
 | POST   | `/api/cek/reputasi-file` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` |
+| POST   | `/api/cek/pindai` | `pindai/routes.py` | – (5 request/IP/60 detik; maks. 2 pindai bersamaan) | `inspector.js` (setelah persetujuan) |
 | GET    | `/api/admin/status` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/login` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/logout` | `admin/routes.py` | – | `admin.js` |
@@ -77,10 +81,10 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/admin/export/<scores\|feedback\|logs>` | `admin/routes.py` | admin | `admin.js` |
 | POST   | `/api/admin/clear/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
 
-> **Status FileMate Check tahap lanjut (2026-12-25):** `POST /api/cek/reputasi-file` sudah tersedia
-> sebagai adapter VirusTotal. `/api/cek/reputasi-link`, `/api/cek/pindai`, dan `/api/cek/sandbox`
-> belum tersedia dan masih menjawab `404`. Frontend menampilkan kendala layanan dan tidak memakai
-> hasil contoh sebagai fallback. `POST /api/virustotal/lookup` tetap menjadi endpoint lookup mentah.
+> **Status FileMate Check tahap lanjut (2026-12-26):** `POST /api/cek/reputasi-file` tersedia sebagai
+> adapter VirusTotal dan `POST /api/cek/pindai` tersedia untuk ClamAV. YARA belum dipakai.
+> `/api/cek/reputasi-link` dan `/api/cek/sandbox` belum tersedia dan menjawab `404`.
+> `POST /api/virustotal/lookup` tetap menjadi endpoint lookup mentah.
 
 > Browser hanya menyimpan ID sesi (`filemate_session_id`) dan nama panggilan. Soal, penilaian, skor,
 > ending, dan hint semuanya dari server.
@@ -589,6 +593,39 @@ tidak boleh ditambahkan ke `api.js`, HTML, atau JavaScript browser.
 Konfigurasi dan default variabel tanpa nilai rahasia ada di
 [PANDUAN_KONFIGURASI.md](PANDUAN_KONFIGURASI.md) dan [.env.example](../.env.example). Cakupan format
 dan limit analyzer browser dijelaskan di [SCANNER.md](SCANNER.md).
+
+### `POST /api/cek/pindai` — pindai ClamAV
+
+Endpoint menerima `multipart/form-data` dengan 1–50 file pada field berulang `bagian`. Konten harus
+tidak kosong dan jumlah byte seluruh bagian paling banyak 20 MiB; request dibatasi 21 MiB untuk
+overhead multipart. Host ClamAV dikonfigurasi di `CLAMAV_HOST` (kosong berarti layanan mati),
+port bawaan 3310, dan timeout bawaan 60 detik. Setiap bagian dikirim ke `clamd` melalui `zINSTREAM`,
+diproses dari memori, dan tidak pernah dijalankan atau ditulis ke disk.
+
+Hanya nama field yang tetap `bagian`; browser mengirim nama file generik `bagian-1`, `bagian-2`, dan
+seterusnya, bukan nama asli. Nama file, isi, ukuran, dan hash tidak dicatat. Batasnya 5 permintaan per
+IP per 60 detik dan 2 request pindai berjalan bersamaan. Hasil `stream: OK` berarti “Tidak
+terdeteksi”, bukan bukti aman; signature `FOUND` ditampilkan dari respons ClamAV. YARA belum dipakai.
+
+Respons `200` dibungkus format standar:
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "terdeteksi": false,
+    "dihapus": true,
+    "hasil": [{"nama": "ClamAV", "hasil": "Tidak terdeteksi.", "status": "belum"}]
+  }
+}
+```
+
+Format/field tidak valid atau bagian kosong menghasilkan `400`; batas ukuran menghasilkan `413`;
+rate limit menghasilkan `429`; pemindai sibuk menghasilkan `503` dengan pesan `Pemindai sedang sibuk`.
+Host kosong, kegagalan ClamAV, atau hasil yang tidak valid menghasilkan `503` dengan pesan
+`Layanan pindai belum tersedia.` Kegagalan pada salah satu bagian tidak pernah dianggap aman:
+tanpa deteksi positif, hasil parsial menjadi `503`. Bila bagian lain sudah terdeteksi, respons sukses
+tetap memuat temuan itu dan menyatakan bagian lain yang gagal.
 
 ## 9. Kontrak Risk Assessment frontend
 
