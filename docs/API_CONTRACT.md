@@ -70,6 +70,9 @@ karena frontend membacanya apa adanya.
 | POST   | `/api/admin/login` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/logout` | `admin/routes.py` | – | `admin.js` |
 | GET    | `/api/admin/feedback?limit=<n>` | `admin/routes.py` | admin | `admin.js` |
+| GET    | `/api/admin/scores?limit=<n>` | `admin/routes.py` | admin | `admin.js` |
+| GET    | `/api/admin/summary` | `admin/routes.py` | admin | `admin.js` |
+| DELETE | `/api/admin/scores/<id>` | `admin/routes.py` | admin + CSRF | `admin.js` |
 | GET    | `/api/admin/export/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
 | POST   | `/api/admin/clear/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
 
@@ -254,7 +257,8 @@ Jika `scenario_done: true`, ditambah `ending_type` (`good`/`bad`), `ending`, `le
 Untuk skenario dengan file utama workspace, respons akhir juga menyertakan `filemate`:
 `{ file, risk_score, risk_category, checks: [{ rule, weight, status, reason }] }`.
 Data ini baru dikirim setelah semua file dalam skenario diputuskan. File yang dianalisis adalah
-`filePenipu` bila skenario memilikinya, atau file dengan skor risiko tertinggi (file pertama pada seri);
+jebakan yang dibuka pemain, atau file dengan skor risiko tertinggi kalau tidak ada jebakan yang dibuka
+(file pertama pada seri);
 `isMalware` dan kunci jawaban lainnya tidak ditambahkan ke objek tersebut.
 Untuk file terkait yang sudah diputuskan, respons juga dapat memuat `after_decision` dari
 `workspace.setelahKeputusan`; teks itu tidak ada pada respons `/start`.
@@ -375,18 +379,37 @@ di `ADMIN_PASSWORD_HASH`. Web hanya bisa login: membuat, mengganti, dan lupa pas
 `python backend/atur_password_admin.py` di server. Login berhasil → cookie sesi `is_admin` (`HttpOnly`, `SameSite=Strict`),
 berakhir setelah 30 menit tidak aktif atau 8 jam sejak login.
 
+Halaman admin hanya tersedia di `/<ADMIN_PATH>/`, bersama `admin.js` dan `admin.css`. `ADMIN_PATH`
+kosong menonaktifkan halaman; nilai harus 12–64 karakter berupa huruf, angka, `-` atau `_`.
+Semua request `POST`, `PUT`, `PATCH`, dan `DELETE` ke `/api/admin/` (kecuali login) memerlukan
+header `X-CSRF-Token` yang cocok dengan sesi. Login mengembalikan `data.csrf_token`, dan status
+hanya mengembalikannya saat sesi admin masih berlaku. Request tulis memeriksa penundaan `429`,
+kemudian login (`401`), lalu token (`403`); logout tanpa sesi aktif tetap berhasil.
+
 Selama penundaan aktif, **semua** `/api/admin/*` menjawab `429` (+ header `Retry-After`).
 
 | Endpoint | Request | Respons utama |
 |----------|---------|---------------|
-| `GET /status` | – | `200 { has_password, retry_after, blocked, failed_attempts, lock_scope }` |
-| `POST /login` | `{ password_hash }` | `200 { logged_in: true }`; `401` salah; `429` ditunda; `423` IP diblokir; `503` password belum diatur di server |
-| `POST /logout` | – | `200 { logged_in: false }` |
+| `GET /status` | – | `200 { has_password, retry_after, blocked, failed_attempts, lock_scope }`; `csrf_token` hanya saat sesi admin aktif |
+| `POST /login` | `{ password_hash }` | `200 { logged_in: true, csrf_token }`; `401` salah; `429` ditunda; `423` IP diblokir; `503` password belum diatur di server |
+| `POST /logout` | `X-CSRF-Token` bila sesi aktif | `200 { logged_in: false }`; tanpa sesi aktif tetap berhasil |
 | `GET /feedback?limit=100` | – | `200 [ { kode_responden, inisial_anonim, skor, waktu_input, pesan } ]` (terbaru dulu, limit 1–1000) |
+| `GET /scores?limit=100` | – | `200 [ { id, participant_code, masked_name, score, time, risk, created_at } ]`; default 100, maks. 999, urutan sama dengan leaderboard publik |
+| `GET /summary` | – | `200 { total, rata_rata_skor, median_skor, rata_rata_detik, detik_tercepat, sebaran_risiko, aturan_terlewat, jebakan_dibuka }` |
+| `DELETE /scores/<id>` | `X-CSRF-Token` | `200 { deleted: true, id }`; sesi tanpa login `401`, CSRF tidak cocok `403`, id tidak ada `404` |
 | `GET /export/<scores\|feedback>` | – | file CSV UTF-8 + BOM; jenis lain `404` |
-| `POST /clear/<scores\|feedback>` | – | `200 { cleared, deleted }` (`scores` juga mereset nomor peserta ke `peserta-001`); jenis lain `404` |
+| `POST /clear/<scores\|feedback>` | `X-CSRF-Token` | `200 { cleared, deleted }` (`scores` juga mereset nomor peserta ke `peserta-001`); jenis lain `404` |
 
-Tanpa login, `feedback` / `export` / `clear` → `401 "Sesi admin berakhir atau belum login. Silakan login lagi."`
+Tanpa login, `feedback` / `scores` / `summary` / `export` / `clear` / hapus skor →
+`401 "Sesi admin berakhir atau belum login. Silakan login lagi."`
+Token CSRF yang kosong atau tidak cocok pada request tulis terautentikasi → `403`.
+`summary` memakai `null` untuk statistik yang belum memiliki data valid dan daftar kosong bila tidak ada
+aturan terlewat atau jebakan dibuka. Durasi yang bukan format `mm:ss` dilewati. Persen jebakan adalah
+persentase peserta dengan `jebakan_dibuka` bukan `NULL` yang membuka file tersebut; id yang tidak ada
+lagi di `skenario.json` tetap dikembalikan, dengan id sebagai nama dan judul.
+`aturan_terlewat` berisi `{ aturan, jumlah }`; `jebakan_dibuka` berisi `{ id, nama_file, judul_kasus, jumlah, persen }`.
+Metadata `aturan_terlewat` dan `jebakan_dibuka` hanya disimpan server saat `/save`; metadata ini tidak
+ditambahkan ke respons `/finish`, `/result`, atau `/save`. `/api/leaderboard` publik tetap tidak memuat id.
 
 | Ekspor | Nama file (waktu ekspor, WIB) | Kolom |
 |--------|-------------------------------|-------|

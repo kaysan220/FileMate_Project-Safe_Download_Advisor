@@ -539,6 +539,13 @@ def selesaikan(sid):
         _hasil[sid] = {
             "selesai": sekarang,
             "hasil": hasil,
+            "aturan_terlewat": hasil["weakest_rule"],
+            "jebakan_dibuka": [
+                file_id
+                for file_id in data["urutan_keputusan"]
+                if data["file"][file_id]["isMalware"]
+                and data["keputusan"].get(file_id) == "open"
+            ],
             "nama": None,          # diisi saat disimpan ke leaderboard
             "kode_peserta": data["kode_peserta"],
             "feedback": False,     # feedback hanya boleh 1x per sesi
@@ -563,6 +570,16 @@ def ambil_hasil(sid):
             "masked_name": data["nama"],
             "participant_code": data["kode_peserta"],
             "feedback_sent": data["feedback"],
+        }
+
+
+def metadata_skor(sid):
+    """Metadata internal skor untuk disimpan; tidak ditambahkan ke respons sesi."""
+    with _kunci:
+        data = _ambil_hasil(sid)
+        return {
+            "aturan_terlewat": data["aturan_terlewat"],
+            "jebakan_dibuka": list(data["jebakan_dibuka"]),
         }
 
 
