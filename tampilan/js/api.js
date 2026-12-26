@@ -58,6 +58,33 @@ async function apiKirimJSON(url, data, requestOptions = {}) {
     }
 }
 
+// Multipart khusus pindai; filename dibuat generik dan browser mengatur boundary.
+async function apiKirimPindai(url, bagian, requestOptions = {}) {
+    try {
+        const formData = new FormData();
+        bagian.forEach((item, index) => {
+            const isi = item && Object.prototype.hasOwnProperty.call(item, 'isi') ? item.isi : item;
+            formData.append('bagian', isi, `bagian-${index + 1}`);
+        });
+        const fetchOptions = { method: 'POST', body: formData };
+        if (requestOptions && requestOptions.signal) {
+            fetchOptions.signal = requestOptions.signal;
+        }
+        const res = await fetch(url, fetchOptions);
+        let body = {};
+        try { body = await res.json(); } catch (e) { body = {}; }
+        return { ok: res.ok, status: res.status, body: body || {} };
+    } catch (err) {
+        const wasAborted = requestOptions && requestOptions.signal && requestOptions.signal.aborted;
+        return {
+            ok: false,
+            status: 0,
+            body: { message: 'Server tidak dapat dihubungi. Pastikan server Python berjalan.' },
+            errorCode: wasAborted ? 'request_aborted' : 'network_error'
+        };
+    }
+}
+
 // Tahap lanjutan FileMate Check. Tidak ada fallback contoh untuk hasil layanan.
 const ENDPOINT_CEK = {
     'reputasi-file': '/api/cek/reputasi-file',
@@ -70,7 +97,9 @@ const ENDPOINT_CEK = {
 async function cekLanjut(jenis, data) {
     const endpoint = ENDPOINT_CEK[jenis];
     if (!endpoint) return { ok: false, errorCode: 'unsupported_endpoint' };
-    const hasil = await apiKirimJSON(endpoint, data);
+    const hasil = jenis === 'pindai'
+        ? await apiKirimPindai(endpoint, data.bagian)
+        : await apiKirimJSON(endpoint, data);
     if (!hasil.ok) {
         return {
             ok: false,

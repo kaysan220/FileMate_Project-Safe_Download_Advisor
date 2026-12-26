@@ -14,6 +14,7 @@ const analyzerSources = [
     'extended_format_analyzer.js',
     'static_threat_analyzer.js'
 ].map(file => fs.readFileSync(path.join(scriptRoot, file), 'utf8'));
+const apiSource = fs.readFileSync(path.join(scriptRoot, 'api.js'), 'utf8');
 const inspectorSource = fs.readFileSync(path.join(scriptRoot, 'inspector.js'), 'utf8');
 
 function escapeHTML(value) {
@@ -115,6 +116,7 @@ globalThis.__testApi = {
     identify: identifikasiUntukAnalyzer,
     analyzeSupplemental: analisisTambahanFile,
     renderEvidence: renderBuktiAnalyzer,
+    riskParts: bagianBerisiko,
     coverage: statusCakupanAnalyzer,
     score: nilaiRisikoFile,
     nameFacts: cekNama,
@@ -123,6 +125,8 @@ globalThis.__testApi = {
     setHandleFile: handler => { handleLiveFile = handler; },
     currentFile: () => cekFile,
     setCurrentFile: file => { cekFile = file; },
+    openConsent: bukaPersetujuan,
+    runScan: jalankanPindai,
     prepareResult: answers => {
         cekFile.jawaban = answers;
         hitungTahap1(cekFile);
@@ -613,5 +617,97 @@ test('discards analyzer results after a newer file is selected', async () => {
     assert.equal(oldFileState.analyzerResults, null);
     assert.ok(newFileState.analyzerResults);
     assert.equal(document.elements.detailAnalyzerEvidence.innerHTML, latestPanel);
+});
+
+test('selects only the non-detected parts listed in the stage-three fixture', () => {
+    const context = createContext();
+    const fixtures = JSON.parse(fs.readFileSync(
+        path.join(__dirname, '..', 'data', 'uji', 'tahap3.json'),
+        'utf8'
+    ));
+    const cases = fixtures.filter(row =>
+        row.harapan.clamav && !row.harapan.clamav.terdeteksi
+    );
+
+    for (const row of cases) {
+        const entries = row.isi.map(item => ({
+            nama: item.nama,
+            ukuranAsli: 12
+        }));
+        const analysis = {
+            kelompok: row.harapan.kelompok,
+            nama: { bersih: row.nama },
+            kode: row.nama.toLowerCase().endsWith('.apk') ? 'APK' : 'EXE',
+            zip: { entri: entries },
+            programArsip: row.isi
+                .filter(item => item.jenis === 'program_dummy')
+                .map(item => item.nama)
+        };
+        const risk = context.__testApi.riskParts(analysis, { size: 12 });
+
+        assert.deepEqual(
+            Array.from(risk.kirim, item => item.nama),
+            row.harapan.dikirim,
+            row.id
+        );
+    }
+});
+
+test('sends pindai as multipart with generic filenames, never the originals', async () => {
+    const context = createContext();
+    const requests = [];
+    context.FormData = FormData;
+    context.fetch = async (url, options) => {
+        requests.push({ url, options });
+        return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+                status: 'ok',
+                data: { terdeteksi: false, dihapus: true, hasil: [] }
+            })
+        };
+    };
+    vm.runInContext(apiSource, context, { filename: 'api.js' });
+
+    const parts = [
+        { nama: 'Private_Report.docm', isi: new Blob(['macro bytes']) },
+        { nama: 'Secret_Setup.exe', isi: new Blob(['program bytes']) }
+    ];
+    context.__scanParts = parts;
+    const result = await vm.runInContext(
+        "cekLanjut('pindai', { bagian: __scanParts })",
+        context
+    );
+
+    assert.equal(result.ok, true);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, '/api/cek/pindai');
+    assert.equal(requests[0].options.method, 'POST');
+    assert.equal(Object.hasOwn(requests[0].options, 'headers'), false);
+    const entries = Array.from(requests[0].options.body.entries());
+    assert.deepEqual(entries.map(([name]) => name), ['bagian', 'bagian']);
+    assert.deepEqual(entries.map(([, file]) => file.name), ['bagian-1', 'bagian-2']);
+    assert.ok(entries.every(([, file]) => !parts.some(part => part.nama === file.name)));
+});
+
+test('does not request a deep scan for example data without an original file', async () => {
+    const context = createContext();
+    const requests = [];
+    let toast = '';
+    context.FormData = FormData;
+    context.fetch = async (...args) => {
+        requests.push(args);
+        throw new Error('unexpected network request');
+    };
+    context.showToastNotification = message => { toast = message; };
+    vm.runInContext(apiSource, context, { filename: 'api.js' });
+    context.__testApi.setCurrentFile({ file: null, contoh: 'materi' });
+
+    context.__testApi.openConsent();
+    await context.__testApi.runScan();
+
+    assert.equal(toast, 'Pindai mendalam hanya tersedia untuk file asli.');
+    assert.equal(requests.length, 0);
 });
 
