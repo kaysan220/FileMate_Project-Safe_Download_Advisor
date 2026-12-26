@@ -155,7 +155,9 @@ CREATE TABLE IF NOT EXISTS scores (
     skor             INTEGER NOT NULL CHECK (skor BETWEEN 0 AND 100),
     waktu            TEXT    NOT NULL,
     kategori_risiko  TEXT    NOT NULL CHECK (kategori_risiko IN ('RENDAH','SEDANG','TINGGI')),
-    created_at       TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+    created_at       TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+    aturan_terlewat  TEXT,
+    jebakan_dibuka   TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
@@ -169,6 +171,13 @@ CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
 | `waktu`           | `01:45`               | Durasi bermain `mm:ss` |
 | `kategori_risiko` | `RENDAH`              | `>80` RENDAH, `51–80` SEDANG, `≤50` TINGGI |
 | `created_at`      | `2026-12-01 14:30:05` | Cap waktu simpan (WIB), diisi `common/waktu.cap_waktu()` |
+| `aturan_terlewat` | `sumber`              | Weakest rule (`sumber`, `jenis`, `checksum`); `NULL` jika tidak ada atau baris berasal dari database lama |
+| `jebakan_dibuka`  | `["ek1_f4"]`           | JSON array ID file jebakan yang dibuka; skor baru menyimpan `[]` bila tidak ada, data lama dapat `NULL` |
+
+`db._migrasi()` menambahkan kedua kolom baru sebagai `TEXT` nullable pada database yang sudah ada,
+tanpa mengubah baris lama. Metadata dihitung server saat `/finish`, disimpan di `_hasil` di luar objek
+`hasil`, lalu ditulis ke tabel saat skor disimpan. Nama asli peserta tidak dipakai; bentuk kolom CSV
+skor tetap sama karena ekspor hanya memilih kolom CSV yang sudah ada.
 
 ### 2.1b Tabel `pengaturan` (penghitung peserta)
 
@@ -214,6 +223,8 @@ Setelah admin mengosongkan tabel, nomor mulai lagi dari `P01`.
 │ skor        0..100     │      │ skor                   │
 │ waktu       mm:ss      │      │ pesan       ≤300 char  │
 │ kategori_risiko        │      │ created_at             │
+│ aturan_terlewat        │      └────────────────────────┘
+│ jebakan_dibuka         │
 │ created_at             │      └────────────────────────┘
 └────────────────────────┘
 ```
@@ -251,6 +262,8 @@ _sesi[session_id] = {
 _hasil[session_id] = {                          # setelah /finish, menunggu /save & /feedback
     "selesai":  1763100300.0,
     "hasil":    {score, risk_category, time, mistakes, history, scenarios, ...},
+    "aturan_terlewat": None | "sumber" | "jenis" | "checksum",
+    "jebakan_dibuka":  [file_id, ...],           # ID file jebakan yang dibuka
     "nama":     None | "R****T",                # terisi setelah /save (1x)
     "feedback": False | True,                   # True setelah /feedback (1x)
 }

@@ -1,8 +1,9 @@
 # Rute admin; autentikasi dan pembatasan percobaan ditangani di auth.py.
 import hmac
+import json
 from functools import wraps
 
-from flask import Blueprint, Response, jsonify, request, session
+from flask import Blueprint, Response, current_app, jsonify, request, session
 from werkzeug.exceptions import MethodNotAllowed
 
 from ..common.responses import ambil_json, gagal, sukses
@@ -105,6 +106,41 @@ def logout():
 def lihat_feedback():
     limit = ke_int(request.args.get("limit"), default=100, minimum=1, maksimum=1000)
     return sukses([feedback_repo.ke_dict(r) for r in feedback_repo.semua_feedback(limit)])
+
+
+@bp.get("/scores")
+@wajib_admin
+def lihat_skor():
+    limit = ke_int(request.args.get("limit"), default=100, minimum=1, maksimum=999)
+    return sukses(skor_repo.skor_admin(limit))
+
+
+def _info_jebakan():
+    with open(current_app.config["SKENARIO_PATH"], "r", encoding="utf-8") as f:
+        bank = json.load(f)
+    return {
+        file["id"]: {
+            "nama_file": file.get("shownName") or file.get("realName") or file["id"],
+            "judul_kasus": skenario.get("title") or skenario.get("id") or file["id"],
+        }
+        for daftar in bank.values()
+        for skenario in daftar
+        for file in skenario.get("files", [])
+    }
+
+
+@bp.get("/summary")
+@wajib_admin
+def ringkasan_admin():
+    return sukses(skor_repo.ringkasan_admin(_info_jebakan()))
+
+
+@bp.delete("/scores/<int:id_skor>")
+@wajib_admin
+def hapus_skor(id_skor):
+    if not skor_repo.hapus_skor(id_skor):
+        return gagal("Entri skor tidak ditemukan.", 404)
+    return sukses({"deleted": True, "id": id_skor})
 
 
 @bp.get("/export/<jenis>")

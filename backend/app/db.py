@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS scores (
     skor             INTEGER NOT NULL CHECK (skor BETWEEN 0 AND 100),
     waktu            TEXT    NOT NULL,
     kategori_risiko  TEXT    NOT NULL CHECK (kategori_risiko IN ('RENDAH','SEDANG','TINGGI')),
-    created_at       TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+    created_at       TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+    aturan_terlewat  TEXT,
+    jebakan_dibuka   TEXT
 );
 
 CREATE TABLE IF NOT EXISTS feedback (
@@ -46,10 +48,17 @@ def close_db(_exc=None):
 
 
 def _migrasi(conn):
-    """Database lama (sebelum ada nomor peserta) -> tambahkan kolom kode_peserta."""
+    """Tambahkan kolom baru pada database lama tanpa mengubah data yang sudah ada."""
     kolom = {r[1] for r in conn.execute("PRAGMA table_info(scores)")}
-    if "kode_peserta" not in kolom:
-        conn.execute("ALTER TABLE scores ADD COLUMN kode_peserta TEXT")
+    tambahan = {
+        "kode_peserta": "TEXT",
+        "aturan_terlewat": "TEXT",
+        "jebakan_dibuka": "TEXT",
+    }
+    if any(nama not in kolom for nama in tambahan):
+        for nama, tipe in tambahan.items():
+            if nama not in kolom:
+                conn.execute(f"ALTER TABLE scores ADD COLUMN {nama} {tipe}")
         conn.commit()
 
 
