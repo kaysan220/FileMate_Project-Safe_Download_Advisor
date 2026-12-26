@@ -18,7 +18,7 @@ from app.config import DATA_DIR  # noqa: E402
 
 FEED_DIR = os.path.join(DATA_DIR, "feed")
 URL_URLHAUS_TEMPLATE = "https://urlhaus-api.abuse.ch/v2/files/exports/{}/recent.csv"
-URL_OPENPHISH = "https://openphish.com/feed.txt"
+URL_OPENPHISH = "https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt"
 FILE_URLHAUS = "urlhaus.csv"
 FILE_OPENPHISH = "openphish.txt"
 FILE_WAKTU = "terakhir.json"
