@@ -98,6 +98,19 @@ def reset_global_rate_limit():
         _GLOBAL_LOOKUP_TIMESTAMPS.clear()
 
 
+def global_lookup_usage():
+    """Jumlah lookup yang dipesan dalam 24 jam terakhir dan batas hariannya."""
+    daily_limit = current_app.config["VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_HARI"]
+    now = time.monotonic()
+    with _GLOBAL_LOOKUP_LOCK:
+        recent = [
+            timestamp for timestamp in _GLOBAL_LOOKUP_TIMESTAMPS
+            if now - timestamp < 24 * 60 * 60
+        ]
+        _GLOBAL_LOOKUP_TIMESTAMPS[:] = recent
+        return len(recent), daily_limit
+
+
 def _reserve_global_lookup():
     minute_limit = current_app.config["VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_MENIT"]
     daily_limit = current_app.config["VIRUSTOTAL_LOOKUP_GLOBAL_BATAS_PER_HARI"]

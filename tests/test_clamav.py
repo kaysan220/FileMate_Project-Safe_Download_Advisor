@@ -145,13 +145,25 @@ class TesClamAVClient(unittest.TestCase):
 
         self.assertEqual(hasil, "Example.Alert-1")
 
+    def test_stream_membersihkan_nama_tanpa_menolak_temuan(self):
+        kasus = (
+            (b"stream: {HEX}Uji.Nama(1) FOUND\0", "HEXUji.Nama1"),
+            (b"stream: bad/name FOUND\0", "badname"),
+            (b"stream: !@#$% FOUND\0", "Tanpa nama"),
+            (b"stream: " + b"A" * 120 + b" FOUND\0", "A" * 100),
+        )
+        for jawaban, nama in kasus:
+            with self.subTest(nama=nama):
+                server = self._server(jawaban)
+                hasil = clamav.pindai_data(b"sample", "127.0.0.1", server.port, 1)
+                self.assertEqual(hasil, nama)
+
     def test_error_jawaban_kosong_timeout_dan_format_tidak_valid_gagal_tertutup(self):
         kasus = [
             (b"stream: ERROR\0", 1, False),
             (b"", 1, False),
             (b"unknown response\0", 1, False),
-            (b"stream: " + b"A" * 101 + b" FOUND\0", 1, False),
-            (b"stream: " + b"bad/name" + b" FOUND\0", 1, False),
+            (b"stream: " + b"bad/name\0", 1, False),
             (b"stream: OK\0", 0.03, True),
         ]
         for jawaban, timeout, timeout_server in kasus:
@@ -352,6 +364,22 @@ class TesEndpointPindai(unittest.TestCase):
             response.get_json()["message"],
             "Layanan pindai belum tersedia.",
         )
+
+    def test_timeout_total_membuat_bagian_kedua_dihitung_gagal(self):
+        with mock.patch.object(
+            pindai_routes,
+            "monotonic",
+            side_effect=(10.0, 10.1, 11.01),
+        ):
+            with mock.patch.object(clamav, "pindai_data", return_value=None) as pindai:
+                response = self._pindai(
+                    (b"first-part", "original-one.bin"),
+                    (b"second-part", "original-two.bin"),
+                )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(pindai.call_count, 1)
+        self.assertAlmostEqual(pindai.call_args.args[3], 0.9)
 
     def test_pembatas_per_ip_mengembalikan_429_pada_request_ke_enam(self):
         probe = socket.socket()

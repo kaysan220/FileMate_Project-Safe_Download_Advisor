@@ -6,6 +6,7 @@
      GET  /api/admin/feedback?limit=, GET  /api/admin/export/<scores|feedback|logs>
      POST /api/admin/clear/<scores|feedback>
      GET  /api/admin/logs?jenis=&cari=&halaman=&per_halaman=
+     GET  /api/admin/system
      GET  /api/leaderboard, GET /api/dashboard-stats (publik)
    Browser hanya mengirim SHA-256(password). Sesi = cookie HttpOnly dari server.
    Memakai dari common.js: escapeHTML, showToastNotification, closeModal, toggleTheme.
@@ -37,34 +38,21 @@ const BAGIAN = {
 
 const JENIS_LOG = { sesi: 'Sesi', keputusan: 'Keputusan', cek: 'Cek reputasi file', error: 'Error', login: 'Login admin', aksi: 'Aksi admin' };
 const LABEL_LEVEL_LOG = { info: 'Info', peringatan: 'Peringatan', error: 'Error' };
-const CONTOH_SISTEM = [
-    ['aman', 'Aplikasi', 'Aktif', 'Versi commit 7e32e8f · gunicorn 1 worker'],
-    ['aman', 'ClamAV (clamd)', 'Aktif', 'Database signature 24-12-2026 03.00 (freshclam)'],
-    ['aman', 'Feed link', 'Diperbarui 2 jam lalu', 'URLhaus dan OpenPhish, jadwal tiap 6 jam (cron)'],
-    ['waspada', 'Kuota API hari ini', 'VirusTotal 312 / 500', 'Safe Browsing aman, MalwareBazaar tanpa batas ketat'],
-    ['aman', 'Disk server', '41% terpakai', 'Karantina sementara kosong'],
-    ['aman', 'Database', 'filemate.db 2,4 MB', 'Hak akses 600, backup terakhir 23-12-2026']
-];
-const riwayatAksi = [
-    ['24-12 · 10.58', 'CSV Masukan diunduh'],
-    ['24-12 · 09.30', 'Entri peserta-008 dihapus dari papan peringkat'],
-    ['23-12 · 21.10', 'Mode demo dinyalakan']
-];
+const LABEL_STATUS_SISTEM = { aman: 'Aman', waspada: 'Perlu dicek', mati: 'Mati' };
 
 let csrfToken = '';
 let sesiBerakhir = 0;
 let timerSesi = null;
 let timerKunci = null;
 let bagianAktif = '';
-let modeDemo = false;
 const filterLog = { jenis: 'semua', cari: '', halaman: 1 };
 let dataMasukan = [];
 let cariMasukan = '';
 let timerCariLog = null;
 let nomorPermintaanLog = 0;
+let nomorPermintaanSistem = 0;
 
 const $ = (id) => document.getElementById(id);
-const tagContoh = '<span class="tag-contoh">Contoh</span>';
 
 /* ---------- SHA-256 dan request (pindahan dari tampilan/js/admin.js) ---------- */
 async function sha256Hex(teks) {
@@ -187,16 +175,6 @@ function formatDetik(nilai) {
     if (typeof nilai !== 'number' || !Number.isFinite(nilai) || nilai < 0) return '—';
     const total = Math.round(nilai);
     return `${Math.floor(total / 60)} mnt ${String(total % 60).padStart(2, '0')} dtk`;
-}
-
-function sekarangPendek() {
-    const d = new Date();
-    const dua = (n) => String(n).padStart(2, '0');
-    return `${dua(d.getDate())}-${dua(d.getMonth() + 1)} · ${dua(d.getHours())}.${dua(d.getMinutes())}`;
-}
-
-function catatAksi(teks) {
-    riwayatAksi.unshift([sekarangPendek(), teks]);
 }
 
 function toastAman(teks) {
@@ -429,7 +407,6 @@ async function unduhCSV(jenis) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    catatAksi(`${JENIS_DATA[jenis].csv} diunduh`);
     toastAman(`${JENIS_DATA[jenis].csv} berhasil diunduh.`);
 }
 
@@ -445,7 +422,6 @@ function konfirmasiKosongkan(jenis) {
             if (sesiHabis(hasil)) return;
             if (!hasil.ok) return toastGagal(pesanError(hasil));
             const jumlah = Number(hasil.body.data && hasil.body.data.deleted) || 0;
-            catatAksi(`Data ${JENIS_DATA[jenis].nama} dikosongkan (${jumlah} data)`);
             toastAman(`Data ${JENIS_DATA[jenis].nama} dikosongkan, ${jumlah} data dihapus.`);
             BAGIAN[bagianAktif].render();
         }
@@ -727,55 +703,68 @@ function konfirmasiHapusEntri(id, kode, nama, skor) {
 }
 
 /* ---------- AD5 · Sistem ---------- */
-function renderSistem() {
-    const kartu = CONTOH_SISTEM.map(([status, nama, nilai, ket]) => `
-        <section class="adm-kartu adm-status">
-            <h2><span class="adm-titik ${status}" aria-hidden="true"></span>${nama}</h2>
-            <strong>${nilai}</strong>
-            <p>${ket}</p>
-        </section>`).join('');
-    isiBagian(kepala('Sistem', `Status server dan mode demo. ${tagContoh} Semua angka di halaman ini masih rekaan.`) + `
-        <div class="adm-grid-status">${kartu}</div>
+async function renderSistem() {
+    const requestId = ++nomorPermintaanSistem;
+    const aksi = '<button type="button" class="btn btn-outline" id="tombolPeriksaUlang" data-aksi="periksa-sistem" disabled>Periksa ulang</button>';
+    isiBagian(kepala('Sistem', 'Status aplikasi, layanan, penyimpanan, dan database.', aksi) + `
+        <div id="hasilSistem" aria-live="polite">${memuat()}</div>
         <div class="adm-grid-dua">
             <section class="adm-kartu">
-                <div class="adm-baris-saklar">
-                    <div>
-                        <h2 id="judulDemo">Mode demo</h2>
-                        <p class="adm-catatan">Data yang masuk selama mode demo diberi tanda "demo" supaya nggak tercampur data user testing.</p>
-                    </div>
-                    <button type="button" class="adm-saklar" role="switch" aria-checked="${modeDemo}" aria-labelledby="judulDemo" data-aksi="mode-demo"><i></i></button>
-                </div>
-                <div class="adm-zona-hapus">
-                    <button type="button" class="btn btn-outline adm-hapus" data-aksi="reset-demo">Reset data demo</button>
-                    <span>Hapus data bertanda demo saja.</span>
-                </div>
-            </section>
-            <section class="adm-kartu">
                 <h2>Riwayat aksi admin</h2>
-                <ul class="adm-daftar-baris riwayat">${riwayatAksi.slice(0, 6).map(([w, t]) => `<li><span class="adm-nowrap">${escapeHTML(w)}</span><span>${escapeHTML(t)}</span></li>`).join('')}</ul>
+                <div id="riwayatSistem">${memuat()}</div>
             </section>
         </div>`);
-}
 
-function aturModeDemo() {
-    modeDemo = !modeDemo;
-    catatAksi(`Mode demo ${modeDemo ? 'dinyalakan' : 'dimatikan'} (contoh)`);
-    renderSistem();
-    document.querySelector('[data-aksi="mode-demo"]').focus();
-    showToastNotification(`<strong>Contoh, belum tersambung server.</strong> Mode demo ${modeDemo ? 'nyala' : 'mati'} di halaman ini saja.`);
-}
+    const [hasil, hasilLog] = await Promise.all([
+        adminRequest('GET', '/api/admin/system'),
+        adminRequest('GET', '/api/admin/logs?jenis=aksi&per_halaman=6')
+    ]);
+    if (requestId !== nomorPermintaanSistem || bagianAktif !== 'sistem') return;
+    if (sesiHabis(hasil) || sesiHabis(hasilLog)) return;
 
-function konfirmasiResetDemo() {
-    konfirmasi({
-        judul: 'Reset data demo?',
-        teks: 'Semua data bertanda demo dihapus. Data user testing nggak ikut terhapus.',
-        tombol: 'Ya, reset data demo',
-        lalu: async () => {
-            catatAksi('Data demo direset (contoh)');
-            if (bagianAktif === 'sistem') renderSistem();
-            showToastNotification('<strong>Contoh, belum tersambung server.</strong> Belum ada data yang dihapus.');
-        }
-    });
+    if (!hasil.ok) {
+        $('hasilSistem').innerHTML =
+            `<p class="adm-peringatan">${escapeHTML(pesanAdminRequest(hasil, 'Status sistem tidak bisa dimuat.'))}</p>`;
+    } else {
+        const bagian = Array.isArray(hasil.body.data) ? hasil.body.data : [];
+        const kartu = bagian.map(item => {
+            const status = Object.prototype.hasOwnProperty.call(LABEL_STATUS_SISTEM, item.status)
+                ? item.status
+                : 'mati';
+            const nilai = item.nilai === null || item.nilai === undefined
+                ? '—'
+                : escapeHTML(String(item.nilai));
+            return `
+                <section class="adm-kartu adm-status">
+                    <h2><span class="adm-titik ${status}" aria-hidden="true"></span>${escapeHTML(String(item.nama || 'Sistem'))}</h2>
+                    <strong>${nilai}</strong>
+                    <span class="adm-status-label ${status}">${escapeHTML(LABEL_STATUS_SISTEM[status])}</span>
+                    <p>${escapeHTML(String(item.keterangan || ''))}</p>
+                </section>`;
+        }).join('');
+        $('hasilSistem').innerHTML = kartu
+            ? `<div class="adm-grid-status">${kartu}</div>`
+            : '<p class="adm-kosong">Server tidak mengirimkan data status.</p>';
+    }
+
+    if (!hasilLog.ok) {
+        $('riwayatSistem').innerHTML =
+            `<p class="adm-peringatan">${escapeHTML(pesanAdminRequest(hasilLog, 'Riwayat aksi tidak bisa dimuat.'))}</p>`;
+    } else {
+        const dataLog = hasilLog.body.data || {};
+        const items = Array.isArray(dataLog.items) ? dataLog.items.slice(0, 6) : [];
+        const baris = items.map(item => `
+            <li>
+                <span class="adm-nowrap">${escapeHTML(formatWaktu(item.created_at))}</span>
+                <span>${escapeHTML(String(item.ringkas || ''))}</span>
+            </li>`).join('');
+        $('riwayatSistem').innerHTML = `
+            <ul class="adm-daftar-baris riwayat">
+                ${baris || '<li class="adm-kosong">Belum ada aksi admin.</li>'}
+            </ul>`;
+    }
+
+    $('tombolPeriksaUlang').disabled = false;
 }
 
 /* ---------- Event ---------- */
@@ -800,8 +789,7 @@ function aksiIsi(e) {
     else if (aksi === 'kosongkan-feedback') konfirmasiKosongkan('feedback');
     else if (aksi === 'kosongkan-scores') konfirmasiKosongkan('scores');
     else if (aksi === 'hapus-entri') konfirmasiHapusEntri(t.dataset.id, t.dataset.kode, t.dataset.nama, t.dataset.skor);
-    else if (aksi === 'mode-demo') aturModeDemo();
-    else if (aksi === 'reset-demo') konfirmasiResetDemo();
+    else if (aksi === 'periksa-sistem') renderSistem();
     else if (aksi === 'csv-log') unduhCSV('logs');
     else if (aksi === 'log-sebelum' || aksi === 'log-berikut') {
         filterLog.halaman = Math.max(1, filterLog.halaman + (aksi === 'log-berikut' ? 1 : -1));
