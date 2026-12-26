@@ -5,6 +5,7 @@ from flask import Blueprint, current_app
 
 from ..common.kiriman import cek_batas_kiriman
 from ..common.responses import ambil_json, gagal, sukses
+from ..log_kejadian import catat_aman
 from . import service
 
 bp = Blueprint("virustotal", __name__, url_prefix="/api/virustotal")
@@ -48,9 +49,11 @@ def reputasi_file():
 
     hasil_lookup = service.lookup_hash(value.lower())
     if hasil_lookup["status"] == "unavailable":
+        catat_aman("cek", "peringatan", "layanan tidak tersedia")
         return gagal("Layanan reputasi belum tersedia.", 503)
 
     if hasil_lookup["status"] == "not_found":
+        catat_aman("cek", "info", "tidak ditemukan")
         return sukses({
             "terdeteksi": False,
             "dikenalResmi": False,
@@ -64,6 +67,11 @@ def reputasi_file():
     counts = hasil_lookup["counts"]
     malicious = counts["malicious"]
     terdeteksi = malicious >= AMBANG_DETEKSI_VIRUSTOTAL
+    catat_aman(
+        "cek",
+        "peringatan" if terdeteksi else "info",
+        "terdeteksi" if terdeteksi else "belum terdeteksi",
+    )
     keterangan = f"{malicious} mesin menandai malware."
     if terdeteksi:
         keterangan += f" Ambang {AMBANG_DETEKSI_VIRUSTOTAL} deteksi terpenuhi."

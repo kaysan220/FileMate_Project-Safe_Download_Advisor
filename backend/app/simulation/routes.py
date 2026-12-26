@@ -6,6 +6,7 @@ from ..common.responses import ambil_json, gagal, sukses
 from ..common.sanitize import bersihkan_masukan
 from ..feedback import repository as feedback_repo
 from ..leaderboard import repository as skor_repo
+from ..log_kejadian import catat_aman
 from . import service
 from .linux_utils import UtilitasLinuxError, jalankan_inspeksi_linux, jalankan_sha256sum_linux
 
@@ -101,6 +102,12 @@ def simpan(sid):
     hasil = service.simpan_hasil(sid, ambil_json().get("username", ""))
     skor_repo.simpan_skor(hasil["masked_name"], hasil["score"], hasil["time"], hasil["risk_category"],
                           kode_peserta=hasil["participant_code"], **metadata)
+    catat_aman(
+        "sesi",
+        "info",
+        f"Skor {hasil['score']} disimpan ke papan peringkat",
+        hasil["participant_code"],
+    )
     return sukses(hasil, 201)
 
 

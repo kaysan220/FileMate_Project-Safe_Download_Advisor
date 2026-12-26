@@ -7,6 +7,7 @@ from flask import current_app
 
 from ..common.sanitize import sensor_nama
 from ..leaderboard import repository as skor_repo
+from ..log_kejadian import catat_aman
 from ..scoring.calculator import BOBOT_ATURAN, COCOK, URUTAN_ATURAN, kategori_risiko, nilai, nilai_risiko_file
 from . import scenario as scenario_mod
 
@@ -77,7 +78,10 @@ def nomor_peserta_berikutnya():
 def batalkan_sesi(sid):
     """Pemain keluar sebelum selesai -> sesi & nomor pesertanya dihapus (nomor dipakai ulang)."""
     with _kunci:
-        return _sesi.pop(str(sid or ""), None) is not None
+        data = _sesi.pop(str(sid or ""), None)
+    if data is not None:
+        catat_aman("sesi", "info", "Simulasi dibatalkan", data["kode_peserta"])
+    return data is not None
 
 
 def _format_waktu(detik):
@@ -268,6 +272,7 @@ def mulai_sesi(username=""):
             "hint": set(),        # scenario_id yang hint-nya sudah dibuka
         }
 
+    catat_aman("sesi", "info", "Simulasi dimulai", kode_peserta)
     return {
         "session_id": sid,
         "participant_code": kode_peserta,
@@ -429,6 +434,19 @@ def putuskan(sid, file_id, aksi):
         hasil["after_decision"] = setelah_keputusan
     if pembahasan:
         hasil.update(pembahasan)
+    outcome = _hasil_keputusan(malware, aksi)
+    label_hasil = {
+        "malware_opened": "jebakan terbuka",
+        "false_alarm": "file aman terhapus",
+        "safe": "keputusan aman",
+    }[outcome]
+    catat_aman(
+        "keputusan",
+        "peringatan" if outcome == "malware_opened" else "info",
+        f"{sken.get('title') or sken.get('id')}: {info['realName']} "
+        f"{'dibuka' if aksi == 'open' else 'dihapus'} ({label_hasil})",
+        data["kode_peserta"],
+    )
     return hasil
 
 
@@ -550,6 +568,13 @@ def selesaikan(sid):
             "kode_peserta": data["kode_peserta"],
             "feedback": False,     # feedback hanya boleh 1x per sesi
         }
+    catat_aman(
+        "sesi",
+        "info",
+        f"Simulasi selesai: skor {skor}, kategori {kategori}, "
+        f"{jumlah_belum_diputuskan} file belum diputuskan",
+        data["kode_peserta"],
+    )
     return hasil
 
 

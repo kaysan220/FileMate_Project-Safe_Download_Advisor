@@ -30,7 +30,17 @@ CREATE TABLE IF NOT EXISTS pengaturan (
     nilai            INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS log_kejadian (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at       TEXT    NOT NULL,
+    jenis            TEXT    NOT NULL CHECK (jenis IN ('sesi','keputusan','cek','error','login','aksi')),
+    level            TEXT    NOT NULL CHECK (level IN ('info','peringatan','error')),
+    ringkas          TEXT    NOT NULL,
+    peserta          TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_scores_skor ON scores (skor DESC, waktu ASC);
+CREATE INDEX IF NOT EXISTS idx_log_kejadian_created_at ON log_kejadian (created_at);
 """
 
 

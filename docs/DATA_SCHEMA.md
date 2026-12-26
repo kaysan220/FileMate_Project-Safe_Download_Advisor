@@ -4,7 +4,7 @@ Dokumen ini menjelaskan semua data yang dipakai FileMate *(diperbarui 01/12/2026
 
 1. **`data/skenario.json`** — bank soal dan isi kasus (dibaca saja, dikelola tim).
 2. **`data/teks_umum.json`** — teks umum UI, dikirim lewat `GET /api/simulation/texts`.
-3. **`data/filemate.db`** — database SQLite untuk skor & feedback.
+3. **`data/filemate.db`** — database SQLite untuk skor, feedback, dan log kejadian.
 4. **State di memori** — sesi simulasi & batas kiriman per IP.
 5. **Data admin** — file JSON password & penundaan login.
 6. **CSV ekspor** — dibuat saat admin mengunduh data.
@@ -212,20 +212,46 @@ CREATE TABLE IF NOT EXISTS feedback (
 Kode responden **tidak disimpan**, tetapi dibentuk dari `id`: `P{id:02d}` → `P01`, `P02`, …
 Setelah admin mengosongkan tabel, nomor mulai lagi dari `P01`.
 
-### 2.3 Diagram
+### 2.3 Tabel `log_kejadian`
+
+```sql
+CREATE TABLE IF NOT EXISTS log_kejadian (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at       TEXT    NOT NULL,
+    jenis            TEXT    NOT NULL CHECK (jenis IN ('sesi','keputusan','cek','error','login','aksi')),
+    level            TEXT    NOT NULL CHECK (level IN ('info','peringatan','error')),
+    ringkas          TEXT    NOT NULL,
+    peserta          TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_log_kejadian_created_at ON log_kejadian (created_at);
+```
+
+`created_at` memakai `common/waktu.cap_waktu()`. Log tidak memuat nama pemain, isi masukan,
+session id, kredensial, hash file, nama file yang dicek pengunjung, traceback, atau IP lengkap.
+Jika IP login dicatat, hanya dua bagian pertama yang terlihat; IPv6 juga disamarkan. `peserta`
+hanya berisi kode seperti `peserta-003` atau `NULL`. Pencatatan memakai koneksi SQLite singkat
+sendiri dan tidak mengubah transaksi tabel lain. Baris lebih dari 30 hari dibersihkan paling sering
+sekali per jam; jumlah dibatasi 20.000 dengan membuang baris tertua lebih dulu.
+
+Jenis log: `sesi`, `keputusan`, `cek`, `error`, `login`, `aksi`; level: `info`, `peringatan`, `error`.
+Log dapat dilihat dan diekspor admin lewat `/api/admin/logs` dan `/api/admin/export/logs`.
+Ekspor memakai sanitasi CSV yang sama dengan skor/feedback.
+
+### 2.4 Diagram
 
 ```
-┌────────────────────────┐      ┌────────────────────────┐
-│ scores                 │      │ feedback               │
-├────────────────────────┤      ├────────────────────────┤
-│ id  PK                 │      │ id  PK                 │
-│ nama_anonim            │      │ inisial_anonim         │
-│ skor        0..100     │      │ skor                   │
-│ waktu       mm:ss      │      │ pesan       ≤300 char  │
-│ kategori_risiko        │      │ created_at             │
+┌────────────────────────┐      ┌────────────────────────┐      ┌────────────────────────┐
+│ scores                 │      │ feedback               │      │ log_kejadian           │
+├────────────────────────┤      ├────────────────────────┤      ├────────────────────────┤
+│ id  PK                 │      │ id  PK                 │      │ id  PK                 │
+│ nama_anonim            │      │ inisial_anonim         │      │ created_at             │
+│ skor        0..100     │      │ skor                   │      │ jenis, level           │
+│ waktu       mm:ss      │      │ pesan       ≤300 char  │      │ ringkas, peserta       │
+│ kategori_risiko        │      │ created_at             │      └────────────────────────┘
 │ aturan_terlewat        │      └────────────────────────┘
 │ jebakan_dibuka         │
-│ created_at             │      └────────────────────────┘
+│ created_at             │
 └────────────────────────┘
 ```
 Kedua tabel sengaja **tidak berelasi** — feedback bersifat anonim dan tidak ditautkan ke skor.
@@ -296,7 +322,7 @@ Hash password admin tidak disimpan di `data/`, melainkan di `ADMIN_PASSWORD_HASH
 
 ## 5. Ekspor CSV
 
-Dibuat oleh `backend/app/admin/export.py` lewat `GET /api/admin/export/<scores|feedback>` (menu Satgas).
+Dibuat oleh `backend/app/admin/export.py` lewat `GET /api/admin/export/<scores|feedback|logs>` (menu Satgas).
 CSV tidak disimpan di server; isinya dibuat dari database saat diunduh. Setiap sel teks disanitasi ulang
 dengan `sanitasi_teks_csv()`: karakter kontrol dibuang, dan teks yang karakter bermaknanya pertama adalah `= + - @ |` diberi awalan `'`. Database tidak diubah. diawali BOM UTF-8 agar terbaca benar di Excel.
 
@@ -304,6 +330,7 @@ dengan `sanitasi_teks_csv()`: karakter kontrol dibuang, dan teks yang karakter b
 |------------|----------------------------------------|--------|
 | `scores`   | `hasil_2026-12-01_14-30-05.csv`         | `kode_peserta,nama_anonim,skor,durasi_main,kategori_risiko,jam_simpan,tanggal_simpan` |
 | `feedback` | `feedback_user_2026-12-01_14-30-05.csv` | `kode_responden,inisial_anonim,skor,jam_input,tanggal_input,saran_dan_masukan` |
+| `logs`     | `log_kejadian_2026-12-01_14-30-05.csv`  | `id,created_at,jenis,level,ringkas,peserta` |
 
 - `jam_*` = `jam:menit:detik` (`14:30:05`), `tanggal_*` = `tanggal-bulan-tahun` (`01-12-2026`).
 - `durasi_main` = lama bermain `mm:ss` (kolom `waktu` di tabel `scores`).
