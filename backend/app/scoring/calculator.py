@@ -2,7 +2,7 @@
 from ..common.sanitize import ke_int
 
 SKOR_AWAL = 100
-PENALTI_MALWARE = 15
+PENALTI_MALWARE = 20
 PENALTI_FALSE_ALARM = 5
 PENALTI_HINT = 5
 

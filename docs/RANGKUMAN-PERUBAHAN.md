@@ -165,13 +165,15 @@ Hanya di commit `2ca26d6`, `7b1b06b`, `3e29337`, dan `3011183`, tanggal 20–22 
 | `backend/app/simulation/service.py` | Alat periksa ditambah `properti` dan `sumber`. Ada `ATURAN_ALAT`, `tanya()`, dan `coba_buka()`. `decide` mengirim `signs` dan `real_case` saat kasus selesai. `finish` mengirim temuan per kasus dan `weakest_rule`. |
 | `docs/API_CONTRACT.md` | Ditambah `ask`, `preview`, alat `inspect` baru, `signs`, dan `real_case`. |
 
-### Yang tidak berubah
+### Rumus skor saat ini
 
-- Rumus skor pemain:
-  - mulai dari 100;
-  - −15 per jebakan dibuka;
-  - −5 per file aman dihapus;
-  - −5 per petunjuk.
+- mulai dari 100;
+- −20 per jebakan dibuka;
+- −5 per file aman dihapus;
+- −5 per petunjuk.
+
+### Yang tidak berubah dalam rentang perubahan di atas
+
 - Database dan skemanya.
 - Endpoint admin, papan peringkat, dan masukan.
 

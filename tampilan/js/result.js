@@ -143,7 +143,7 @@ function barisPetunjuk(r) {
 
 function barisFile(h) {
     const akibat = h.userAction === 'Dibuka'
-        ? (h.correct ? 'Dibuka, filenya aman' : 'Dibuka, ternyata jebakan (−15)')
+        ? (h.correct ? 'Dibuka, filenya aman' : 'Dibuka, ternyata jebakan (−20)')
         : (h.correct ? 'Dihapus, memang jebakan' : 'Dihapus, padahal aman (−5)');
     return `<li>
         <strong><i class="titik ${h.correct ? 'benar' : 'salah'}" aria-hidden="true"></i>${escapeHTML(h.file)}</strong>

@@ -678,7 +678,7 @@ class TesKontrakFrontend(_DasarServer):
             if a["status"] == COCOK and a["nama"] != "konteks"
         ]
         hasil = self.sesi(sid, "finish").get_json()["data"]
-        self.assertEqual(hasil["score"], 85)
+        self.assertEqual(hasil["score"], 80)
         self.assertEqual(hasil["undecided_files"], 0)
         self.assertEqual(hasil["interrupted_files"], len(kasus["files"]) - 2)
         hasil_kasus = next(s for s in hasil["scenarios"] if s["scenario_id"] == kasus["id"])
@@ -692,7 +692,7 @@ class TesKontrakFrontend(_DasarServer):
         )
         simpan = self.sesi(sid, "save", {"username": "Rohit"})
         self.assertEqual(simpan.status_code, 201)
-        self.assertEqual(simpan.get_json()["data"]["score"], 85)
+        self.assertEqual(simpan.get_json()["data"]["score"], 80)
 
     def test_kasus_dilewati_tanpa_jebakan_tetap_menghalangi_simpan(self):
         mulai = self.mulai_sesi()
@@ -918,7 +918,7 @@ class TesKontrakFrontend(_DasarServer):
         hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
         ringkasan = next(s for s in hasil["scenarios"] if s["scenario_id"] == sken["id"])
         self.assertEqual((hasil["score"], ringkasan["unused_files"], ringkasan["interrupted_files"]),
-                         (85, 0, 1))
+                         (80, 0, 1))
 
     def test_browser_dua_file_diunduh_dan_satu_diputuskan_masih_menghalangi_simpan(self):
         mulai, sken = self.mulai_sesi_browser()
@@ -1219,7 +1219,7 @@ class TesKontrakFrontend(_DasarServer):
         jumlah_impulsif = sum(len(s["files"]) for s in data["scenarios"][1:])
         self.assertEqual(hasil["mistakes"]["IMPULSIVE"], jumlah_impulsif)
         self.assertEqual(hasil["hints_used"], 1)
-        self.assertEqual(hasil["score"], max(0, 100 - 5 - hasil["malware_opened"] * 15 - hasil["false_alarm"] * 5))
+        self.assertEqual(hasil["score"], max(0, 100 - 5 - hasil["malware_opened"] * 20 - hasil["false_alarm"] * 5))
         self.assertEqual(self.sesi(sid, "decide", {"file_id": "x", "action": "open"}).status_code, 404)
 
         r = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
@@ -1859,8 +1859,9 @@ class TesUtilitasLinuxAPI(_DasarServer):
 # Skor dan sanitasi.
 class TesLogika(unittest.TestCase):
     def test_nilai_dan_kategori(self):
-        kasus = {(0, 0, 0): (100, "RENDAH"), (1, 1, 1): (75, "SEDANG"), (2, 0, 3): (55, "SEDANG"),
-                 (7, 0, 0): (0, "TINGGI"), (0, 4, 0): (80, "SEDANG"), (3, 2, 1): (40, "TINGGI")}
+        kasus = {(0, 0, 0): (100, "RENDAH"), (1, 0, 0): (80, "SEDANG"), (1, 1, 1): (70, "SEDANG"),
+                 (2, 0, 3): (45, "TINGGI"), (7, 0, 0): (0, "TINGGI"), (0, 4, 0): (80, "SEDANG"),
+                 (3, 2, 1): (25, "TINGGI"), (3, 4, 3): (5, "TINGGI")}
         for args, harapan in kasus.items():
             with self.subTest(args=args):
                 self.assertEqual(nilai(*args), harapan)
