@@ -45,7 +45,7 @@ Konstanta yang dipakai di seluruh dokumen:
 KONSTANTA
     // Skor pemain (backend/app/scoring/calculator.py)
     SKOR_AWAL           <- 100
-    PENALTI_MALWARE     <- 15     // membuka atau memasang file jebakan
+    PENALTI_MALWARE     <- 20     // membuka atau memasang file jebakan
     PENALTI_FALSE_ALARM <- 5      // menghapus file aman
     PENALTI_HINT        <- 5      // memakai petunjuk, 1x per kasus
     KATEGORI_SKENARIO   <- ["FATIGUE", "SPOOFING", "HASH"]   // urutan tetap
@@ -238,7 +238,7 @@ Ada dua hitungan yang terpisah:
 
 ```text
 FUNGSI nilai(jumlah_malware_dibuka, jumlah_salah_hapus, jumlah_hint) -> (bilangan, teks)
-    penalti <- (jumlah_malware_dibuka × PENALTI_MALWARE)        // 15 per jebakan dibuka
+    penalti <- (jumlah_malware_dibuka × PENALTI_MALWARE)        // 20 per jebakan dibuka
              + (jumlah_salah_hapus    × PENALTI_FALSE_ALARM)    // 5 per file aman dihapus
              + (jumlah_hint           × PENALTI_HINT)           // 5 per kasus
     skor_akhir <- MAKS(0, SKOR_AWAL - penalti)                  // skor tidak pernah negatif
@@ -256,7 +256,7 @@ AKHIR FUNGSI
 | Tindakan | Skor |
 |----------|------|
 | Mulai | 100 |
-| Membuka atau memasang jebakan | −15 per file |
+| Membuka atau memasang jebakan | −20 per file |
 | Menghapus file aman | −5 per file |
 | Petunjuk | −5 per kasus |
 | Memeriksa, bertanya, membalas, melapor, keluar | 0 |
@@ -738,7 +738,7 @@ Tabel keputusan (dinilai server, lihat `_hasil_keputusan()` di bagian 11):
 
 | File sebenarnya | Aksi pengguna | Status | Penalti |
 |-----------------|---------------|--------|---------|
-| Jebakan | Buka / pasang / jalankan | `INFECTED` | −15, kasus berakhir |
+| Jebakan | Buka / pasang / jalankan | `INFECTED` | −20, kasus berakhir |
 | Aman | Buka | `OPENED_SAFE` | 0 |
 | Jebakan | Hapus | `QUARANTINED_CORRECT` | 0 |
 | Aman | Hapus | `FALSE_ALARM` | −5 |
@@ -754,7 +754,7 @@ flowchart TD
     D --> E{File jebakan?}
     C -- Ya --> E
     E -- Ya --> F{Dibuka?}
-    F -- Ya --> G[Skor −15, kasus berakhir]
+    F -- Ya --> G[Skor −20, kasus berakhir]
     F -- Tidak --> H[Keputusan tepat, skor tetap]
     E -- Tidak --> I{Dihapus?}
     I -- Ya --> J[Skor −5]
