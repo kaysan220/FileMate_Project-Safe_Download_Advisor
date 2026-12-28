@@ -250,7 +250,29 @@
                         "jenisDiaku": "Dokumen",
                         "konteks": [
                             "didesak membuka"
-                        ]
+                        ],
+                        "setelahKonfirmasi": {
+                            "pilihan": [
+                                {
+                                    "teks": "Rina bilang nomornya nggak ganti. Ini siapa?",
+                                    "balas": [
+                                        "Itu nomor lamaku, udah jarang kupakai",
+                                        "Udah, dibuka aja undangannya. Nggak lama kok"
+                                    ]
+                                },
+                                {
+                                    "teks": "Kirim foto undangannya aja, jangan file",
+                                    "balas": [
+                                        "Nggak bisa, adanya cuma file itu",
+                                        "Dibuka sekarang ya, aku lagi sibuk nyebar undangan"
+                                    ]
+                                }
+                            ],
+                            "rinaTeleponLagi": [
+                                "Kan udah kubilang, nomorku tetap ini",
+                                "Kalau ada yang ngaku aku lagi, jangan ditanggapi ya"
+                            ]
+                        }
                     },
                     "isMalware": true
                 },
@@ -284,7 +306,7 @@
             "id": "browser_tutorial_01",
             "type": "HASH",
             "title": "Tutorial aplikasi edit video gratis",
-            "story": "Malam hari, kamu mau mengedit video liburan. Aplikasinya berbayar, lalu kamu menemukan tutorial cara memasangnya gratis. Ada dua file di folder Download: satu dari link di deskripsi video, satu dari situs resminya.",
+            "story": "Malam hari, kamu mau mengekspor video liburan. Masa coba aplikasinya habis, dan versi Pro harus bayar. Cara menyelesaikannya kamu yang pilih.",
             "path": "~/Downloads/",
             "workspace": {
                 "jenis": "browser",
@@ -310,7 +332,7 @@
                     ]
                 },
                 "editor": {
-                    "judul": "EditVideo Gratis · Video liburan.mp4",
+                    "judul": "EditVideo Pro · masa coba habis",
                     "merek": "EditVideo",
                     "menu": [
                         "Filter",
@@ -318,14 +340,20 @@
                         "Teks"
                     ],
                     "ekspor": "Ekspor",
-                    "terkunci": "Watermark tetap ada · fitur premium terkunci",
+                    "terkunci": "Masa coba habis · video belum bisa diekspor",
                     "diekspor": "Video diekspor · watermark kecil di pojok",
                     "langganan": "Langganan EditVideo Pro aktif"
                 },
                 "promo": {
-                    "judul": "Hapus watermark & buka fitur premium",
+                    "judul": "Masa coba habis, video belum bisa diekspor",
                     "ya": "Langganan",
-                    "nanti": "Nanti aja"
+                    "nanti": "Nanti aja",
+                    "cariCaraLain": "Cari cara lain"
+                },
+                "pesanTeman": {
+                    "dari": "Bayu",
+                    "waktu": "baru saja",
+                    "teks": "Cari aja yang full version, banyak kok yang gratis"
                 },
                 "pencarian": {
                     "alamat": "cari.example",
@@ -346,7 +374,7 @@
                     },
                     "video": "Video · 12:04 · 48 rb x ditonton"
                 },
-                "langganan": "Langganan dicatat (simulasi, tanpa pembayaran). Pemasang lain di Download nggak dibutuhkan lagi.",
+                "langganan": "Langganan dicatat (simulasi, tanpa pembayaran). Kamu nggak perlu file pemasang lagi.",
                 "terpasang": {
                     "judul": "EditVideo Gratis terpasang",
                     "teks": "Video bisa diekspor, watermark kecil tetap ada di pojok."
@@ -374,7 +402,8 @@
                     "lanjut": "Lihat hasil",
                     "bahaya": "Pemasang itu sempat dijalankan.",
                     "awal": "Kamu menutup laptop lebih dulu.",
-                    "belum": "file belum kamu putuskan, dan dicatat \"belum diputuskan\"."
+                    "belum": "file belum kamu putuskan, dan dicatat \"belum diputuskan\".",
+                    "belumMemilih": "Videonya belum jadi diekspor karena kamu belum memilih caranya."
                 },
                 "kasusNyata": {
                     "teks": "Pada 2021, peneliti keamanan menemukan ribuan video YouTube yang menyuruh penonton memasang aplikasi dari link di deskripsi. Isinya pencuri password, lalu akun korban dipakai membuat video baru untuk menyebarkan malware yang sama.",
@@ -498,7 +527,10 @@
                     "dihapus": "Dihapus",
                     "dijalankan": "Sudah dijalankan",
                     "belumDicek": "Lihat di Properti",
-                    "terminal": "Terminal"
+                    "terminal": "Terminal",
+                    "kosong": "Belum ada file yang diunduh.",
+                    "diunduh": "selesai diunduh. Buka Download untuk melihatnya.",
+                    "tidakDipakai": "Tidak dipakai"
                 },
                 "properti": {
                     "judul": "Properti",
@@ -840,7 +872,8 @@
                         "jenisDiaku": "Dokumen",
                         "konteks": [
                             "diminta cepat sebelum rapat"
-                        ]
+                        ],
+                        "balasanIT": "Kami cek, dewi@sinarjaya.example memang alamat kantor Bu Dewi."
                     },
                     "isMalware": false
                 },
@@ -867,7 +900,8 @@
                         "sumber": "hrd@sinarjaya.example",
                         "sumberResmi": "hrd@sinarjaya.example",
                         "jenisDiaku": "Dokumen",
-                        "konteks": []
+                        "konteks": [],
+                        "balasanIT": "Kami cek, hrd@sinarjaya.example memang alamat kantor HRD."
                     },
                     "isMalware": false
                 },
@@ -893,7 +927,8 @@
                         "sumber": "andi@sinarjaya.example",
                         "sumberResmi": "andi@sinarjaya.example",
                         "jenisDiaku": "Dokumen",
-                        "konteks": []
+                        "konteks": [],
+                        "balasanIT": "Kami cek, andi@sinarjaya.example memang alamat kantor Andi."
                     },
                     "isMalware": false
                 },
@@ -921,7 +956,8 @@
                         "jenisDiaku": "Dokumen",
                         "konteks": [
                             "jatuh tempo hari ini"
-                        ]
+                        ],
+                        "balasanIT": "Email ini dari tagihan@mitranlaga.example. Alamat PT Mitra Niaga yang terdaftar di kami tagihan@mitraniaga.example."
                     },
                     "isMalware": true
                 },
@@ -949,7 +985,8 @@
                         "jenisDiaku": "Dokumen",
                         "konteks": [
                             "diminta membuka sekarang"
-                        ]
+                        ],
+                        "balasanIT": "Email ini dikirim dari luar kantor. Alamat kantor Bu Dewi yang terdaftar dewi@sinarjaya.example."
                     },
                     "isMalware": true
                 }
