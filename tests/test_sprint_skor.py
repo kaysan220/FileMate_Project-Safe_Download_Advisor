@@ -284,7 +284,7 @@ class TestSprintSimulasi(unittest.TestCase):
 
     def test_tampilkan_bukti_menandai_aturan_jenis_dan_checksum(self):
         output = StringIO()
-        with redirect_stdout(output):
+        with patch("builtins.input", side_effect=["2", "3", "0"]), redirect_stdout(output):
             dicek = Logika_Python.tampilkan_bukti(buat_file_simulasi("bukti"))
         self.assertEqual(dicek, {"jenis", "checksum"})
 
