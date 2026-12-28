@@ -81,6 +81,27 @@ mock.patch.dict(os.environ, {"ADMIN_PASSWORD_HASH": auth.buat_hash_password(sha2
 kiriman.reset_batas_kiriman()
 ```
 
+### 2.2 Tes CLI `sprint_logic/`
+
+```bash
+python -m unittest tests.test_sprint_data tests.test_sprint_bukti tests.test_sprint_skor tests.test_sprint_tampilan -v
+```
+
+| File | Yang diuji |
+|------|------------|
+| `test_sprint_data.py` | Membaca dan memvalidasi `skenario.json`, skenario rusak diabaikan |
+| `test_sprint_bukti.py` | Submenu periksa, file dummy, ekstensi ganda di Cek File, izin file log |
+| `test_sprint_skor.py` | Skor CLI sama dengan kalkulator web, petunjuk sekali per kasus, jebakan dan langganan mengakhiri kasus |
+| `test_sprint_tampilan.py` | `tutup_kasus()` untuk status `selesai`, `jebakan_dibuka`, `langganan` di ketiga kasus (ending, pelajaran, teks langganan, risiko file tertinggi beserta alasan yang `cocok`); `feedback_akhir()` dengan ringkasan `None`, `aturan_terlemah` `None`, dan ringkasan lengkap; panduan memakai angka penalti dari konstanta; `minta_pilihan()` mengembalikan huruf besar |
+
+Uji manual: jalankan `python sprint_logic/Logika_Python.py` lalu mainkan tiga alur di bawah.
+
+| Alur | Input per kasus (FATIGUE / SPOOFING / HASH) | Yang diharapkan |
+|------|---------------------------------------------|-----------------|
+| Semua benar | Buka file aman, hapus jebakan; di HASH hapus versi Pro lalu buka versi Gratis | Tiga kasus "Selesai", goodEnding tampil, "Semua file kamu putuskan dengan tepat" |
+| Semua dibuka | Pilih A terus sampai jebakan terbuka | Tiap kasus berakhir di jebakan pertama, badEnding tampil, sisa file tercatat "tidak diputuskan", skor 40 TINGGI |
+| Langganan | FATIGUE dan SPOOFING benar, HASH pilih L | Kasus HASH "Selesai lewat langganan", teks langganan tampil, skor 100 |
+
 ---
 
 ## 3. Uji API Manual (curl)
@@ -210,6 +231,7 @@ kategori risiko, dan 3 masukan utama di laporan.
 | 21/11/2026 | Kaysan | `python -m unittest tests.test_linux_utils tests.test_sinkron_frontend` (Windows, Python 3.10, Node 26) | **48 tes OK, 3 di-skip**. Kedua server (saat itu `app.py` & `backend/`) menjawab identik |
 | 01/12/2026 | Kaysan | `python -m unittest discover -s tests` setelah penyatuan backend (Windows, Python 3.10.6) | **63 tes OK, 8 di-skip** (tes Linux asli & symlink) |
 | 22/12/2026 | Kaysan | `node --test tests`; tes Python terarah; suite Python penuh (Windows) | JavaScript: **87/87 lulus**. Python terarah setelah perbaikan review: **15/15 lulus**. Suite penuh: **93 tes, 26 gagal, 15 error, 8 di-skip**; seluruh gagal/error berada di pemeriksaan `data/dummy_files` pada `test_sinkron_frontend.py` (placeholder OneDrive hilang/tidak terbaca dan CRLF/LF). Kegagalan fixture yang sama tercatat sebelum Tahap 9; tidak ada kegagalan scanner/VirusTotal pada suite penuh. |
+| 28/12/2026 | Fardan | `python -m unittest discover -s tests` dan CLI `sprint_logic` dimainkan 3 kali (Windows) | Suite Python: **283 tes, 4 error, 9 di-skip, 0 gagal**. Tiga error berupa `PermissionError` Windows saat membersihkan folder sementara (`test_admin_system`, `test_cek_link`, `test_clamav`). Satu error di `test_sprint_skor.test_tampilkan_bukti_menandai_aturan_jenis_dan_checksum`: tes memanggil submenu `tampilkan_bukti()` tanpa input sehingga `EOFError`; error ini juga ada di `HEAD`. `test_sprint_tampilan.py`: **12/12 lulus**. CLI: semua benar skor 95 (1 petunjuk), semua dibuka skor 40 TINGGI, langganan di HASH skor 100; ending, teks langganan, dan risiko file tampil sesuai status. |
 
 Suite Python penuh akan hijau setelah fixture dummy OneDrive dipastikan tersedia dan line ending
 sumber fixture disamakan. Rincian format yang didukung sebagian, batas pembacaan, serta konsekuensi
