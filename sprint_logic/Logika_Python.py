@@ -720,11 +720,15 @@ def feedback_akhir(
         keputusan = kasus.get("keputusan") or {}
         sisa = sum(1 for i in id_file if i not in keputusan)
         status = kasus.get("status")
-        if status != "langganan":
-            belum_diputuskan += sisa
         teks = teks_status_kasus.get(status, "Status tidak diketahui")
-        if sisa and status != "langganan":
-            teks += f", {sisa} file tidak diputuskan"
+        # HASH selesai berarti satu aplikasi aman sudah dipasang, jadi sisanya memang tidak dipakai
+        if sken.get("type") == "HASH" and status == "selesai":
+            if sisa:
+                teks += f", {sisa} file tidak dipakai"
+        elif status != "langganan":
+            belum_diputuskan += sisa
+            if sisa:
+                teks += f", {sisa} file tidak diputuskan"
         print(f"  {nomor}. {sken.get('type', '-')}: {teks}")
 
     aturan = ringkasan.get("aturan_terlemah")
@@ -741,7 +745,7 @@ def feedback_akhir(
         elif belum_diputuskan:
             print(f"Alasan: Semua file yang kamu putuskan sudah tepat. Ada {belum_diputuskan} file yang tidak kamu putuskan.")
         else:
-            print("Alasan: Semua file kamu putuskan dengan tepat.")
+            print("Alasan: Semua keputusanmu tepat.")
     else:
         print(f"Alasan: Paling banyak salah di kasus {kelemahan}:")
         for item in daftar_hasil:

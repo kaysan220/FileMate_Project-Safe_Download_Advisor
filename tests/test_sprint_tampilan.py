@@ -97,7 +97,7 @@ class TestFeedbackAkhir(unittest.TestCase):
         ringkasan = {"petunjuk": 0, "aturan_terlemah": None, "kasus": []}
         keluaran = tangkap(Logika_Python.feedback_akhir, "P***r", 100, "RENDAH", "-", hasil, ringkasan)
         self.assertIn("Aturan terlemah: -", keluaran)
-        self.assertIn("Semua file kamu putuskan dengan tepat", keluaran)
+        self.assertIn("Semua keputusanmu tepat", keluaran)
 
     def test_ringkasan_lengkap(self):
         fatigue, spoofing, hash_ = (self.skenario[k] for k in Logika_Python.KATEGORI)
@@ -141,9 +141,37 @@ class TestFeedbackAkhir(unittest.TestCase):
             "kasus": [{"sken": spoofing, "status": "selesai", "keputusan": {aman["id"]: "aman"}}],
         }
         keluaran = tangkap(Logika_Python.feedback_akhir, "P***r", 100, "RENDAH", "-", hasil, ringkasan)
-        self.assertNotIn("Semua file kamu putuskan dengan tepat", keluaran)
+        self.assertNotIn("Semua keputusanmu tepat", keluaran)
         self.assertNotIn("berhasil diidentifikasi", keluaran)
         self.assertIn("1 file yang tidak kamu putuskan", keluaran)
+
+    def test_hash_selesai_sisa_file_tidak_dipakai(self):
+        hash_ = self.skenario["HASH"]
+        aman = next(f for f in hash_["files"] if not f["isMalware"])
+        hasil = [{"jenis": "HASH", "file": aman["realName"], "pilihan": "aman", "status": "tepat"}]
+        ringkasan = {
+            "petunjuk": 0,
+            "aturan_terlemah": None,
+            "kasus": [{"sken": hash_, "status": "selesai", "keputusan": {aman["id"]: "aman"}}],
+        }
+        keluaran = tangkap(Logika_Python.feedback_akhir, "P***r", 100, "RENDAH", "-", hasil, ringkasan)
+        self.assertIn("1. HASH: Selesai, 1 file tidak dipakai", keluaran)
+        self.assertNotIn("tidak diputuskan", keluaran)
+        self.assertNotIn("tidak kamu putuskan", keluaran)
+        self.assertIn("Semua keputusanmu tepat", keluaran)
+
+    def test_hash_jebakan_dibuka_sisa_tetap_tidak_diputuskan(self):
+        hash_ = self.skenario["HASH"]
+        jebakan = next(f for f in hash_["files"] if f["isMalware"])
+        hasil = [{"jenis": "HASH", "file": jebakan["realName"], "pilihan": "aman", "status": "malware_dibuka"}]
+        ringkasan = {
+            "petunjuk": 0,
+            "aturan_terlemah": None,
+            "kasus": [{"sken": hash_, "status": "jebakan_dibuka", "keputusan": {jebakan["id"]: "aman"}}],
+        }
+        keluaran = tangkap(Logika_Python.feedback_akhir, "P***r", 80, "SEDANG", "HASH", hasil, ringkasan)
+        self.assertIn("1. HASH: Berakhir karena jebakan terbuka, 1 file tidak diputuskan", keluaran)
+        self.assertNotIn("tidak dipakai", keluaran)
 
 
 class TestPanduanDanPilihan(unittest.TestCase):

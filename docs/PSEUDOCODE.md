@@ -1905,18 +1905,24 @@ AKHIR PROSEDUR
 PROSEDUR feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil, ringkasan = KOSONG)
     ringkasan <- ringkasan JIKA berupa dictionary, SELAIN ITU {}
     TAMPILKAN skor, kategori risiko (nilai kebiasaan pemain), dan jumlah petunjuk
+    belum_diputuskan <- 0
     UNTUK SETIAP kasus DALAM ringkasan.kasus
         sisa <- jumlah file kasus yang tidak ada di kasus.keputusan
         TAMPILKAN status kasus dalam teks biasa
-        JIKA sisa > 0 DAN status ≠ "langganan" MAKA TAMPILKAN sisa file tidak diputuskan
+        JIKA kasus.sken.type = "HASH" DAN status = "selesai" MAKA
+            JIKA sisa > 0 MAKA TAMPILKAN sisa + " file tidak dipakai"   // satu aplikasi aman sudah terpasang
+        SELAIN JIKA status ≠ "langganan" MAKA
+            belum_diputuskan <- belum_diputuskan + sisa
+            JIKA sisa > 0 MAKA TAMPILKAN sisa + " file tidak diputuskan"
+        AKHIR JIKA
     AKHIR UNTUK
     TAMPILKAN aturan terlemah: sumber = mengecek pengirim, jenis = mengecek jenis file,
               checksum = mencocokkan kode file
     JIKA kelemahan = "-" MAKA
-        JIKA ada file tidak diputuskan MAKA
-            TAMPILKAN "Semua file yang kamu putuskan sudah tepat" + jumlah file sisa
+        JIKA belum_diputuskan > 0 MAKA
+            TAMPILKAN "Semua file yang kamu putuskan sudah tepat" + belum_diputuskan
         SELAIN ITU
-            TAMPILKAN "Semua file kamu putuskan dengan tepat"
+            TAMPILKAN "Semua keputusanmu tepat"
         AKHIR JIKA
     SELAIN ITU
         TAMPILKAN file yang salah di kategori kelemahan
