@@ -108,7 +108,7 @@ def _skor_saat_ini(data):
 
 def _catatan_riwayat(aksi, outcome):
     if outcome == "malware_opened":
-        return "Dibuka", "Malware Terpicu (-15 Pts)"
+        return "Dibuka", "Malware Terpicu (-20 Pts)"
     if outcome == "false_alarm":
         return "Hapus", "Salah Hapus File Aman (-5 Pts)"
     return ("Dibuka", "Tepat (File Aman)") if aksi == "open" else ("Hapus", "Tepat (Ancaman Dihapus)")

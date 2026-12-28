@@ -350,7 +350,7 @@ Untuk file terkait yang sudah diputuskan, respons juga dapat memuat `after_decis
 | `outcome` | Arti |
 |-----------|------|
 | `safe` | Keputusan benar |
-| `malware_opened` | Membuka file berbahaya (−15) |
+| `malware_opened` | Membuka file berbahaya (−20) |
 | `false_alarm` | Menghapus file aman (−5) |
 
 **Error:** `400` aksi tidak valid, `404` sesi/file tidak ada, `409` keputusan sudah dikunci.

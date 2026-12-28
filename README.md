@@ -46,7 +46,7 @@ Skor dimulai dari **100** dan berkurang sesuai keputusan pengguna:
 
 | Tindakan | Penalti |
 |----------|---------|
-| Membuka file berbahaya | −15 |
+| Membuka file berbahaya | −20 |
 | Menghapus file aman | −5 |
 | Memakai petunjuk | −5 |
 

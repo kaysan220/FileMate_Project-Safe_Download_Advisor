@@ -84,7 +84,7 @@ sama dengan nama file di `data/dummy_files/`. Detail field: [DATA_SCHEMA.md](DAT
 
 Penjelasan singkat:
 
-- `nilai(jumlah_malware_dibuka, jumlah_salah_hapus, jumlah_hint)`: modal 100 poin. Buka malware −15,
+- `nilai(jumlah_malware_dibuka, jumlah_salah_hapus, jumlah_hint)`: modal 100 poin. Buka malware −20,
   hapus file aman −5, pakai hint −5. `max(0, skor)` menangani edge case agar skor tidak minus.
   Kategori risiko: `<= 50` TINGGI, `51–80` SEDANG, `> 80` RENDAH.
 - `sensor_nama(nama_input)`: membuang karakter berbahaya (`< > " ' & = + - @`), lalu hanya menyisakan

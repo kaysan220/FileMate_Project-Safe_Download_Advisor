@@ -1,5 +1,5 @@
 SKOR_AWAL = 100
-PENALTI_MALWARE = 15
+PENALTI_MALWARE = 20
 PENALTI_SALAH_HAPUS = 5
 
 
@@ -88,8 +88,8 @@ if __name__ == "__main__":
     soal_fatigue = [{"jenis": "FATIGUE", "nama_asli": f"File_{i}.exe", "bahaya": True} for i in range(8)]
     hasil_uji = [
         _uji("Semua jawaban tepat", soal_contoh, ["bahaya", "bahaya", "aman"], 100, "RENDAH", "-"),
-        _uji("Contoh campuran (seri -> yang pertama)", soal_contoh, ["aman", "bahaya", "bahaya"], 80, "SEDANG", "SPOOFING"),
-        _uji("Semua salah", soal_contoh, ["aman", "aman", "bahaya"], 65, "SEDANG", "SPOOFING"),
+        _uji("Contoh campuran (seri -> yang pertama)", soal_contoh, ["aman", "bahaya", "bahaya"], 75, "SEDANG", "SPOOFING"),
+        _uji("Semua salah", soal_contoh, ["aman", "aman", "bahaya"], 55, "SEDANG", "SPOOFING"),
         _uji("8 malware dibuka -> skor tidak minus", soal_fatigue, ["aman"] * 8, 0, "TINGGI", "FATIGUE"),
     ]
     print("\n== Batas kategori ==")

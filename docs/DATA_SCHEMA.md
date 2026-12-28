@@ -345,7 +345,7 @@ Dari `backend/app/scoring/calculator.py`:
 | Komponen                     | Nilai |
 |------------------------------|-------|
 | Skor awal                    | 100   |
-| Membuka malware              | −15 per file |
+| Membuka malware              | −20 per file |
 | Menghapus file aman          | −5 per file |
 | Memakai hint                 | −5 per skenario (sekali per kasus) |
 | File yang belum diputuskan saat `/finish` | tidak dianggap dibuka; dihitung sebagai belum diputuskan |

@@ -185,7 +185,7 @@ FileMate/
 | `leaderboard/routes.py` | `GET /api/leaderboard?limit=` dan `GET /api/dashboard-stats`. |
 | `leaderboard/repository.py` | Query tabel `scores` (placeholder `?`): `simpan_skor`, `top_skor`, `statistik_skor`, `semua_skor`, `hapus_semua_skor`. |
 | `feedback/repository.py` | Query tabel `feedback`: `simpan_feedback` (mengembalikan kode `P01`, `P02`, …), `semua_feedback`, `hapus_semua_feedback`, `ke_dict`. |
-| `scoring/calculator.py` | `nilai()`: skor awal 100, −15 buka malware, −5 hapus file aman, −5 hint, minimal 0. `kategori_risiko()`: ≤50 TINGGI, 51–80 SEDANG, >80 RENDAH. |
+| `scoring/calculator.py` | `nilai()`: skor awal 100, −20 buka malware, −5 hapus file aman, −5 hint, minimal 0. `kategori_risiko()`: ≤50 TINGGI, 51–80 SEDANG, >80 RENDAH. |
 
 ### 5.5 `admin/` — menu Satgas
 
