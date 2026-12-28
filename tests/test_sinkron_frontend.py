@@ -126,6 +126,20 @@ class TesKontrakFrontend(_DasarServer):
             respons = self.sesi(sid, "decide", {"file_id": file["id"], "action": aksi})
             self.assertEqual(respons.status_code, 200)
 
+    def selesaikan_kasus_lain(self, sid, browser_id):
+        state = service._sesi[sid]
+        for scenario_id in state["urutan"]:
+            if scenario_id != browser_id:
+                self.putuskan_kasus_dengan_benar(sid, state["skenario"][scenario_id])
+
+    def mulai_sesi_browser(self):
+        mulai = self.mulai_sesi()
+        sken = next(
+            s for s in mulai["scenarios"]
+            if (s.get("workspace") or {}).get("jenis") == "browser"
+        )
+        return mulai, sken
+
     # Endpoint lama.
     def test_endpoint_lama_sudah_dihapus(self):
         # Endpoint lama menerima skor dari browser.
@@ -378,13 +392,35 @@ class TesKontrakFrontend(_DasarServer):
         with open(SKENARIO_JSON, encoding="utf-8") as f:
             bank = json.load(f)
         ws = {s["id"]: s["workspace"] for daftar in bank.values() for s in daftar}
+        skenario_bank = [s for daftar in bank.values() for s in daftar]
         rahasia = [w["kasusNyata"]["teks"] for w in ws.values()]
         rahasia += [e["tanya"][x] for e in ws["email_kantor_01"]["email"] if e.get("tanya") for x in ("pesan", "jawab")]
         rahasia += [t for x in ws["chat_undangan_01"]["kontak"] for p in x["pilihan"] for t in p["balas"]]
+        rahasia += [
+            f["fakta"]["balasanIT"]
+            for sken in skenario_bank
+            for f in sken.get("files", [])
+            if f.get("fakta", {}).get("balasanIT")
+        ]
+        rahasia += [
+            teks
+            for sken in skenario_bank
+            for f in sken.get("files", [])
+            for data in [(f.get("fakta") or {}).get("setelahKonfirmasi") or {}]
+            for pilihan in data.get("pilihan", [])
+            for teks in [pilihan["teks"], *pilihan.get("balas", [])]
+        ]
+        rahasia += [
+            teks
+            for sken in skenario_bank
+            for f in sken.get("files", [])
+            for teks in ((f.get("fakta") or {}).get("setelahKonfirmasi") or {}).get("rinaTeleponLagi", [])
+        ]
         kiriman = json.dumps(self.mulai_sesi()["scenarios"], ensure_ascii=False)
         for teks in rahasia:
             self.assertNotIn(json.dumps(teks, ensure_ascii=False), kiriman)
-        for kunci in ("filePenipu", "fileAsli", "kasusNyata", "setelahKeputusan", "kirimAsli", "balas", "jawab"):
+        for kunci in ("filePenipu", "fileAsli", "kasusNyata", "setelahKeputusan", "setelahKonfirmasi",
+                      "balasanIT", "kirimAsli", "balas", "jawab"):
             self.assertNotIn(f'"{kunci}"', kiriman)
         self.assertNotIn("penipu", kiriman)
         self.assertNotIn("setelahKeputusan", kiriman)
@@ -442,6 +478,69 @@ class TesKontrakFrontend(_DasarServer):
         ditemukan = [s["signs"]["sumber"]["found"] for s in hasil["scenarios"]]
         self.assertEqual(ditemukan, [1, 1, 0])
 
+    def test_pilihan_setelah_tanya_rina_dan_jawaban_telepon_ulang(self):
+        sid = self.mulai_sesi()["session_id"]
+        sken = service._sesi[sid]["skenario"]["chat_undangan_01"]
+        fakta = next(f["fakta"] for f in sken["files"] if f["id"] == sken["workspace"]["filePenipu"])
+        setelah = fakta["setelahKonfirmasi"]
+        self.assertEqual(
+            self.sesi(sid, "ask", {
+                "scenario_id": sken["id"], "person_id": "nomor_baru", "choice": 2,
+            }).status_code,
+            404,
+        )
+
+        tanya_rina = {
+            "scenario_id": sken["id"], "person_id": "rina", "choice": 0,
+        }
+        pertama = self.sesi(sid, "ask", tanya_rina).get_json()["data"]
+        self.assertFalse(pertama["repeated"])
+        self.assertEqual(pertama["checked_file"], sken["workspace"]["filePenipu"])
+        self.assertEqual(pertama["sent_file"], sken["workspace"]["fileAsli"])
+        self.assertEqual(
+            pertama["new_choices"],
+            {
+                "person_id": "nomor_baru",
+                "choices": [
+                    {"choice": 2, "text": setelah["pilihan"][0]["teks"]},
+                    {"choice": 3, "text": setelah["pilihan"][1]["teks"]},
+                ],
+            },
+        )
+
+        pilihan_baru = self.sesi(sid, "ask", {
+            "scenario_id": sken["id"], "person_id": "nomor_baru", "choice": 2,
+        }).get_json()["data"]
+        self.assertEqual(pilihan_baru["question"], setelah["pilihan"][0]["teks"])
+        self.assertEqual(pilihan_baru["replies"], setelah["pilihan"][0]["balas"])
+        self.assertIsNone(pilihan_baru["new_choices"])
+        self.assertFalse(pilihan_baru["repeated"])
+
+        ulang = self.sesi(sid, "ask", tanya_rina).get_json()["data"]
+        self.assertTrue(ulang["repeated"])
+        self.assertEqual(ulang["replies"], setelah["rinaTeleponLagi"])
+        self.assertIsNone(ulang["checked_file"])
+        self.assertIsNone(ulang["sent_file"])
+        self.assertEqual(ulang["new_choices"], pertama["new_choices"])
+        self.assertEqual(
+            self.sesi(sid, "ask", {
+                "scenario_id": sken["id"], "person_id": "nomor_baru", "choice": 3,
+            }).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "ask", {
+                "scenario_id": sken["id"], "person_id": "nomor_baru", "choice": 4,
+            }).status_code,
+            404,
+        )
+
+    def test_report_tanpa_balasan_it_mengirim_string_kosong(self):
+        sid = self.mulai_sesi()["session_id"]
+        respons = self.sesi(sid, "report", {"file_id": "bt1_f1"})
+        self.assertEqual(respons.status_code, 200)
+        self.assertEqual(respons.get_json()["data"]["reply"], "")
+
     def test_report_dan_leave_dicatat_server_tanpa_menganggap_file_open(self):
         data = self.mulai_sesi()
         sid = data["session_id"]
@@ -451,9 +550,12 @@ class TesKontrakFrontend(_DasarServer):
         laporan = self.sesi(sid, "report", {"file_id": file_id})
         self.assertEqual(laporan.status_code, 200)
         self.assertEqual(laporan.get_json()["data"],
-                         {"file_id": file_id, "reported": True, "inspected": True})
+                         {"file_id": file_id, "reported": True, "inspected": True,
+                          "reply": "Email ini dari tagihan@mitranlaga.example. Alamat PT Mitra Niaga yang terdaftar di kami tagihan@mitraniaga.example."})
         self.assertNotIn(file_id, service._sesi[sid]["keputusan"])
-        self.assertEqual(self.sesi(sid, "report", {"file_id": file_id}).status_code, 200)
+        ulang = self.sesi(sid, "report", {"file_id": file_id})
+        self.assertEqual(ulang.status_code, 200)
+        self.assertEqual(ulang.get_json()["data"]["reply"], laporan.get_json()["data"]["reply"])
 
         ditinggalkan = self.sesi(sid, "leave", {"scenario_id": sken["id"]})
         self.assertEqual(ditinggalkan.status_code, 200)
@@ -701,17 +803,242 @@ class TesKontrakFrontend(_DasarServer):
         jumlah_file = sum(len(s["files"]) for s in mulai["scenarios"])
         self.assertEqual(
             counts,
-            {"reported": 1, "deleted": 1, "opened": 1, "interrupted": 0, "undecided": jumlah_file - 3},
+            {"reported": 1, "deleted": 1, "opened": 1, "interrupted": 0, "unused": 0,
+             "undecided": jumlah_file - 3},
         )
         per_skenario = {s["scenario_id"]: s for s in hasil["scenarios"]}
         self.assertEqual(
             per_skenario[sken_pertama["id"]]["counts"],
-            {"reported": 1, "deleted": 1, "opened": 1, "interrupted": 0, "undecided": len(ids) - 3},
+            {"reported": 1, "deleted": 1, "opened": 1, "interrupted": 0, "unused": 0,
+             "undecided": len(ids) - 3},
         )
         for sken in hasil["scenarios"]:
             self.assertEqual(sum(sken["counts"].values()), sken["files_total"])
         for status in counts:
             self.assertEqual(counts[status], sum(s["counts"][status] for s in hasil["scenarios"]))
+
+    def test_browser_langganan_saja_menyimpan_semua_file_sebagai_tidak_dipakai(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        berlangganan = self.sesi(sid, "subscribe", {"scenario_id": sken["id"]})
+        self.assertEqual(berlangganan.status_code, 200)
+        self.assertEqual(berlangganan.get_json()["data"],
+                         {"scenario_id": sken["id"], "subscribed": True})
+        self.assertEqual(
+            self.sesi(sid, "subscribe", {"scenario_id": sken["id"]}).status_code,
+            200,
+        )
+        self.selesaikan_kasus_lain(sid, sken["id"])
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        ringkasan = next(s for s in hasil["scenarios"] if s["scenario_id"] == sken["id"])
+        self.assertEqual((hasil["score"], hasil["counts"]["unused"], hasil["undecided_files"]),
+                         (100, 2, 0))
+        self.assertEqual((ringkasan["unused_files"], ringkasan["subscribed"], ringkasan["no_choice"]),
+                         (2, True, False))
+        self.assertTrue(all(tanda["total"] == 0 for tanda in ringkasan["signs"].values()))
+        self.assertEqual(
+            self.sesi(sid, "save", {"username": "Rohit"}).status_code,
+            201,
+        )
+
+    def test_browser_unused_yang_diperiksa_tetap_dihitung_di_signs(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        self.assertEqual(
+            self.sesi(sid, "inspect", {"file_id": "bt1_f1", "tool": "sumber"}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "subscribe", {"scenario_id": sken["id"]}).status_code,
+            200,
+        )
+        self.selesaikan_kasus_lain(sid, sken["id"])
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        ringkasan = next(s for s in hasil["scenarios"] if s["scenario_id"] == sken["id"])
+        self.assertEqual(ringkasan["unused_files"], 2)
+        self.assertEqual(ringkasan["signs"]["sumber"], {"found": 1, "total": 1})
+
+    def test_browser_unduh_dan_buka_versi_gratis_tidak_menghitung_file_lain(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        self.assertEqual(
+            self.sesi(sid, "download", {"file_id": "bt1_f2"}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "decide", {"file_id": "bt1_f2", "action": "open"}).status_code,
+            200,
+        )
+        self.selesaikan_kasus_lain(sid, sken["id"])
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        ringkasan = next(s for s in hasil["scenarios"] if s["scenario_id"] == sken["id"])
+        self.assertEqual((hasil["score"], ringkasan["unused_files"], ringkasan["undecided_files"]),
+                         (100, 1, 0))
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 201)
+
+    def test_browser_unduh_dan_hapus_versi_palsu_tidak_menghitung_file_lain(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        self.assertEqual(
+            self.sesi(sid, "download", {"file_id": "bt1_f1"}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "decide", {"file_id": "bt1_f1", "action": "delete"}).status_code,
+            200,
+        )
+        self.selesaikan_kasus_lain(sid, sken["id"])
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        ringkasan = next(s for s in hasil["scenarios"] if s["scenario_id"] == sken["id"])
+        self.assertEqual((hasil["score"], ringkasan["unused_files"], ringkasan["undecided_files"]),
+                         (100, 1, 0))
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 201)
+
+    def test_browser_membuka_versi_palsu_mengakhiri_kasus(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        self.assertEqual(
+            self.sesi(sid, "decide", {"file_id": "bt1_f1", "action": "open"}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "subscribe", {"scenario_id": sken["id"]}).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.sesi(sid, "download", {"file_id": "bt1_f2"}).status_code,
+            409,
+        )
+        self.selesaikan_kasus_lain(sid, sken["id"])
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        ringkasan = next(s for s in hasil["scenarios"] if s["scenario_id"] == sken["id"])
+        self.assertEqual((hasil["score"], ringkasan["unused_files"], ringkasan["interrupted_files"]),
+                         (85, 0, 1))
+
+    def test_browser_dua_file_diunduh_dan_satu_diputuskan_masih_menghalangi_simpan(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        for file_id in ("bt1_f1", "bt1_f2"):
+            self.assertEqual(
+                self.sesi(sid, "download", {"file_id": file_id}).status_code,
+                200,
+            )
+        self.assertEqual(
+            self.sesi(sid, "decide", {"file_id": "bt1_f2", "action": "open"}).status_code,
+            200,
+        )
+        self.selesaikan_kasus_lain(sid, sken["id"])
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        ringkasan = next(s for s in hasil["scenarios"] if s["scenario_id"] == sken["id"])
+        self.assertEqual((ringkasan["undecided_files"], ringkasan["unused_files"]), (1, 0))
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 400)
+
+    def test_browser_tanpa_tindakan_tetap_menghitung_file_belum_diputuskan(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        ditinggalkan = self.sesi(sid, "leave", {"scenario_id": sken["id"]})
+        self.assertEqual((ditinggalkan.get_json()["data"]["unused_files"],
+                          ditinggalkan.get_json()["data"]["no_choice"]), (0, True))
+        self.selesaikan_kasus_lain(sid, sken["id"])
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        ringkasan = next(s for s in hasil["scenarios"] if s["scenario_id"] == sken["id"])
+        self.assertEqual((ringkasan["undecided_files"], ringkasan["unused_files"],
+                          ringkasan["no_choice"]), (2, 0, True))
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 400)
+
+    def test_browser_hapus_versi_gratis_lalu_langganan_mempertahankan_penalti(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        self.assertEqual(
+            self.sesi(sid, "decide", {"file_id": "bt1_f2", "action": "delete"}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "subscribe", {"scenario_id": sken["id"]}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "inspect", {"file_id": "bt1_f1", "tool": "hash"}).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.sesi(sid, "download", {"file_id": "bt1_f1"}).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.sesi(sid, "decide", {"file_id": "bt1_f1", "action": "delete"}).status_code,
+            409,
+        )
+        ditinggalkan = self.sesi(sid, "leave", {"scenario_id": sken["id"]})
+        self.assertEqual(ditinggalkan.status_code, 200)
+        self.assertEqual((ditinggalkan.get_json()["data"]["unused_files"],
+                          ditinggalkan.get_json()["data"]["subscribed"]), (1, True))
+        self.selesaikan_kasus_lain(sid, sken["id"])
+        self.sesi(sid, "finish")
+        hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
+        self.assertEqual(hasil["score"], 95)
+        self.assertEqual(self.sesi(sid, "save", {"username": "Rohit"}).status_code, 201)
+
+    def test_browser_decide_tanpa_unduh_berhasil_dan_menandai_unduhan(self):
+        mulai, _ = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        self.assertEqual(
+            self.sesi(sid, "decide", {"file_id": "bt1_f2", "action": "open"}).status_code,
+            200,
+        )
+        self.assertIn("bt1_f2", service._sesi[sid]["diunduh"])
+
+    def test_browser_validasi_unduh_dan_inspect_otomatis_menandai_unduhan(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        self.assertEqual(
+            self.sesi(sid, "download", {"file_id": "tidak-ada"}).status_code,
+            404,
+        )
+        file_lain = next(
+            fid for fid, info in service._sesi[sid]["file"].items()
+            if info["scenario_id"] != sken["id"]
+        )
+        self.assertEqual(self.sesi(sid, "download", {"file_id": file_lain}).status_code, 404)
+        self.assertEqual(
+            self.sesi(sid, "subscribe", {"scenario_id": "tidak-ada"}).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.sesi(sid, "subscribe", {"scenario_id": service._sesi[sid]["urutan"][0]}).status_code,
+            404,
+        )
+        respons = self.sesi(sid, "download", {"file_id": "bt1_f1"})
+        self.assertEqual(respons.get_json()["data"],
+                         {"file_id": "bt1_f1", "downloaded": True})
+        self.assertEqual(
+            self.sesi(sid, "download", {"file_id": "bt1_f1"}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "inspect", {"file_id": "bt1_f2", "tool": "properti"}).status_code,
+            200,
+        )
+        self.assertIn("bt1_f2", service._sesi[sid]["diunduh"])
+        self.assertEqual(
+            self.sesi(sid, "decide", {"file_id": "bt1_f1", "action": "delete"}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "decide", {"file_id": "bt1_f2", "action": "open"}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.sesi(sid, "download", {"file_id": "bt1_f1"}).status_code,
+            409,
+        )
 
     def test_frontend_menggunakan_filemate_dan_counts_dari_api(self):
         def baca_tampilan(nama):

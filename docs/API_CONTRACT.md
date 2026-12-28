@@ -56,6 +56,8 @@ karena frontend membacanya apa adanya.
 | GET    | `/api/simulation/texts` | `simulation/routes.py` | – | `game.js` |
 | POST   | `/api/session/start` | `simulation/routes.py` | – | `game.js` |
 | POST   | `/api/session/<sid>/inspect` | `simulation/routes.py` | sid | `game.js` |
+| POST   | `/api/session/<sid>/download` | `simulation/routes.py` | sid | `workspace_browser.js` |
+| POST   | `/api/session/<sid>/subscribe` | `simulation/routes.py` | sid | `workspace_browser.js` |
 | POST   | `/api/session/<sid>/report` | `simulation/routes.py` | sid | `workspace_email.js` |
 | POST   | `/api/session/<sid>/leave` | `simulation/routes.py` | sid | `workspace_email.js`, `workspace_browser.js`, `workspace_chat.js` |
 | POST   | `/api/session/<sid>/ask` | `simulation/routes.py` | sid | `workspace_chat.js`, `workspace_email.js` |
@@ -243,13 +245,16 @@ Kasus `workspace`: bukti file, balasan orang yang ditanya, asal unduhan, `filePe
 `kasusNyata`, dan `setelahKeputusan` juga dihapus. Isi umum UI datang terpisah dari
 `GET /api/simulation/texts`; `files[].isi` tetap publik, termasuk untuk file jebakan.
 Teks dan label khusus workspace ikut dikirim sebagai bagian `workspace` dari respons ini; frontend
-tidak menyimpan salinan teks kasus.
+tidak menyimpan salinan teks kasus. `fakta.balasanIT`, `fakta.setelahKonfirmasi`, dan balasan
+konfirmasi juga tetap rahasia dan hanya dikirim melalui endpoint interaksi yang sesuai.
 **Error:** `503` jika sesi aktif mencapai 500.
 
 ### 4.2 `POST /api/session/<sid>/inspect`
 **Request** `{ "file_id": "aw5_f1", "tool": "xray" }` — `tool` ∈ `xray` | `hash` | `properti` | `sumber`.
 Server mencatat file sebagai "sudah diperiksa" beserta aturan yang dicek: `sumber` → sumber,
 `properti`/`xray` → jenis, `hash` → checksum. Pengecekan setelah file diputuskan tidak dihitung sebagai temuan.
+Pada kasus browser, pemeriksaan juga mencatat file sebagai diunduh. Setelah berlangganan,
+`inspect` dan keputusan file di kasus tersebut menjawab `409`.
 
 **Respons `200`** (`tool: xray`)
 ```json
@@ -260,33 +265,62 @@ Server mencatat file sebagai "sudah diperiksa" beserta aturan yang dicek: `sumbe
 `tool: sumber` mengembalikan `{file_id, tool, inspected, source}`: asal file, tanpa vonis.
 **Error:** `400` tool tidak valid, `404` sesi / file tidak ditemukan.
 
-### 4.2a `POST /api/session/<sid>/ask`
+### 4.2a `POST /api/session/<sid>/download`
+Khusus kasus dengan `workspace.jenis: "browser"`. Request `{ "file_id": "bt1_f1" }`;
+file ditandai diunduh dan operasi dapat diulang. Respons `200` `{ "file_id", "downloaded": true }`.
+File tidak ada atau bukan dari kasus browser → `404`; kasus ditinggalkan, jebakan dibuka,
+semua file diputuskan, atau kasus sudah berlangganan → `409`.
+
+### 4.2b `POST /api/session/<sid>/subscribe`
+Khusus kasus browser. Request `{ "scenario_id": "browser_tutorial_01" }` mencatat pilihan
+berlangganan (tanpa pembayaran); operasi dapat diulang. Respons `200`
+`{ "scenario_id", "subscribed": true }`. Bukan kasus browser / skenario tidak ada → `404`;
+kasus ditinggalkan atau jebakan sudah dibuka → `409`. Setelah berlangganan, `inspect`,
+`download`, dan `decide` untuk file kasus itu ditolak `409`; `/leave` tetap tersedia.
+
+### 4.2c `POST /api/session/<sid>/ask`
 **Request** `{ "scenario_id": "chat_undangan_01", "person_id": "rina", "choice": 0 }`. `choice` hanya untuk chat (urutan `pilihan` dari `/start`).
-**Respons `200`** `{ question, replies: [...], checked_file, sent_file }`. Kalau `checked_file` terisi, server mencatat aturan `sumber` untuk file itu.
+**Respons `200`** `{ question, replies: [...], checked_file, sent_file, repeated, new_choices }`.
+`repeated` bawaan `false`; `new_choices` bawaan `null`. Saat Rina ditanya tentang file penipu,
+`new_choices` memuat `{ person_id, choices: [{ choice, text }] }` dari `fakta.setelahKonfirmasi`;
+nomor dimulai setelah pilihan lama kontak pengirim file. Pilihan tambahan hanya valid setelah
+Rina ditanya, selain itu pilihan di luar daftar menjawab `404`. Pertanyaan Rina yang sama diulang
+mengirim balasan `rinaTeleponLagi`, `repeated: true`, dan `checked_file` serta `sent_file` bernilai
+`null`; pilihan tambahan tetap dikirim. Kalau `checked_file` terisi, server mencatat aturan `sumber`.
 `sent_file` = file yang dikirim orang itu sebagai balasan, atau `null`. **Error:** `404` sesi / pertanyaan tidak ada.
 
-### 4.2b `POST /api/session/<sid>/preview`
+### 4.2d `POST /api/session/<sid>/preview`
 **Request** `{ "file_id": "cu1_f1" }` → `{ file_id, needs_install }`. Tidak dihitung sebagai pemeriksaan atau keputusan.
 
-### 4.2c `POST /api/session/<sid>/report`
+### 4.2e `POST /api/session/<sid>/report`
 **Request** `{ "file_id": "ek1_f4" }` untuk melaporkan lampiran ke IT.
-**Respons `200`** `{ "file_id", "reported": true, "inspected": true }`. Laporan dicatat server
+**Respons `200`** `{ "file_id", "reported": true, "inspected": true, "reply" }`. `reply` berisi
+`fakta.balasanIT` untuk file itu, atau string kosong jika tidak tersedia; laporan yang diulang
+mengirim balasan yang sama. Laporan dicatat server
 sebagai pemeriksaan sumber, tidak mengunci keputusan `open` atau `delete`, dan dapat diulang dengan aman.
 File yang sudah diputuskan menghasilkan `409`; sesi/file tidak ditemukan menghasilkan `404`.
 
-### 4.2d `POST /api/session/<sid>/leave`
+### 4.2f `POST /api/session/<sid>/leave`
 **Request** `{ "scenario_id": "email_kantor_01" }` menutup workspace aktif.
-**Respons `200`** memuat `{ "scenario_id", "left": true, "undecided_files", "interrupted_files", "signs",
+**Respons `200`** memuat `{ "scenario_id", "left": true, "undecided_files", "interrupted_files",
+ "unused_files", "subscribed", "no_choice", "signs",
 "ending_type", "ending", "lesson_title", "lesson_body", "real_life_tip", "real_case", "filemate" }`.
 Pembahasan ini memakai bentuk yang sama dengan respons `/decide` saat `scenario_done: true`.
 Operasi ini idempoten. Interaksi berikutnya pada skenario yang ditinggalkan menghasilkan `409`.
 Membuka file jebakan (malware) langsung mengakhiri kasus: sisa file yang belum diputuskan dihitung sebagai
 `interrupted`, bukan `undecided`; kasus itu tidak lagi menerima keputusan. File yang sudah dilaporkan tetap
 berstatus `reported`. Tanpa jebakan yang dibuka, file tanpa keputusan tetap dihitung sebagai `undecided`.
+Pada kasus browser, status `unused` diberikan pada file tanpa keputusan jika sudah berlangganan,
+atau jika file itu belum diunduh dan ada file lain yang sudah diputuskan. File `unused` tidak
+dihitung `undecided` dan tidak mengurangi skor; jika belum ada keputusan dan belum berlangganan,
+semua file tetap `undecided`.
+`no_choice` bernilai `true` hanya untuk kasus browser tanpa langganan dan tanpa keputusan.
 
 ### 4.3 `POST /api/session/<sid>/decide`
 **Request** `{ "file_id": "aw5_f1", "action": "delete" }` — `action` ∈ `open` | `delete`.
 Keputusan untuk file yang belum pernah di-`/inspect` dihitung sebagai keputusan impulsif.
+Pada kasus browser, keputusan juga menandai file sebagai diunduh; keputusan sebelum berlangganan
+tetap dinilai dengan penalti normal.
 
 **Respons `200`**
 ```json
@@ -320,6 +354,7 @@ Untuk file terkait yang sudah diputuskan, respons juga dapat memuat `after_decis
 | `false_alarm` | Menghapus file aman (−5) |
 
 **Error:** `400` aksi tidak valid, `404` sesi/file tidak ada, `409` keputusan sudah dikunci.
+Pada kasus browser, `decide` setelah berlangganan menjawab `409`.
 
 ### 4.4 `POST /api/session/<sid>/hint`
 **Request** `{ "scenario_id": "hash_app_edit_01" }` — penalti −5 **sekali per skenario**.
@@ -343,18 +378,21 @@ Sisa file dalam kasus yang diakhiri jebakan dihitung pada `interrupted_files` da
 **Respons `200`** `{ score, risk_category, time, seconds, malware_opened, false_alarm, hints_used,
 undecided_files, interrupted_files, counts, mistakes: {SPOOFING, HASH, FATIGUE, IMPULSIVE}, history: [...], scenarios: [...], weakest_rule, participant_code }`.
 
-Tiap isi `scenarios` punya `files_total`, `high_risk_files` (file berkategori risiko TINGGI), dan
+Tiap isi `scenarios` juga punya `unused_files`, `subscribed`, dan `no_choice`, serta
+`files_total`, `high_risk_files` (file berkategori risiko TINGGI), dan
 `signs` = `{sumber, jenis, checksum}` yang masing-masing berisi `{found, total}`: tanda bahaya yang sempat dicek pemain dari
 jumlah file yang memilikinya. `total` 0 berarti tanda itu tidak berlaku di kasus tersebut. Desakan/`konteks` tidak dihitung.
 `signs` yang sama dikirim `/decide` saat `scenario_done` bernilai `true`.
-`counts` adalah `{reported, deleted, opened, interrupted, undecided}` di tingkat hasil dan di tiap skenario.
+`counts` adalah `{reported, deleted, opened, interrupted, unused, undecided}` di tingkat hasil dan di tiap skenario.
 Kategori tersebut saling eksklusif: keputusan `open`/`delete` menjadi status akhir meskipun sebelumnya
 file pernah dilaporkan; `reported` hanya menghitung file yang dilaporkan tetapi belum diputuskan.
 File tersisa yang tidak dilaporkan di kasus yang diakhiri jebakan berstatus `interrupted`; file yang dilaporkan
 tetap `reported`. Pada kasus tanpa jebakan, `undecided_files` menghitung semua file tanpa keputusan, termasuk
 file yang dilaporkan; pada kasus terputus, sisa file itu tidak menambah `undecided_files`.
 `interrupted_files` merinci jumlah file berstatus `interrupted` per kasus dan total. Jumlah lima kategori
-`counts` harus sama dengan jumlah file. Tanda pada file tersisa yang terputus tidak dihitung sebagai terlewat
+Enam kategori `counts` harus sama dengan jumlah file. Tanda pada file `unused` yang belum pernah
+diperiksa tidak dihitung dalam `signs` atau sebagai terlewat; tanda yang sempat diperiksa tetap dihitung.
+Tanda pada file tersisa yang terputus tidak dihitung sebagai terlewat
 di `signs` atau `weakest_rule`. Tiap skenario juga memiliki `filemate` (hasil analisis
 file utama workspace dengan bentuk yang sama seperti respons akhir `/decide`, atau `null`). Data `filemate`
 ini tidak dikirim pada `/start`; data dikirim bersama respons `/decide` terakhir pada skenario dan
@@ -368,7 +406,8 @@ Hasil `/finish` + `saved`, `masked_name`, `participant_code`, `feedback_sent`. K
 **Request** `{ "username": "Rohit" }` → simpan **1x** ke tabel `scores` dengan skor dari server.
 Yang disimpan: `kode_peserta` (`peserta-001`) + `nama_anonim` pseudo (`R****T`); nama asli tidak disimpan.
 **Respons `201`** `{ participant_code, masked_name, score, time, risk_category }`; kedua kali `409`.
-Jika masih ada file yang belum diputuskan (`undecided_files > 0`, tidak termasuk sisa kasus yang diakhiri jebakan),
+Jika masih ada file yang belum diputuskan (`undecided_files > 0`, tidak termasuk file `unused` atau
+sisa kasus yang diakhiri jebakan),
 skor tidak disimpan dan server menjawab
 `400 "Masih ada file yang belum kamu putuskan, jadi skor ini tidak masuk papan peringkat."`
 
