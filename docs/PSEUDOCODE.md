@@ -21,6 +21,7 @@ Dokumen ini menjelaskan alur logika FileMate dalam bentuk pseudocode. Setiap bag
 13. [Utilitas Linux: sha256sum, file, ls](#13-utilitas-linux-sha256sum-file-ls)
 14. [Batas kiriman per IP](#14-batas-kiriman-per-ip)
 15. [Login admin dan penundaan percobaan](#15-login-admin-dan-penundaan-percobaan)
+16. [CLI sprint_logic](#16-cli-sprint_logic)
 
 ---
 
@@ -1769,3 +1770,204 @@ AKHIR FUNGSI
 ```
 
 Setelah login, admin dapat membaca feedback, mengunduh CSV (`scores` atau `feedback`), dan mengosongkan data. Ketiga rute itu memeriksa `cek_sesi_admin()` lebih dulu dan menjawab `401` jika sesi sudah berakhir.
+
+---
+
+## 16. CLI sprint_logic
+
+Sumber: [sprint_logic/Logika_Python.py](../sprint_logic/Logika_Python.py), [sprint_logic/algoritma.py](../sprint_logic/algoritma.py)
+
+Versi terminal FileMate. Program ini membaca `data/skenario.json` yang sama dengan versi web, tetapi kunci jawaban dan skor dihitung langsung di komputer pemain, bukan di server. Jalankan dari root proyek dengan `python sprint_logic/Logika_Python.py`.
+
+### 16.1 Alur menu
+
+```text
+PROSEDUR main()
+    SELAMA BENAR
+        pilihan <- pilih_menu()                    // tampilkan banner, lalu minta angka 0-3
+        JIKA pilihan = "0" MAKA
+            TAMPILKAN "Sampai jumpa"
+            BERHENTI
+        SELAIN JIKA pilihan = "1" MAKA
+            cek_file()                             // SHA-256, magic bytes, ekstensi asli file nyata
+        SELAIN JIKA pilihan = "2" MAKA
+            mulai_simulasi()
+        SELAIN JIKA pilihan = "3" MAKA
+            tampilkan_panduan()
+        AKHIR JIKA
+    AKHIR SELAMA
+    // Ctrl+C atau EOF menghentikan program dengan pesan penutup, tanpa traceback
+AKHIR PROSEDUR
+
+
+PROSEDUR tampilkan_panduan()
+    TAMPILKAN urutan kasus: FATIGUE, SPOOFING, HASH
+    TAMPILKAN opsi A, B, C, P, L beserta potongannya:
+        A -> -PENALTI_MALWARE kalau jebakan, dan kasus langsung berakhir
+        B -> -PENALTI_SALAH_HAPUS kalau file aman
+        C -> submenu periksa (1 pengirim, 2 jenis file, 3 kode file, 0 kembali), tanpa potongan
+        P -> -PENALTI_PETUNJUK, dihitung sekali per kasus
+        L -> hanya di kasus HASH, tanpa potongan, kasus langsung selesai
+    TAMPILKAN SKOR_AWAL, batas kategori risiko, dan lokasi log "sprint_logic/log/"
+    // angka penalti dibaca dari konstanta algoritma.py, tidak ditulis manual
+AKHIR PROSEDUR
+```
+
+### 16.2 Alur satu kasus
+
+```text
+PROSEDUR mulai_simulasi()
+    daftar <- validasi_soal(baca_skenario("data/skenario.json"))
+    JIKA daftar kosong MAKA
+        TAMPILKAN "Skenario belum tersedia"
+        KEMBALIKAN
+    AKHIR JIKA
+
+    pseudonim <- buat_pseudonim(minta_nama())      // "Kaysan" -> "K***n"
+    kode <- buat_kode_peserta()                    // P001, atau acak kalau dikosongkan
+    daftar_hasil <- [], aturan_terlewat <- []
+    ringkasan <- {petunjuk: 0, aturan_terlemah: KOSONG, kasus: []}
+
+    UNTUK SETIAP sken DALAM pilih_3_skenario(daftar)   // 1 per kategori, urutan file diacak
+        TAMPILKAN judul, lokasi, cerita, dan daftar nama file yang terlihat
+        status_kasus <- "selesai"
+        petunjuk_dipakai <- SALAH
+
+        UNTUK SETIAP file DALAM sken.files
+            dicek <- himpunan kosong
+            SELAMA BENAR
+                huruf <- minta_pilihan(soal)           // selalu huruf besar
+                JIKA huruf = "C" MAKA
+                    dicek <- dicek ∪ tampilkan_bukti(file)   // "sumber", "jenis", "checksum"
+                SELAIN JIKA huruf = "P" MAKA
+                    TAMPILKAN sken.hintText
+                    JIKA BUKAN petunjuk_dipakai MAKA
+                        ringkasan.petunjuk <- ringkasan.petunjuk + 1
+                        petunjuk_dipakai <- BENAR
+                    AKHIR JIKA
+                SELAIN ITU
+                    BERHENTI                           // A, B, atau L
+                AKHIR JIKA
+            AKHIR SELAMA
+
+            JIKA huruf = "L" MAKA                      // hanya muncul di kasus HASH
+                status_kasus <- "langganan"
+                BERHENTI                               // file sisa tidak dinilai
+            AKHIR JIKA
+
+            hasil <- periksa_jawaban(soal, A -> "aman", B -> "bahaya")
+            TAMBAHKAN hasil ke daftar_hasil
+            TAMBAHKAN aturan_terlewat(file, dicek) ke aturan_terlewat
+            feedback_step(soal, hasil)
+            catat_log_pilihan(...)                     // sprint_logic/log/log_pilihan.csv
+
+            JIKA hasil.status = "malware_dibuka" MAKA
+                status_kasus <- "jebakan_dibuka"
+                BERHENTI                               // file sisa tidak sempat diputuskan
+            AKHIR JIKA
+            JIKA sken.type = "HASH" DAN huruf = "A" DAN file aman MAKA
+                BERHENTI                               // cukup satu aplikasi terpasang
+            AKHIR JIKA
+        AKHIR UNTUK
+
+        tutup_kasus(sken, status_kasus)
+        TAMBAHKAN {sken, status, keputusan, diperiksa} ke ringkasan.kasus
+    AKHIR UNTUK
+
+    skor <- hitung_skor(daftar_hasil, ringkasan.petunjuk)
+    kategori <- kategori_risiko(skor)
+    kelemahan <- cari_kelemahan(daftar_hasil)
+    ringkasan.aturan_terlemah <- aturan_terlemah(aturan_terlewat)
+    feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil, ringkasan)
+    catat_log_hasil(...)                           // sprint_logic/log/hasil.csv
+AKHIR PROSEDUR
+
+
+PROSEDUR tutup_kasus(sken, status_kasus)
+    JIKA status_kasus = "jebakan_dibuka" MAKA
+        TAMPILKAN sken.badEnding
+    SELAIN ITU
+        TAMPILKAN sken.goodEnding
+    AKHIR JIKA
+    JIKA status_kasus = "langganan" DAN sken.workspace.langganan ada MAKA
+        TAMPILKAN sken.workspace.langganan
+    AKHIR JIKA
+    TAMPILKAN lessonTitle, lessonBody, realLifeTip (yang ada saja)
+
+    file_tertinggi <- file dengan nilai_risiko_file(file).skor terbesar
+    TAMPILKAN nama asli, skor risiko file dari jumlah BOBOT_ATURAN, dan kategorinya
+    UNTUK SETIAP aturan DALAM nilai_risiko_file(file_tertinggi).aturan
+        JIKA aturan.status = "cocok" MAKA TAMPILKAN aturan.alasan
+    AKHIR UNTUK
+AKHIR PROSEDUR
+
+
+PROSEDUR feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil, ringkasan = KOSONG)
+    ringkasan <- ringkasan JIKA berupa dictionary, SELAIN ITU {}
+    TAMPILKAN skor, kategori risiko (nilai kebiasaan pemain), dan jumlah petunjuk
+    belum_diputuskan <- 0
+    UNTUK SETIAP kasus DALAM ringkasan.kasus
+        sisa <- jumlah file kasus yang tidak ada di kasus.keputusan
+        TAMPILKAN status kasus dalam teks biasa
+        JIKA kasus.sken.type = "HASH" DAN status = "selesai" MAKA
+            JIKA sisa > 0 MAKA TAMPILKAN sisa + " file tidak dipakai"   // satu aplikasi aman sudah terpasang
+        SELAIN JIKA status ≠ "langganan" MAKA
+            belum_diputuskan <- belum_diputuskan + sisa
+            JIKA sisa > 0 MAKA TAMPILKAN sisa + " file tidak diputuskan"
+        AKHIR JIKA
+    AKHIR UNTUK
+    TAMPILKAN aturan terlemah: sumber = mengecek pengirim, jenis = mengecek jenis file,
+              checksum = mencocokkan kode file
+    JIKA kelemahan = "-" MAKA
+        JIKA belum_diputuskan > 0 MAKA
+            TAMPILKAN "Semua file yang kamu putuskan sudah tepat" + belum_diputuskan
+        SELAIN ITU
+            TAMPILKAN "Semua keputusanmu tepat"
+        AKHIR JIKA
+    SELAIN ITU
+        TAMPILKAN file yang salah di kategori kelemahan
+              (malware_dibuka -> "jebakan dibuka", salah_hapus -> "file aman terhapus")
+    AKHIR JIKA
+    TAMPILKAN saran dari SARAN_KELEMAHAN[kelemahan]
+AKHIR PROSEDUR
+```
+
+Flowchart satu kasus di CLI:
+
+```mermaid
+flowchart TD
+    A([Kasus dimulai]) --> B[Tampilkan file berikutnya]
+    B --> C{Pilihan pemain}
+    C -- C: Periksa --> D[Submenu 1 pengirim, 2 jenis, 3 kode file] --> C
+    C -- P: Petunjuk --> E[Tampilkan petunjuk, potongan sekali per kasus] --> C
+    C -- L: Langganan, hanya HASH --> L[status = langganan]
+    C -- A atau B --> F[periksa_jawaban dan feedback_step]
+    F --> G{Jebakan dibuka?}
+    G -- Ya --> J[status = jebakan_dibuka]
+    G -- Tidak --> H{HASH dan file aman dibuka?}
+    H -- Ya --> S[status = selesai]
+    H -- Tidak --> I{Masih ada file?}
+    I -- Ya --> B
+    I -- Tidak --> S
+    L --> T[tutup_kasus]
+    J --> T
+    S --> T
+    T --> K([Kasus berikutnya atau feedback_akhir])
+```
+
+### 16.3 Skor
+
+Rumusnya sama dengan bagian 4.1, memakai konstanta dari `algoritma.py`:
+
+| Tindakan | Akibat ke skor |
+|----------|----------------|
+| Mulai | `SKOR_AWAL` = 100 |
+| Membuka jebakan (`malware_dibuka`) | `-PENALTI_MALWARE` = -20, kasus langsung berakhir |
+| Menghapus file aman (`salah_hapus`) | `-PENALTI_SALAH_HAPUS` = -5 |
+| Petunjuk | `-PENALTI_PETUNJUK` = -5, sekali per kasus |
+| Memeriksa (C) atau berlangganan (L) | 0 |
+| File yang tidak sempat diputuskan | 0 |
+
+Skor tidak pernah di bawah 0. Kategori risiko pemain: skor > 80 `RENDAH`, 51–80 `SEDANG`, ≤ 50 `TINGGI`.
+
+Risiko file (`nilai_risiko_file()`) adalah nilai lain. Nilai ini menjumlahkan `BOBOT_ATURAN` untuk aturan yang statusnya `cocok`, dengan nilai maksimal 11, lalu memakai `BATAS_RISIKO_SEDANG` dan `BATAS_RISIKO_TINGGI` dari bagian 4.2. Di CLI, risiko file hanya muncul di penutup kasus. Kategori risiko pemain muncul di ringkasan akhir.

@@ -19,6 +19,12 @@ CC0 tidak mewajibkan kredit. Daftar ini dibuat supaya sumber setiap aset mudah d
 
 Catatan: strip kiri `kantor_wide.png` dan `halte_wide.png` sudah disesuaikan warnanya supaya tidak ada garis sambungan saat latar dilebarkan. Isi gambar tidak diubah.
 
+## Ikon
+
+| Dipakai untuk | Nama file | Sumber | Pemilik | Lisensi |
+|---|---|---|---|---|
+| Logo Instagram di footer, tautan ke akun Instagram FileMate | `tampilan/aset/icon/instagram.svg` | [Instagram](https://iconscout.com/icons/instagram) by [Icon Mafia](https://iconscout.com/contributors/icon-mafia) (IconScout) | File ikon: Icon Mafia. Merek dagang: Meta Platforms, Inc. | Bukan CC0. Dipakai dengan atribusi ke pembuat ikon. Logo Instagram adalah merek dagang Meta dan hanya dipakai untuk menautkan ke akun kami. |
+
 ## Suara
 
 Suara hanya dipakai di simulasi. Filenya ada di `tampilan/aset/suara/` dan namanya didaftarkan di `FILE_SUARA` di `tampilan/js/suara.js`.

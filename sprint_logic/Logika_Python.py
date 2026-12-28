@@ -19,6 +19,10 @@ from algoritma import (
     PENALTI_MALWARE,
     PENALTI_SALAH_HAPUS,
     PENALTI_PETUNJUK,
+    SKOR_AWAL,
+    BOBOT_ATURAN,
+    COCOK,
+    nilai_risiko_file,
 )
 
 KATEGORI = ("FATIGUE", "SPOOFING", "HASH")
@@ -205,18 +209,22 @@ def minta_pilihan(soal: dict) -> str:
     teks = soal.get("situasi", "")
     pilihan = soal.get("opsi", OPSI_PILIHAN)
 
-    print(f"\n--- Soal [{nomor}] ---")
+    print(f"\n--- Langkah {nomor} ---")
     if teks:
         print(teks)
+    print("Mau diapakan?")
     for kunci, deskripsi in pilihan.items():
-        print(f"{kunci}: {deskripsi}")
+        print(f"  {str(kunci).upper()}  {deskripsi}")
 
-    valid_keys = sorted(str(k).upper() for k in pilihan)
+    valid_keys = [str(k).upper() for k in pilihan]
     while True:
-        pilih = input(f"Pilihan Anda ({'/'.join(valid_keys)}): ").strip().upper()
+        pilih = input(f"Ketik pilihanmu ({'/'.join(valid_keys)}): ").strip().upper()
         if pilih in valid_keys:
             return pilih
-        print(f"Input tidak valid. Silakan pilih dari {', '.join(valid_keys)}.")
+        if not pilih:
+            print("Belum ada yang diketik. Ketik salah satu huruf di atas, lalu tekan Enter.")
+        else:
+            print(f"Pilihan itu tidak ada. Ketik salah satu huruf ini: {', '.join(valid_keys)}.")
 
 
 def tampilkan_header() -> None:
@@ -236,19 +244,30 @@ def tampilkan_header() -> None:
 
 def tampilkan_panduan() -> None:
     print("\n--- PANDUAN FILEMATE CLI ---")
-    print("Menu 1 (Cek File): tempel path file nyata di komputermu (boleh dengan tanda petik),")
-    print("   lalu FileMate menampilkan SHA-256, magic bytes, dan ekstensi aslinya.")
-    print("Menu 2 (Mulai Simulasi):")
-    print("1. Isi nama dan kode peserta. Nama asli disamarkan menjadi pseudonim (misal: K***n).")
-    print("2. Simulasi terdiri dari 3 step: SPOOFING, HASH, dan FATIGUE.")
-    print("3. Untuk setiap file, pilih:")
-    print(f"   A: Buka file    -> jika file ternyata berbahaya, skor -{PENALTI_MALWARE}")
-    print(f"   B: Hapus file   -> jika file ternyata aman, skor -{PENALTI_SALAH_HAPUS}")
-    print("   C: Periksa file -> lihat nama asli, magic bytes, MIME, permission, SHA-256, lalu pilih lagi")
-    print(f"   P: Petunjuk     -> penalti -{PENALTI_PETUNJUK} poin, hanya sekali per kasus")
-    print("   L: Berlangganan -> hanya di kasus HASH, tanpa penalti")
-    print("4. Skor awal 100. Kategori risiko: >80 RENDAH | 51-80 SEDANG | <=50 TINGGI.")
-    print("5. Hasil dicatat anonim di sprint_logic/log_pilihan.csv dan sprint_logic/hasil.csv.")
+    print("Menu 1: Cek File")
+    print("  Tempel lokasi file di komputermu (boleh pakai tanda petik). FileMate menunjukkan")
+    print("  kode file (SHA-256), jenis aslinya, dan tanda kalau namanya menyamar.")
+    print("")
+    print("Menu 2: Mulai Simulasi")
+    print("  1. Isi nama dan kode peserta. Namamu disamarkan, misalnya K***n.")
+    print("  2. Ada 3 kasus, selalu dengan urutan ini:")
+    print("       FATIGUE  : email kantor yang mendesak")
+    print("       SPOOFING : undangan lewat chat")
+    print("       HASH     : tutorial aplikasi gratis")
+    print("  3. Untuk tiap file, pilih salah satu:")
+    print(f"       A  Buka file     Kalau ternyata jebakan, skor -{PENALTI_MALWARE} dan kasus langsung berakhir.")
+    print("                        File yang belum kamu putuskan di kasus itu dilewati.")
+    print(f"       B  Hapus file    Kalau ternyata file aman, skor -{PENALTI_SALAH_HAPUS}.")
+    print("       C  Periksa file  Tidak mengurangi skor. Pilih yang mau dicek:")
+    print("                        1 pengirim, 2 jenis file, 3 kode file (SHA-256), 0 kembali.")
+    print(f"       P  Petunjuk      Skor -{PENALTI_PETUNJUK}, dihitung sekali per kasus walau dibuka berkali-kali.")
+    print("       L  Berlangganan  Hanya ada di kasus HASH. Tidak mengurangi skor, dan kasus langsung selesai")
+    print("                        tanpa perlu memasang file.")
+    print("  4. Di kasus HASH cukup satu aplikasi. Begitu satu pemasang dibuka, kasus selesai.")
+    print(f"  5. Skor awal {SKOR_AWAL}. Kategori risiko kebiasaanmu: di atas 80 RENDAH, 51-80 SEDANG,")
+    print("     50 ke bawah TINGGI. Makin rendah makin baik.")
+    print("  6. Pilihanmu dicatat tanpa nama asli di folder sprint_logic/log/")
+    print("     (log_pilihan.csv dan hasil.csv).")
 
 
 def pilih_menu() -> str:
@@ -591,24 +610,67 @@ def feedback_step(soal: dict, hasil: dict) -> None:
     jenis = hasil["jenis"]
     nama_file = hasil["file"]
 
-    print("\n--- Feedback Langkah ---")
+    print("\n--- Hasil langkah ini ---")
     if status == "tepat":
         if soal["bahaya"]:
-            print(f"Tepat! Kamu berhasil menghindari file berbahaya '{nama_file}' ({jenis}).")
+            print(f"Tepat. '{nama_file}' memang jebakan, dan kamu tidak membukanya.")
         else:
-            print(f"Tepat! File '{nama_file}' memang aman untuk dibuka.")
+            print(f"Tepat. '{nama_file}' memang file aman.")
     elif status == "malware_dibuka":
-        print(f"Berisiko! Kamu membuka file berbahaya '{nama_file}' (penalti -{PENALTI_MALWARE} poin).")
-        print(f"Alasan : {PENJELASAN_JENIS.get(jenis, 'File ini terindikasi berbahaya.')}")
+        print(f"Waduh, '{nama_file}' ternyata jebakan. Skor -{PENALTI_MALWARE}.")
+        tanda = [
+            a["alasan"] for a in nilai_risiko_file(soal.get("file"))["aturan"] if a["status"] == COCOK
+        ]
+        if tanda:
+            print("Tanda yang sebenarnya bisa kamu lihat:")
+            for alasan in tanda:
+                print(f"  - {alasan}")
+        else:
+            print(f"Kenapa: {PENJELASAN_JENIS.get(jenis, 'File ini ternyata berbahaya.')}")
+        print("Kasus ini langsung berakhir.")
     elif status == "salah_hapus":
-        print(f"Kurang tepat. File '{nama_file}' sebenarnya aman, namun terhapus (penalti -{PENALTI_SALAH_HAPUS} poin).")
-        print("Alasan : Gunakan opsi 'C: Periksa file' terlebih dahulu sebelum memutuskan menghapus.")
+        print(f"Sayang, '{nama_file}' sebenarnya aman, jadi tidak perlu dihapus. Skor -{PENALTI_SALAH_HAPUS}.")
+        print("Lain kali, pilih C (Periksa file) dulu sebelum menghapus.")
 
 
 def tutup_kasus(sken: dict, status_kasus: str) -> None:
     """Tampilkan status dan penutup yang sesuai setelah satu kasus berakhir."""
+    judul = {
+        "selesai": "Kasus selesai",
+        "jebakan_dibuka": "Kasus berakhir: jebakan sempat terbuka",
+        "langganan": "Kasus selesai: kamu memilih berlangganan",
+    }
     penutup = "badEnding" if status_kasus == "jebakan_dibuka" else "goodEnding"
+    print(f"\n--- {judul.get(status_kasus, 'Kasus selesai')} ---")
     print(sken.get(penutup, ""))
+
+    workspace = sken.get("workspace") if isinstance(sken.get("workspace"), dict) else {}
+    if status_kasus == "langganan" and workspace.get("langganan"):
+        print(workspace["langganan"])
+
+    if sken.get("lessonTitle"):
+        print(f"\nPelajaran: {sken['lessonTitle']}")
+    if sken.get("lessonBody"):
+        print(f"  {sken['lessonBody']}")
+    if sken.get("realLifeTip"):
+        print(f"Tips sehari-hari: {sken['realLifeTip']}")
+
+    files = [f for f in sken.get("files") or [] if isinstance(f, dict)]
+    if not files:
+        return
+    dinilai = [(nilai_risiko_file(f), f) for f in files]
+    nilai, file_tertinggi = max(dinilai, key=lambda pasangan: pasangan[0]["skor"])
+    nama = file_tertinggi.get("realName") or file_tertinggi.get("shownName") or file_tertinggi.get("id", "-")
+    print("\nRisiko file paling tinggi di kasus ini (ini nilai file, bukan nilaimu):")
+    print(f"  File        : {nama}")
+    print(f"  Risiko file : {nilai['skor']} dari {sum(BOBOT_ATURAN.values())} ({nilai['kategori']})")
+    tanda = [a["alasan"] for a in nilai["aturan"] if a["status"] == COCOK]
+    if tanda:
+        print("  Tandanya    :")
+        for alasan in tanda:
+            print(f"    - {alasan}")
+    else:
+        print("  Tandanya    : tidak ada tanda bahaya yang cocok.")
 
 
 def feedback_akhir(
@@ -620,24 +682,77 @@ def feedback_akhir(
     ringkasan=None,
 ) -> None:
     """Menampilkan ringkasan akhir berisi Hasil, Alasan, dan Saran."""
-    ringkasan = ringkasan or {}
+    ada_ringkasan = isinstance(ringkasan, dict)
+    ringkasan = ringkasan if ada_ringkasan else {}
+    teks_status_file = {
+        "tepat": "tepat",
+        "malware_dibuka": "jebakan dibuka",
+        "salah_hapus": "file aman terhapus",
+    }
+    teks_aturan = {
+        "sumber": "mengecek pengirim",
+        "jenis": "mengecek jenis file",
+        "checksum": "mencocokkan kode file",
+        "konteks": "memperhatikan desakan di pesan",
+    }
+    teks_status_kasus = {
+        "selesai": "Selesai",
+        "jebakan_dibuka": "Berakhir karena jebakan terbuka",
+        "langganan": "Selesai lewat langganan",
+    }
+
     print("\n=======================================")
     print(f"RINGKASAN SIMULASI — {pseudonim}")
     print("=======================================")
-    print(f"Hasil     : Skor {skor}/100 | Risiko {kategori}")
-    print(f"Kelemahan : {kelemahan}")
+    print(f"Skor: {skor} dari {SKOR_AWAL}")
+    print(f"Kategori risiko: {kategori}")
+    print("  Ini nilai kebiasaanmu, makin rendah makin baik. Beda dengan \"risiko file\"")
+    print("  di penutup tiap kasus, yang menilai file-nya.")
     print(f"Petunjuk digunakan: {ringkasan.get('petunjuk', 0)}")
-    print(f"Aturan terlemah: {ringkasan.get('aturan_terlemah') or '-'}")
+
+    belum_diputuskan = 0
+    daftar_kasus = [k for k in ringkasan.get("kasus") or [] if isinstance(k, dict)]
+    if daftar_kasus:
+        print("\nStatus tiap kasus:")
+    for nomor, kasus in enumerate(daftar_kasus, start=1):
+        sken = kasus.get("sken") if isinstance(kasus.get("sken"), dict) else {}
+        id_file = [f.get("id") for f in sken.get("files") or [] if isinstance(f, dict)]
+        keputusan = kasus.get("keputusan") or {}
+        sisa = sum(1 for i in id_file if i not in keputusan)
+        status = kasus.get("status")
+        teks = teks_status_kasus.get(status, "Status tidak diketahui")
+        # HASH selesai berarti satu aplikasi aman sudah dipasang, jadi sisanya memang tidak dipakai
+        if sken.get("type") == "HASH" and status == "selesai":
+            if sisa:
+                teks += f", {sisa} file tidak dipakai"
+        elif status != "langganan":
+            belum_diputuskan += sisa
+            if sisa:
+                teks += f", {sisa} file tidak diputuskan"
+        print(f"  {nomor}. {sken.get('type', '-')}: {teks}")
+
+    aturan = ringkasan.get("aturan_terlemah")
+    if aturan:
+        print(f"\nAturan terlemah: {aturan} ({teks_aturan.get(aturan, aturan)})")
+    elif ada_ringkasan and daftar_hasil:
+        print("\nAturan terlemah: - (tidak ada tanda penting yang terlewat)")
+    else:
+        print("\nAturan terlemah: -")
 
     if kelemahan == "-":
-        print("Alasan    : Semua file berhasil diidentifikasi dengan tepat tanpa kesalahan.")
+        if not daftar_hasil:
+            print("Alasan: Belum ada file yang kamu putuskan.")
+        elif belum_diputuskan:
+            print(f"Alasan: Semua file yang kamu putuskan sudah tepat. Ada {belum_diputuskan} file yang tidak kamu putuskan.")
+        else:
+            print("Alasan: Semua keputusanmu tepat.")
     else:
-        print(f"Alasan    : Kesalahan terbanyak terjadi pada kategori {kelemahan}:")
+        print(f"Alasan: Paling banyak salah di kasus {kelemahan}:")
         for item in daftar_hasil:
             if item["jenis"] == kelemahan and item["status"] != "tepat":
-                print(f"            - {item['file']} ({item['status']})")
+                print(f"  - {item['file']} ({teks_status_file.get(item['status'], 'keputusan kurang tepat')})")
 
-    print(f"Saran     : {SARAN_KELEMAHAN.get(kelemahan, SARAN_KELEMAHAN['-'])}")
+    print(f"Saran: {SARAN_KELEMAHAN.get(kelemahan, SARAN_KELEMAHAN['-'])}")
     print("=======================================\n")
 
 

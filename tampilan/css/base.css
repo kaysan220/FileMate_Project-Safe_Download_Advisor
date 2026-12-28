@@ -325,6 +325,18 @@ h1, h2, h3 {
     text-decoration: none;
 }
 
+.ikon-ig {
+    display: block;
+    width: 85px;
+    height: 24px;
+    background: var(--text-primary);
+    -webkit-mask: url("../aset/icon/instagram.svg") center / contain no-repeat;
+    mask: url("../aset/icon/instagram.svg") center / contain no-repeat;
+    transition: background-color 0.15s ease;
+}
+.link-tim:focus-visible .ikon-ig { background: var(--accent); }
+@media (hover: hover) { .link-tim:hover .ikon-ig { background: var(--accent); } }
+
 /* Semua elemen yang bisa diklik berubah dengan durasi yang sama */
 .nav-link, .link-tim, .tombol-tema, .os-tab-btn, .isi-daftar a, .tombol-semua, .chip-contoh, .tab-alat button,
 .pilihan span, .area-file, .ig-pill, .hud-tombol, .kz-baris, .hz-baris, .rz-baris, .rz-saran button, .rz-menu-file button, .kz-kontak button {
