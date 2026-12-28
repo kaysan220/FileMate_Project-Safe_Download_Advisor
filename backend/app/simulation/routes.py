@@ -48,6 +48,18 @@ def periksa(sid):
     return sukses(service.periksa(sid, body.get("file_id"), body.get("tool")))
 
 
+@bp.post("/session/<sid>/download")
+def unduh(sid):
+    body = ambil_json()
+    return sukses(service.unduh(sid, body.get("file_id")))
+
+
+@bp.post("/session/<sid>/subscribe")
+def berlangganan(sid):
+    body = ambil_json()
+    return sukses(service.berlangganan(sid, body.get("scenario_id")))
+
+
 @bp.post("/session/<sid>/report")
 def laporkan(sid):
     body = ambil_json()

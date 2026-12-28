@@ -74,7 +74,48 @@ def bukti_file(file):
     }
 
 
-def jawaban_orang(sken, id_orang, pilihan=None):
+def _data_setelah_konfirmasi(sken):
+    w = sken.get("workspace") or {}
+    file_penipu = w.get("filePenipu")
+    file = next((f for f in sken.get("files", []) if f.get("id") == file_penipu), None)
+    konfirmasi = ((file or {}).get("fakta") or {}).get("setelahKonfirmasi")
+    if not isinstance(konfirmasi, dict):
+        return None
+    kontak = next(
+        (
+            x for x in w.get("kontak", [])
+            if any(p.get("file") == file_penipu for p in x.get("pesan", []))
+        ),
+        None,
+    )
+    return {"kontak": kontak, "data": konfirmasi} if kontak else None
+
+
+def pertanyaan_konfirmasi(sken):
+    """ID kontak dan nomor pilihan yang membuka pilihan lanjutan."""
+    for kontak in (sken.get("workspace") or {}).get("kontak", []):
+        for nomor, pilihan in enumerate(kontak.get("pilihan", [])):
+            if pilihan.get("tanya"):
+                return kontak["id"], nomor
+    return None
+
+
+def pilihan_setelah_konfirmasi(sken):
+    """Pilihan tambahan dari fakta file penipu, tanpa mengirim balasannya."""
+    tambahan = _data_setelah_konfirmasi(sken)
+    if not tambahan:
+        return None
+    pilihan_lama = tambahan["kontak"].get("pilihan", [])
+    return {
+        "person_id": tambahan["kontak"]["id"],
+        "choices": [
+            {"choice": len(pilihan_lama) + nomor, "text": pilihan["teks"]}
+            for nomor, pilihan in enumerate(tambahan["data"].get("pilihan", []))
+        ],
+    }
+
+
+def jawaban_orang(sken, id_orang, pilihan=None, setelah_konfirmasi=False, diulang=False):
     """Balasan orang yang ditanya di workspace email atau chat; None kalau tidak ada."""
     w = sken.get("workspace") or {}
     for surat in w.get("email", []):
@@ -82,8 +123,18 @@ def jawaban_orang(sken, id_orang, pilihan=None):
             return {"question": surat["tanya"]["pesan"], "replies": [surat["tanya"]["jawab"]],
                     "checked_file": surat["file"], "sent_file": None}
     for kontak in w.get("kontak", []):
-        if kontak["id"] == id_orang and type(pilihan) is int and 0 <= pilihan < len(kontak["pilihan"]):
-            p = kontak["pilihan"][pilihan]
+        pilihan_kontak = kontak.get("pilihan", [])
+        if setelah_konfirmasi:
+            tambahan = _data_setelah_konfirmasi(sken)
+            if tambahan and kontak["id"] == tambahan["kontak"]["id"]:
+                pilihan_kontak = pilihan_kontak + tambahan["data"].get("pilihan", [])
+        if kontak["id"] == id_orang and type(pilihan) is int and 0 <= pilihan < len(pilihan_kontak):
+            p = pilihan_kontak[pilihan]
+            if diulang and p.get("tanya"):
+                tambahan = _data_setelah_konfirmasi(sken)
+                replies = (tambahan or {}).get("data", {}).get("rinaTeleponLagi", [])
+                return {"question": p["teks"], "replies": replies,
+                        "checked_file": None, "sent_file": None}
             return {"question": p["teks"], "replies": p["balas"],
                     "checked_file": w["filePenipu"] if p.get("tanya") else None,
                     "sent_file": w["fileAsli"] if p.get("kirimAsli") else None}
