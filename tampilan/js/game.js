@@ -584,13 +584,13 @@ function setScore(nilai) {
 }
 
 // Penutup kasus (Kpen/Hpen/Rpen) tampil di atas adegan.
-function tampilkanPenutupHari({ wadah, judul, teks, catatan, bahaya, signs, berita, filemate, lanjut }) {
+function tampilkanPenutupHari({ wadah, judul, teks, catatan, bahaya, signs, berita, filemate, lanjut, tandaKosong, catatanFileMate }) {
     const t = teksUmum.penutupHari;
     const baris = Object.keys(NAMA_TANDA).map(nama => {
         const s = (signs && signs[nama]) || { found: 0, total: 0 };
-        const [kelas, ikon, status] = !s.total ? ['na', 'n/a', 'Tidak berlaku']
+        const [kelas, ikon, status] = !s.total ? ['na', 'n/a', tandaKosong ? tandaKosong.status : 'Tidak berlaku']
             : s.found === s.total ? ['penuh', '✓', 'Sudah'] : s.found ? ['sebagian', '½', 'Sebagian'] : ['kosong', '–', 'Terlewat'];
-        const ket = s.total ? `dicek di ${Number(s.found)} dari ${Number(s.total)} file` : t.tanpaKode;
+        const ket = s.total ? `dicek di ${Number(s.found)} dari ${Number(s.total)} file` : tandaKosong ? tandaKosong.ket : t.tanpaKode;
         return `<li class="${kelas}"><span aria-hidden="true">${ikon}</span><strong>${NAMA_TANDA[nama]}<span class="ws-suara">: ${status}</span></strong><span>${escapeHTML(ket)}</span></li>`;
     }).join('');
     const kartuBerita = berita && /^https:\/\//.test(berita.url) ? `
@@ -608,6 +608,7 @@ function tampilkanPenutupHari({ wadah, judul, teks, catatan, bahaya, signs, beri
     const kotakFileMate = fm ? `
         <div class="ph-filemate">
             <p class="ph-fm-kepala"><strong>${escapeHTML(t.filemate.judul)}</strong><span class="ph-fm-risiko ${fm.risk_category.toLowerCase()}">${escapeHTML(t.filemate.risiko[fm.risk_category])} · ${Number(fm.risk_score)}</span></p>
+            ${catatanFileMate ? `<p class="ph-fm-catatan">${escapeHTML(catatanFileMate)}</p>` : ''}
             <p class="ph-fm-file">${escapeHTML(fm.file)}</p>
             <p class="ph-fm-cocok">${escapeHTML(t.filemate.cocok)}: ${escapeHTML(cocok || 'Tidak ada')} · ${escapeHTML(lainnya || 'Semua tanda cocok')}</p>
             <p class="ph-fm-contoh">${escapeHTML(t.filemate.penjelasan)}: ${escapeHTML(fm.checks.map(c => c.reason).join(' '))}</p>

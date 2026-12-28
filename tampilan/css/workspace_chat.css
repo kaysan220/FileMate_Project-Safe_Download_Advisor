@@ -307,11 +307,16 @@
 
 /* HP miring: percakapan jangan tertutup info file dan pilihan balasan */
 @media (max-height: 500px) {
-    .hz-ov .kz-fakta div { grid-template-columns: 1fr; gap: 2px; }
     .hz-kepala strong { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
     .hz-kepala i, .hz-banner > span { display: none; }
     .hz-bawah { flex-direction: row; overflow-x: auto; }
     .hz-balas { flex: none; white-space: nowrap; }
+}
+
+/* HP miring yang cukup lebar: layar chat dibentangkan tanpa tangan supaya obrolan kebaca */
+@media (max-height: 500px) and (min-width: 640px) {
+    .hz-tangan { display: none; }
+    .hz-layar { left: calc(var(--u) * 16); top: calc(var(--u) * 62); width: calc(var(--u) * 616); height: auto; bottom: calc(var(--u) * 12); border-radius: 12px; }
 }
 
 /* Hanya dibaca pembaca layar */

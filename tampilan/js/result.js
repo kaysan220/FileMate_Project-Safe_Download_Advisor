@@ -93,16 +93,25 @@ function isiKebiasaan(r) {
         <a class="btn btn-latih" href="guide.html${k[2]}">Pelajari di Panduan</a>`;
 }
 
-function selTanda(s) {
+function selTanda(s, tidakDipakai) {
     const { found, total } = s || { found: 0, total: 0 };
+    if (!total && tidakDipakai) return '<td class="tidak-berlaku tidak-dipakai">Tidak dipakai</td>';
     if (!total) return '<td class="tidak-berlaku">Tidak berlaku</td>';
     const kelas = found === total ? 'penuh' : found ? 'sebagian' : 'kosong';
     return `<td class="${kelas}">${Number(found)} dari ${Number(total)}</td>`;
 }
 
 function barisTanda(s) {
+    const tidakDipakai = Number((s.counts || {}).unused) > 0;
     return `<tr><th scope="row">${escapeHTML(NAMA_KASUS[s.type] || s.title)}</th>${Object.keys(NAMA_TANDA)
-        .map(nama => selTanda(s.signs[nama])).join('')}</tr>`;
+        .map(nama => selTanda(s.signs[nama], tidakDipakai)).join('')}</tr>`;
+}
+
+function isiKeteranganTanda() {
+    const ket = document.querySelector('#hasilKasus .hasil-ket');
+    if (!ket) return;
+    const adaTidakDipakai = document.querySelector('#tabelTanda .tidak-dipakai');
+    ket.textContent = 'Tidak berlaku: bukan tanda di kasus itu.' + (adaTidakDipakai ? ' Tidak dipakai: filenya nggak kamu pakai.' : '');
 }
 
 function hitunganKasus(s) {
@@ -210,6 +219,7 @@ async function initResultPage() {
         document.getElementById('judulLatih').textContent = kebiasaanTerlemah(r) ? 'Kebiasaan yang perlu dilatih' : 'Kebiasaan yang perlu dipertahankan';
         document.getElementById('weakestRule').innerHTML = isiKebiasaan(r);
         document.querySelector('#tabelTanda tbody').innerHTML = r.scenarios.map(barisTanda).join('');
+        isiKeteranganTanda();
         document.getElementById('historyReviewList').innerHTML = r.scenarios.map((s, i) => rincianKasus(s, i, r.history)).join('') + barisPetunjuk(r);
         ['hasilTerlemah', 'hasilKasus', 'hasilRincian'].forEach(id => { document.getElementById(id).hidden = false; });
     } else {

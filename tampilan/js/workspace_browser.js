@@ -117,6 +117,14 @@ const WorkspaceBrowser = (() => {
         gambarCatatan();
     }
 
+    const semuaDiputuskan = () => k.kasus.files.every(f => f.status);
+
+    // Sesudah langganan cukup status; sesudah semua file diputuskan, langganan tidak ditawarkan lagi
+    function aksiLangganan(label) {
+        if (k.langganan) return `<p class="rz-sudah-langganan" role="status">${escapeHTML(k.w.sudahLangganan)}</p>`;
+        return semuaDiputuskan() ? '' : tombol('langganan', escapeHTML(label), 'kz-pil utama');
+    }
+
     function gambarEditor() {
         const e = k.w.editor;
         const pro = versiBerbayar();
@@ -127,7 +135,7 @@ const WorkspaceBrowser = (() => {
         const lain = k.promo === 'lagi'
             ? tombol('cari-lain', escapeHTML(k.w.promo.cariCaraLain), 'kz-pil')
             : tombol('nanti', escapeHTML(k.w.promo.nanti), 'kz-pil');
-        const promo = k.promo ? `
+        const promo = k.promo && !semuaDiputuskan() ? `
             <div class="rz-promo" role="dialog" aria-labelledby="rzPromoJudul">
                 <h3 id="rzPromoJudul">${escapeHTML(k.w.promo.judul)}</h3>
                 <p>${escapeHTML(T().promo.teks(pro.nama, pro.harga))}</p>
@@ -254,7 +262,7 @@ const WorkspaceBrowser = (() => {
                     <p class="rz-file">${escapeHTML(v.file)} · ${escapeHTML(v.ukuran)}</p>
                     <p class="rz-kode"><small>${escapeHTML(s.kode)}:</small>${kodeDuaBaris(v.kode)}</p>
                     <div class="rz-versi-aksi">
-                        ${berbayar ? tombol('langganan', escapeHTML(s.langganan), 'kz-pil utama') : tombol('unduh-situs', escapeHTML(s.unduh), 'kz-pil utama', i)}
+                        ${berbayar ? aksiLangganan(s.langganan) : tombol('unduh-situs', escapeHTML(s.unduh), 'kz-pil utama', i)}
                         ${tombol('salin', escapeHTML(s.salin), 'kz-pil', i)}
                     </div>
                 </section>`;
@@ -492,6 +500,7 @@ const WorkspaceBrowser = (() => {
             judul = k.w.penutup.bahaya;
             teks = a ? a.ending : `${T().akibat.banner(files.find(f => f.status === 'INFECTED').shownName)}.`;
         }
+        const tidakDipakai = Number(hasilKeluar.unused_files) > 0;
         const catatan = hasilKeluar.no_choice ? k.w.penutup.belumMemilih
             : !bahaya && a && jumlahBelum ? `${k.w.penutup.awal} ${jumlahBelum} ${k.w.penutup.belum}` : '';
         tampilkanPenutupHari({
@@ -499,7 +508,9 @@ const WorkspaceBrowser = (() => {
             judul, teks, catatan, bahaya, signs,
             berita: a && a.real_case,
             filemate: a && a.filemate,
-            lanjut: k.w.penutup.lanjut
+            lanjut: k.w.penutup.lanjut,
+            tandaKosong: tidakDipakai ? T().tidakDipakai : null,
+            catatanFileMate: tidakDipakai && !bahaya ? T().keteranganCekTutorial : ''
         });
     }
 
@@ -528,13 +539,14 @@ const WorkspaceBrowser = (() => {
             k.ekspor = k.langganan ? 'pro' : k.gratisTerpasang ? 'diekspor' : 'terkunci';
             if (k.ekspor === 'terkunci') k.promo = 'lagi';
             gambar();
-            fokus(k.promo ? '.rz-promo button' : '[data-aksi="ekspor"]');
+            fokus(k.promo && !semuaDiputuskan() ? '.rz-promo button' : '[data-aksi="ekspor"]');
         },
         async langganan() {
             if (k.langganan) return;
             // Pilihan dicatat server tanpa form pembayaran; file yang belum diputuskan jadi tidak dipakai
             if (!await sessionRequest('subscribe', { scenario_id: k.kasus.id })) return;
             k.langganan = true;
+            if (k.ekspor === 'terkunci') k.ekspor = 'pro';
             k.promo = false;
             k.menu = null;
             k.kasus.files.filter(f => !f.status).forEach(f => { f.status = 'TIDAK_DIPAKAI'; });

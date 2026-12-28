@@ -319,7 +319,7 @@
 .kz-toast span { display: block; font-size: 13px; color: #C9D6DE; }
 .kz-notif {
     right: calc(var(--u) * 12);
-    bottom: calc(var(--u) * 50);
+    top: calc(var(--u) * 44);
     display: flex;
     gap: 8px;
     width: min(260px, 60%);
@@ -333,6 +333,12 @@
 }
 .kz-notif svg { flex: none; width: 18px; height: 18px; }
 .kz-notif small { display: block; font-weight: 400; color: var(--text-secondary); }
+/* Layar pendek: notif satu baris di bilah judul supaya tombol lampiran tetap terlihat */
+@media (max-height: 500px) {
+    .kz-notif { top: 0; align-items: center; width: 72%; padding: 3px 8px; }
+    .kz-notif span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .kz-notif small { display: inline; margin-right: 4px; }
+}
 
 /* Panel Catatan temuan */
 .kz-catatan {
@@ -440,6 +446,7 @@
 .ph-fm-risiko.sedang { color: var(--warning-text); background: var(--warning-soft); }
 .ph-fm-risiko.rendah { color: var(--safe-text); background: var(--safe-soft); }
 .ph-filemate .ph-fm-file { margin-top: 4px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ph-fm-catatan { margin-top: 4px; font-size: 13px; color: var(--text-secondary); }
 .ph-fm-cocok { font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
 .ph-filemate .ph-fm-contoh { margin-top: 4px; font-size: 13px; font-style: italic; color: var(--text-muted); }
 .penutup-hari .btn { min-height: 44px; padding: 0 40px; }
