@@ -4,6 +4,10 @@ import os
 import csv
 import hashlib
 from datetime import datetime
+import re
+import stat
+import subprocess
+import sys
 
 from algoritma import (
     periksa_jawaban,
@@ -22,6 +26,11 @@ OPSI_PILIHAN = {"A": "Buka file", "B": "Hapus file", "C": "Periksa file"}
 TERJEMAH_PILIHAN = {"A": "aman", "B": "bahaya"}
 FOLDER_SPRINT = os.path.dirname(os.path.abspath(__file__))
 ROOT_PROYEK = os.path.dirname(FOLDER_SPRINT)
+FOLDER_LOG = os.path.join(FOLDER_SPRINT, "log")
+EKSTENSI_DOKUMEN_MEDIA = {
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+    ".txt", ".csv", ".jpg", ".jpeg", ".png", ".gif", ".mp3", ".mp4", ".zip",
+}
 
 
 def baca_skenario(nama_berkas: str) -> list:
@@ -287,19 +296,70 @@ def jadikan_soal(sken: dict, file_info: dict, nomor: str) -> dict:
 
 
 def tampilkan_bukti(file_info: dict) -> set:
-    """Pilihan C (Periksa file): tampilkan metadata & hash file."""
-    print(f"  Nama asli   : {file_info.get('realName', '-')}")
-    print(f"  Magic bytes : {file_info.get('magicBytes', '-')}")
-    print(f"  Tipe (MIME) : {file_info.get('mime', '-')}")
-    print(f"  Permission  : {file_info.get('perm', '-')}")
-    hash_file, hash_resmi = file_info.get("hash"), file_info.get("expectedHash")
-    if not hash_file:
-        print("  SHA-256     : belum dihitung (jalankan data/buat_dummy.py)")
-    elif not hash_resmi:
-        print("  SHA-256     : tidak ada hash resmi untuk dibandingkan")
-    else:
-        print("  SHA-256     :", "COCOK dengan hash resmi" if hash_file == hash_resmi else "TIDAK COCOK, file sudah diubah!")
-    return {"jenis", "checksum"}
+    """Pilihan C (Periksa file): submenu bukti pengirim, jenis, dan kode SHA-256."""
+    dicek = set()
+    fakta = file_info.get("fakta") if isinstance(file_info.get("fakta"), dict) else {}
+    dummy_path = file_info.get("dummyPath")
+    bukti_sistem_dimuat = False
+    bukti_sistem = None
+
+    while True:
+        print("\n--- PILIH BUKTI YANG MAU DICEK ---")
+        print("1: Cek pengirim")
+        print("2: Cek jenis file")
+        print("3: Cek kode file (SHA-256)")
+        print("0: Kembali")
+
+        pilih = input("Pilih pemeriksaan (0-3): ").strip()
+        if pilih == "0":
+            return dicek
+
+        if pilih == "1":
+            sumber = fakta.get("sumber", "-")
+            sumber_resmi = fakta.get("sumberResmi", "-")
+            print(f"  Pengirim              : {sumber}")
+            print(f"  Alamat/kontak dikenal : {sumber_resmi}")
+            dicek.add("sumber")
+        elif pilih == "2":
+            if not bukti_sistem_dimuat:
+                bukti_sistem = baca_bukti_sistem(dummy_path) if dummy_path else None
+                bukti_sistem_dimuat = True
+
+            print(f"  Nama asli             : {file_info.get('realName', '-')}")
+            print(f"  Jenis file            : {file_info.get('jenis', '-')}")
+            print(f"  Magic bytes           : {file_info.get('magicBytes', '-')}")
+            print(f"  Tipe (MIME) kasus     : {file_info.get('mime', '-')}")
+            if bukti_sistem:
+                print(f"  Pembacaan file dummy di komputer ini ({bukti_sistem['mesin']}):")
+                print(f"    MIME sistem         : {bukti_sistem['mime'] or 'Tidak tersedia'}")
+                print(f"    Izin sistem         : {bukti_sistem['izin']}")
+                print("    Catatan             : File dummy berisi data tiruan, jadi MIME sistem boleh berbeda dari data kasus.")
+            dicek.add("jenis")
+        elif pilih == "3":
+            if not bukti_sistem_dimuat:
+                bukti_sistem = baca_bukti_sistem(dummy_path) if dummy_path else None
+                bukti_sistem_dimuat = True
+
+            if bukti_sistem and bukti_sistem.get("sha256"):
+                kode_file = bukti_sistem["sha256"]
+                asal_hitung = f"file dummy ({bukti_sistem['mesin']})"
+            else:
+                kode_file = file_info.get("hash") or ""
+                asal_hitung = "data kasus (file dummy tidak terbaca)"
+
+            kode_resmi = file_info.get("expectedHash")
+            print(f"  Kode file (SHA-256)   : {kode_file or '-'}")
+            print(f"  Sumber perhitungan    : {asal_hitung}")
+            if not kode_resmi:
+                print("  Kode resmi            : Tidak ada kode resmi untuk dibandingkan")
+            else:
+                status_kode = "SAMA" if kode_file == kode_resmi else "BEDA"
+                print(f"  Kode resmi            : {kode_resmi}")
+                print(f"  Hasil perbandingan    : {status_kode}")
+            dicek.add("checksum")
+        else:
+            print("Pilihan tidak valid. Masukkan angka 0-3.")
+
 
 
 TANDA_TANGAN_FILE = [
@@ -349,6 +409,75 @@ def hitung_sha256(path: str) -> str:
             sha.update(potongan)
     return sha.hexdigest()
 
+def baca_bukti_sistem(path: str):
+    """Membaca hash, MIME, izin, dan ukuran file lewat perintah Linux atau Python."""
+    if not isinstance(path, str) or not path or not os.path.isfile(path):
+        return None
+
+    if sys.platform.startswith("linux"):
+        try:
+            res_sha = subprocess.run(
+                ["sha256sum", "--", path],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                shell=False,
+                check=False,
+            )
+            res_mime = subprocess.run(
+                ["file", "-b", "--mime-type", "--", path],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                shell=False,
+                check=False,
+            )
+            res_stat = subprocess.run(
+                ["stat", "-c", "%A %s", "--", path],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                shell=False,
+                check=False,
+            )
+
+            if (
+                res_sha.returncode == 0
+                and res_mime.returncode == 0
+                and res_stat.returncode == 0
+            ):
+                sha256 = (res_sha.stdout or "").strip().split()[0]
+                mime = (res_mime.stdout or "").strip()
+                bagian_stat = (res_stat.stdout or "").strip().split()
+                if (
+                    re.fullmatch(r"[0-9a-fA-F]{64}", sha256)
+                    and mime
+                    and len(bagian_stat) == 2
+                    and bagian_stat[1].isdigit()
+                ):
+                    return {
+                        "sha256": sha256.lower(),
+                        "mime": mime,
+                        "izin": bagian_stat[0],
+                        "ukuran": int(bagian_stat[1]),
+                        "mesin": "Perintah Linux",
+                    }
+        except (OSError, subprocess.TimeoutExpired, IndexError, ValueError):
+            pass
+
+    # Fallback ke Python jika bukan Linux atau perintah Linux tidak ada/gagal
+    try:
+        sha256 = hitung_sha256(path)
+        st = os.stat(path)
+        return {
+            "sha256": sha256,
+            "mime": None,
+            "izin": stat.filemode(st.st_mode),
+            "ukuran": st.st_size,
+            "mesin": "Python",
+        }
+    except (OSError, PermissionError):
+        return None
 
 def kenali_magic_bytes(kepala: bytes):
     """Mencocokkan byte awal file dengan TANDA_TANGAN_FILE.
@@ -393,23 +522,28 @@ def cek_file() -> None:
     try:
         with open(path, "rb") as f:
             kepala = f.read(16)
-        sha256 = hitung_sha256(path)
     except (PermissionError, OSError) as error:
         print(f"File tidak dapat dibaca: {error}")
+        return
+
+    bukti = baca_bukti_sistem(path)
+    if bukti is None:
+        print("File tidak dapat dibaca saat menghitung hash dan info sistem.")
         return
 
     nama = os.path.basename(path)
     bagian = nama.lower().split(".")
     ekstensi_nama = f".{bagian[-1]}" if len(bagian) > 1 else ""
-    ekstensi_samaran = [f".{e}" for e in bagian[1:-1]]
+    ekstensi_sebelum = f".{bagian[-2]}" if len(bagian) >= 3 else ""
     jenis, ekstensi_wajar = kenali_magic_bytes(kepala)
     hex_awal = " ".join(f"{b:02X}" for b in kepala[:8]) or "-"
 
     print("\n--- HASIL CEK FILE ---")
     print(f"  Nama file           : {nama}")
     print(f"  Lokasi              : {path}")
-    print(f"  Ukuran              : {os.path.getsize(path):,} byte".replace(",", "."))
-    print(f"  SHA-256             : {sha256}")
+    print(f"  Ukuran              : {bukti['ukuran']:,} byte".replace(",", "."))
+    print(f"  SHA-256             : {bukti['sha256']}")
+    print(f"  Mesin pembaca       : {bukti['mesin']}")
     print(f"  Magic bytes         : {hex_awal}")
     print(f"  Jenis asli          : {jenis}")
     print(f"  Ekstensi asli       : {ekstensi_nama or '(tanpa ekstensi)'}")
@@ -417,9 +551,9 @@ def cek_file() -> None:
         print(f"  Ekstensi sesuai isi : {', '.join(sorted(e for e in ekstensi_wajar if e))}")
 
     peringatan = []
-    if ekstensi_samaran:
+    if ekstensi_nama in EKSTENSI_BERBAHAYA and ekstensi_sebelum in EKSTENSI_DOKUMEN_MEDIA:
         peringatan.append(
-            f"Ekstensi ganda: tampil seperti '{ekstensi_samaran[-1]}', padahal ekstensi aslinya '{ekstensi_nama}'."
+            f"Ekstensi ganda: tampil seperti '{ekstensi_sebelum}', padahal ekstensi aslinya '{ekstensi_nama}'."
         )
     if ekstensi_wajar and ekstensi_nama not in ekstensi_wajar:
         peringatan.append(
@@ -514,32 +648,42 @@ def catat_log_pilihan(
     soal: dict,
     pilihan: str,
     hasil: dict,
-    nama_file: str = os.path.join(FOLDER_SPRINT, "log_pilihan.csv"),
+    nama_file: str = os.path.join(FOLDER_LOG, "log_pilihan.csv"),
 ) -> None:
     """Mencatat log detail setiap keputusan pengguna ke file CSV secara anonim."""
-    os.makedirs(os.path.dirname(nama_file), exist_ok=True)
-    file_baru = not os.path.exists(nama_file)
-    waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    baris = [
-        waktu,
-        kode,
-        pseudonim,
-        nomor_step,
-        soal.get("id", "-"),
-        hasil["jenis"],
-        hasil["file"],
-        pilihan,
-        hasil["status"],
-    ]
+    try:
+        folder = os.path.dirname(nama_file) or "."
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        if os.name == "posix":
+            os.chmod(folder, 0o700)
 
-    with open(nama_file, mode="a", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f)
-        if file_baru:
-            writer.writerow([
-                "waktu", "kode", "pseudonim", "step",
-                "id_soal", "jenis", "nama_file", "pilihan", "status",
-            ])
-        writer.writerow(baris)
+        file_baru = not os.path.exists(nama_file)
+        waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        baris = [
+            waktu,
+            kode,
+            pseudonim,
+            nomor_step,
+            soal.get("id", "-"),
+            hasil["jenis"],
+            hasil["file"],
+            pilihan,
+            hasil["status"],
+        ]
+
+        with open(nama_file, mode="a", encoding="utf-8", newline="") as f:
+            writer = csv.writer(f)
+            if file_baru:
+                writer.writerow([
+                    "waktu", "kode", "pseudonim", "step",
+                    "id_soal", "jenis", "nama_file", "pilihan", "status",
+                ])
+            writer.writerow(baris)
+
+        if os.name == "posix":
+            os.chmod(nama_file, 0o600)
+    except (OSError, PermissionError) as error:
+        print(f"Peringatan: gagal mencatat log pilihan ({error}). Simulasi tetap dilanjutkan.")
 
 
 def catat_log_hasil(
@@ -548,19 +692,29 @@ def catat_log_hasil(
     skor: int,
     kategori: str,
     kelemahan: str,
-    nama_file: str = os.path.join(FOLDER_SPRINT, "hasil.csv"),
+    nama_file: str = os.path.join(FOLDER_LOG, "hasil.csv"),
 ) -> None:
     """Mencatat rekap hasil akhir (1 baris per peserta) ke hasil.csv secara anonim."""
-    os.makedirs(os.path.dirname(nama_file), exist_ok=True)
-    file_baru = not os.path.exists(nama_file)
-    waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    baris = [waktu, kode, pseudonim, skor, kategori, kelemahan]
+    try:
+        folder = os.path.dirname(nama_file) or "."
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        if os.name == "posix":
+            os.chmod(folder, 0o700)
 
-    with open(nama_file, mode="a", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f)
-        if file_baru:
-            writer.writerow(["waktu", "kode", "pseudonim", "skor", "kategori", "kelemahan"])
-        writer.writerow(baris)
+        file_baru = not os.path.exists(nama_file)
+        waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        baris = [waktu, kode, pseudonim, skor, kategori, kelemahan]
+
+        with open(nama_file, mode="a", encoding="utf-8", newline="") as f:
+            writer = csv.writer(f)
+            if file_baru:
+                writer.writerow(["waktu", "kode", "pseudonim", "skor", "kategori", "kelemahan"])
+            writer.writerow(baris)
+
+        if os.name == "posix":
+            os.chmod(nama_file, 0o600)
+    except (OSError, PermissionError) as error:
+        print(f"Peringatan: gagal mencatat log hasil ({error}). Simulasi tetap dilanjutkan.")
 
 
 def mulai_simulasi() -> None:

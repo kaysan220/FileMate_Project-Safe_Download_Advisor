@@ -19,3 +19,4 @@ __pycache__/
 *.pyc
 # Feed daftar phishing lokal (diunduh berkala).
 data/feed/
+sprint_logic/log/
