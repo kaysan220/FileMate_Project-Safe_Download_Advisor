@@ -20,7 +20,8 @@ class TestSprintData(unittest.TestCase):
             self.data_asli = json.load(f)
 
     def test_skenario_asli_urutan_dan_jumlah_file(self):
-        daftar = Logika_Python.validasi_soal(Logika_Python.baca_skenario(self.path_skenario_asli))
+        valid = Logika_Python.validasi_soal(Logika_Python.baca_skenario(self.path_skenario_asli))
+        daftar = Logika_Python.pilih_3_skenario(valid)
         self.assertEqual([s["type"] for s in daftar], ["FATIGUE", "SPOOFING", "HASH"])
         self.assertEqual([len(s["files"]) for s in daftar], [5, 2, 2])
 
