@@ -162,12 +162,13 @@ def _temuan_skenario(data, sken):
         berisiko += risiko["kategori"] == "TINGGI"
         if sken["id"] in data["skenario_terputus"] and f["id"] not in data["keputusan"]:
             continue
-        if _file_tidak_dipakai(data, sken, f["id"]) and f["id"] not in data["diperiksa"]:
-            continue
+        tidak_dipakai = _file_tidak_dipakai(data, sken, f["id"])
         dicek = data["aturan_dicek"].get(f["id"], set())
         for a in risiko["aturan"]:
             # Konteks tidak dihitung: server tidak tahu pemain menyadarinya atau tidak
             if a["status"] != COCOK or a["nama"] == "konteks":
+                continue
+            if tidak_dipakai and a["nama"] not in dicek:
                 continue
             signs[a["nama"]]["total"] += 1
             if a["nama"] in dicek:
@@ -393,6 +394,10 @@ def berlangganan(sid, scenario_id):
         if sken is None or not _kasus_browser(sken):
             raise SesiError("Kasus browser tidak ditemukan.", 404)
         _pastikan_skenario_aktif(data, sken["id"])
+        if scenario_id not in data["langganan"] and all(
+            f["id"] in data["keputusan"] for f in sken["files"]
+        ):
+            raise SesiError("Kasus ini sudah selesai.", 409)
         data["langganan"].add(scenario_id)
     return {"scenario_id": scenario_id, "subscribed": True}
 

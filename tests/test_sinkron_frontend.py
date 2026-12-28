@@ -842,6 +842,16 @@ class TesKontrakFrontend(_DasarServer):
             201,
         )
 
+    def test_browser_langganan_ditolak_jika_semua_file_sudah_diputuskan(self):
+        mulai, sken = self.mulai_sesi_browser()
+        sid = mulai["session_id"]
+        self.putuskan_kasus_dengan_benar(sid, service._sesi[sid]["skenario"][sken["id"]])
+
+        self.assertEqual(
+            self.sesi(sid, "subscribe", {"scenario_id": sken["id"]}).status_code,
+            409,
+        )
+
     def test_browser_unused_yang_diperiksa_tetap_dihitung_di_signs(self):
         mulai, sken = self.mulai_sesi_browser()
         sid = mulai["session_id"]
@@ -853,6 +863,12 @@ class TesKontrakFrontend(_DasarServer):
             self.sesi(sid, "subscribe", {"scenario_id": sken["id"]}).status_code,
             200,
         )
+        temuan, terlewat = service._temuan_skenario(
+            service._sesi[sid], service._sesi[sid]["skenario"][sken["id"]]
+        )
+        self.assertEqual(temuan["signs"]["sumber"], {"found": 1, "total": 1})
+        self.assertEqual(temuan["signs"]["checksum"], {"found": 0, "total": 0})
+        self.assertNotIn("checksum", terlewat)
         self.selesaikan_kasus_lain(sid, sken["id"])
         self.sesi(sid, "finish")
         hasil = self.client.get(f"/api/session/{sid}/result").get_json()["data"]
