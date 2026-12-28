@@ -88,7 +88,7 @@
                     "lanjut": "Lanjut ke malam",
                     "bahaya": "Undangan itu sempat dipasang.",
                     "awal": "Kamu naik bus lebih dulu.",
-                    "belum": "file belum kamu putuskan, dan dicatat \"belum diperiksa\"."
+                    "belum": "file belum kamu putuskan, dan dicatat \"belum diputuskan\"."
                 },
                 "filePenipu": "cu1_f1",
                 "fileAsli": "cu1_f2",
@@ -374,7 +374,7 @@
                     "lanjut": "Lihat hasil",
                     "bahaya": "Pemasang itu sempat dijalankan.",
                     "awal": "Kamu menutup laptop lebih dulu.",
-                    "belum": "file belum kamu putuskan, dan dicatat \"belum diperiksa\"."
+                    "belum": "file belum kamu putuskan, dan dicatat \"belum diputuskan\"."
                 },
                 "kasusNyata": {
                     "teks": "Pada 2021, peneliti keamanan menemukan ribuan video YouTube yang menyuruh penonton memasang aplikasi dari link di deskripsi. Isinya pencuri password, lalu akun korban dipakai membuat video baru untuk menyebarkan malware yang sama.",
@@ -675,7 +675,7 @@
                     "lanjut": "Lanjut ke sore",
                     "bahaya": "Lampiran itu sempat dibuka.",
                     "awal": "Kamu ke ruang rapat lebih dulu.",
-                    "belum": "lampiran belum kamu putuskan, dan dicatat \"belum diperiksa\"."
+                    "belum": "lampiran belum kamu putuskan, dan dicatat \"belum diputuskan\"."
                 },
                 "kasusNyata": {
                     "teks": "Awal 2026, lebih dari 1.600 email yang menyamar sebagai pemberitahuan audit pajak dikirim ke perusahaan di Indonesia dan beberapa negara lain. Begitu lampirannya dibuka, penyerang bisa mengendalikan komputer itu dari jauh.",
