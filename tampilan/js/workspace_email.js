@@ -87,7 +87,7 @@ const WorkspaceEmail = (() => {
 
     function gambarCatatan() {
         el('kzCatatan').innerHTML = k.catatan.length
-            ? k.catatan.map(c => `<li>${escapeHTML(c)}</li>`).join('')
+            ? k.catatan.map(c => `<li>${Peta.namaFile(c)}</li>`).join('')
             : `<li class="kz-kosong">${escapeHTML(k.w.catatanKosong)}</li>`;
     }
 
@@ -290,6 +290,17 @@ const WorkspaceEmail = (() => {
         }
     }
 
+    // Bagian IT membalas laporan lewat pesan kantor
+    async function balasanIT(teks) {
+        const dari = 'Bagian IT';
+        await tunggu(3500);
+        if (k.selesai || k.akhir || k.akibat || !k.obrolan[dari]) return;
+        k.obrolan[dari].push({ teks });
+        catat(`${dari}: "${teks}"`);
+        notif(dari, teks);
+        if (k.app === 'pesan') gambar();
+    }
+
     // Lampiran jebakan dibuka: pesan kantor berdatangan (skor sudah dihitung server)
     async function adeganAkibat(f, realName) {
         const nama = realName || (f.bukti && f.bukti.real_name) || f.shownName;
@@ -469,13 +480,14 @@ const WorkspaceEmail = (() => {
             k.cek[f.id].jenis = true;
             const s = k.surat.find(x => x.file === f.id);
             catat(`${f.shownName}: nama lengkap ${b.real_name}, jenis ${b.file_type}`);
-            const baris = d => d.map(([judul, isi]) => `<div><dt>${judul}</dt><dd>${escapeHTML(isi)}</dd></div>`).join('');
+            // Isi yang sudah berupa HTML (nama dan kode) ditandai true dan sudah di-escape helper Peta
+            const baris = d => d.map(([judul, isi, html]) => `<div><dt>${judul}</dt><dd>${html ? isi : escapeHTML(isi)}</dd></div>`).join('');
             bukaOv(`
                 <h3 id="kzOvJudul">${escapeHTML(k.w.properti)}</h3>
-                <dl class="kz-fakta">${baris([['Nama file', b.real_name], ['Jenis', b.file_type], ['Ukuran', b.size],
-                    ['Izin file', b.permission], ['Dikirim dari', s ? s.alamat : '-']])}</dl>
+                <dl class="kz-fakta">${baris([['Nama file', Peta.namaFile(b.real_name), true], ['Jenis', b.file_type], ['Ukuran', b.size],
+                    ['Izin file', Peta.izinFile(b)], ['Dikirim dari', s ? s.alamat : '-']])}</dl>
                 <details><summary>Detail teknis</summary>
-                    <dl class="kz-fakta">${baris([['Isi awal file', b.magic_bytes], ['Kode SHA-256', b.sha256]])}</dl></details>
+                    <dl class="kz-fakta">${baris([['Isi awal file', b.magic_bytes], ['Kode SHA-256', Peta.kodeFile(b.sha256), true]])}</dl></details>
                 <p class="kz-ov-catatan">${escapeHTML(k.w.tutupKlik)}</p>`);
         },
         async buka(id) {
@@ -508,6 +520,7 @@ const WorkspaceEmail = (() => {
             fokus(`[data-aksi="buka"][data-id="${f.id}"]`);
             toast(k.w.balasanLapor.judul, k.w.balasanLapor.teks);
             suara(`${k.w.balasanLapor.judul}. ${k.w.balasanLapor.teks}`);
+            if (data.reply) balasanIT(data.reply);   // tidak ditunggu
         },
         keluar() { return keRuangRapat(); }
     };

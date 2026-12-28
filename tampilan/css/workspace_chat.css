@@ -305,6 +305,15 @@
     .hz-layar { position: relative; left: auto; top: auto; width: 100%; height: 72dvh; border: 1px solid var(--border-color); border-radius: 12px; }
 }
 
+/* HP miring: percakapan jangan tertutup info file dan pilihan balasan */
+@media (max-height: 500px) {
+    .hz-ov .kz-fakta div { grid-template-columns: 1fr; gap: 2px; }
+    .hz-kepala strong { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+    .hz-kepala i, .hz-banner > span { display: none; }
+    .hz-bawah { flex-direction: row; overflow-x: auto; }
+    .hz-balas { flex: none; white-space: nowrap; }
+}
+
 /* Hanya dibaca pembaca layar */
 .ws-suara {
     position: absolute;

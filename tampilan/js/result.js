@@ -7,6 +7,7 @@ let currentRawUser = 'Anonim';
 let finalSessionScore = 0;
 let scoreSaveStatus = 'pending'; // pending | saved | failed | ditolak
 let feedbackAlreadySent = false;
+const TEKS_TIDAK_MASUK = 'Hasil ini tidak masuk papan peringkat.';
 const FEEDBACK_MAKS_KARAKTER = 300; // sama dengan MAKS_PANJANG_PESAN di backend/app/common/kiriman.py
 
 function confirmRestartSimulation(targetUrl = 'play.html') {
@@ -114,11 +115,15 @@ function hitunganKasus(s) {
     const belum = Number(s.undecided_files);
     const lapor = Number(counts.reported);
     const terputus = angka(s.interrupted_files) ? Number(s.interrupted_files) : angka(counts.interrupted) ? Number(counts.interrupted) : 0;
+    const tidakDipakai = angka(counts.unused) ? Number(counts.unused) : 0;
     const bagian = [`${Number(counts.deleted)} dihapus`, `${Number(counts.opened)} dibuka`];
+    // Langganan setelah semua file diputuskan tidak mengubah tampilan
+    if (s.subscribed && tidakDipakai) bagian.push('kamu memilih langganan resmi');
+    if (tidakDipakai) bagian.push(`${tidakDipakai} tidak dipakai`);
     if (terputus) bagian.push(`${terputus} nggak sempat diputuskan`);
     if (belum) bagian.push(`${belum} belum diputuskan${lapor ? `, ${lapor} di antaranya sudah dilaporkan` : ''}`);
     else if (lapor) bagian.push(`${lapor} dilaporkan`);
-    else if (!terputus) bagian.push('0 belum diputuskan');
+    else if (!terputus && !tidakDipakai) bagian.push('0 belum diputuskan');
     return `<p class="hasil-hitung">${bagian.join(' · ')}</p>`;
 }
 
@@ -127,6 +132,13 @@ function rincianKasus(s, i, history) {
     return `<h3>${escapeHTML(NAMA_KASUS[s.type] || s.title)}</h3>
         ${hitunganKasus(s)}
         <ul class="hasil-daftar">${daftar.map(barisFile).join('')}</ul>`;
+}
+
+// Cuma menampilkan jumlah dari server; potongan skornya tetap dihitung server
+function barisPetunjuk(r) {
+    const n = Number(r.hints_used);
+    if (!Number.isSafeInteger(n) || n <= 0) return '';
+    return `<p class="hasil-hitung">Petunjuk dipakai ${n} kali (−${n * 5})</p>`;
 }
 
 function barisFile(h) {
@@ -177,11 +189,11 @@ async function initResultPage() {
     currentMaskedUser = r.masked_name || localStorage.getItem('filemate_agent_masked') || 'A****M';
     currentParticipantCode = r.participant_code || '';
 
-    scoreEl.textContent = `${finalSessionScore} / 100`;
     const belumDiputuskan = Number(r.undecided_files) || 0;
+    scoreEl.textContent = belumDiputuskan > 0 ? 'Belum lengkap' : `${finalSessionScore} / 100`;
     const label = document.getElementById('riskCategoryBadge');
     if (belumDiputuskan > 0) {
-        label.textContent = 'Belum selesai';
+        label.textContent = `${belumDiputuskan} file belum diputuskan`;
         label.className = 'hasil-label';
     } else {
         const nama = LABEL_HASIL[r.risk_category] || r.risk_category;
@@ -198,7 +210,7 @@ async function initResultPage() {
         document.getElementById('judulLatih').textContent = kebiasaanTerlemah(r) ? 'Kebiasaan yang perlu dilatih' : 'Kebiasaan yang perlu dipertahankan';
         document.getElementById('weakestRule').innerHTML = isiKebiasaan(r);
         document.querySelector('#tabelTanda tbody').innerHTML = r.scenarios.map(barisTanda).join('');
-        document.getElementById('historyReviewList').innerHTML = r.scenarios.map((s, i) => rincianKasus(s, i, r.history)).join('');
+        document.getElementById('historyReviewList').innerHTML = r.scenarios.map((s, i) => rincianKasus(s, i, r.history)).join('') + barisPetunjuk(r);
         ['hasilTerlemah', 'hasilKasus', 'hasilRincian'].forEach(id => { document.getElementById(id).hidden = false; });
     } else {
         const info = document.getElementById('hasilPesan');
@@ -207,7 +219,7 @@ async function initResultPage() {
     }
     if (belumDiputuskan > 0) {
         const info = document.getElementById('hasilPesan');
-        const pesan = `Simulasinya belum selesai karena ${belumDiputuskan} file belum kamu putuskan. Skormu dihitung dari keputusan yang sudah kamu ambil.`;
+        const pesan = `Skormu belum ditampilkan karena ${belumDiputuskan} file belum kamu putuskan. Main lagi dan putuskan semua file untuk melihat skormu.`;
         info.textContent = info.hidden ? pesan : `${pesan} ${info.textContent}`;
         info.hidden = false;
     }
@@ -218,7 +230,7 @@ async function initResultPage() {
     } else if (belumDiputuskan > 0) {
         // Server pasti menolak, jadi /save tidak dipanggil
         scoreSaveStatus = 'ditolak';
-        setSaveStatusText(`Skor ini tidak masuk papan peringkat karena ${belumDiputuskan} file belum kamu putuskan.`);
+        setSaveStatusText(TEKS_TIDAK_MASUK);
     } else {
         setSaveStatusText('Menyimpan skor ke papan peringkat...');
         await saveScoreToLeaderboard();
@@ -239,7 +251,7 @@ function openFeedbackModalManual() {
     const statusSkor = {
         saved: `Skormu (${finalSessionScore}) sudah tercatat.`,
         failed: `Skormu (${finalSessionScore}) belum berhasil tersimpan di server.`,
-        ditolak: `Skormu (${finalSessionScore}) tidak masuk papan peringkat.`
+        ditolak: TEKS_TIDAK_MASUK
     }[scoreSaveStatus] || `Skormu (${finalSessionScore}) sedang disimpan.`;
     document.getElementById('modalContent').innerHTML = `
         <p class="masukan-teks" id="masukanTeks">${statusSkor} Boleh kasih saran atau masukan soal simulasi ini?</p>

@@ -205,5 +205,15 @@ const Peta = (() => {
         setTimeout(selesai, 480);
     }
 
-    return { tampilkan, adegan, temuan: () => [...temuan] };
+    function izinFile(b) {
+        const izin = b.permission || '';
+        if (/x/.test(izin)) return `${izin} (bisa dijalankan)`;
+        if (/\.apk$/i.test(b.real_name || '')) return `${izin} (baru jalan setelah dipasang)`;
+        return `${izin} (tidak bisa dijalankan)`;
+    }
+    // Nama dan kode panjang boleh patah baris di layar sempit
+    const namaFile = teks => escapeHTML(teks).replace(/_/g, '_<wbr>');
+    const kodeFile = teks => (String(teks || '').match(/.{1,8}/g) || []).map(escapeHTML).join('<wbr>');
+
+    return { tampilkan, adegan, temuan: () => [...temuan], izinFile, namaFile, kodeFile };
 })();
