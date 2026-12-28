@@ -23,7 +23,7 @@ Catatan: strip kiri `kantor_wide.png` dan `halte_wide.png` sudah disesuaikan war
 
 | Dipakai untuk | Nama file | Sumber | Pemilik | Lisensi |
 |---|---|---|---|---|
-| Logo Instagram di footer, tautan ke akun Instagram FileMate | `tampilan/aset/icon/instagram.svg` | [ISI SUMBER] | Meta Platforms, Inc. | Bukan CC0. Logo Instagram adalah merek dagang Meta dan hanya dipakai untuk menautkan ke akun kami. |
+| Logo Instagram di footer, tautan ke akun Instagram FileMate | `tampilan/aset/icon/instagram.svg` | [Instagram](https://iconscout.com/icons/instagram) by [Icon Mafia](https://iconscout.com/contributors/icon-mafia) (IconScout) | File ikon: Icon Mafia. Merek dagang: Meta Platforms, Inc. | Bukan CC0. Dipakai dengan atribusi ke pembuat ikon. Logo Instagram adalah merek dagang Meta dan hanya dipakai untuk menautkan ke akun kami. |
 
 ## Suara
 
