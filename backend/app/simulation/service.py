@@ -120,6 +120,39 @@ def _catat_periksa(data, file_id, aturan):
         data["aturan_dicek"].setdefault(file_id, set()).add(aturan)
 
 
+def _kasus_browser(sken):
+    return (sken.get("workspace") or {}).get("jenis") == "browser"
+
+
+def _file_tidak_dipakai(data, sken, file_id):
+    if not _kasus_browser(sken) or file_id in data["keputusan"]:
+        return False
+    if sken["id"] in data["skenario_terputus"]:
+        return False
+    return (
+        sken["id"] in data["langganan"]
+        or (
+            file_id not in data["diunduh"]
+            and any(f["id"] in data["keputusan"] for f in sken["files"])
+        )
+    )
+
+
+def _info_kasus(data, sken, counts=None):
+    counts = counts or _hitung_status_file(data, sken)
+    subscribed = sken["id"] in data["langganan"]
+    no_choice = (
+        _kasus_browser(sken)
+        and not subscribed
+        and not any(f["id"] in data["keputusan"] for f in sken["files"])
+    )
+    return {
+        "unused_files": counts["unused"],
+        "subscribed": subscribed,
+        "no_choice": no_choice,
+    }
+
+
 def _temuan_skenario(data, sken):
     """Temuan pemain di 1 skenario, plus daftar aturan yang terlewat."""
     signs = {nama: {"found": 0, "total": 0} for nama in URUTAN_ATURAN if nama != "konteks"}
@@ -128,6 +161,8 @@ def _temuan_skenario(data, sken):
         risiko = nilai_risiko_file(f)
         berisiko += risiko["kategori"] == "TINGGI"
         if sken["id"] in data["skenario_terputus"] and f["id"] not in data["keputusan"]:
+            continue
+        if _file_tidak_dipakai(data, sken, f["id"]) and f["id"] not in data["diperiksa"]:
             continue
         dicek = data["aturan_dicek"].get(f["id"], set())
         for a in risiko["aturan"]:
@@ -207,7 +242,10 @@ def _hasil_filemate(sken, data):
 
 def _hitung_status_file(data, sken):
     """Setiap file hanya masuk satu kategori status akhir."""
-    counts = {"reported": 0, "deleted": 0, "opened": 0, "interrupted": 0, "undecided": 0}
+    counts = {
+        "reported": 0, "deleted": 0, "opened": 0,
+        "interrupted": 0, "unused": 0, "undecided": 0,
+    }
     for file in sken["files"]:
         file_id = file["id"]
         aksi = data["keputusan"].get(file_id)
@@ -215,6 +253,8 @@ def _hitung_status_file(data, sken):
             counts["deleted"] += 1
         elif aksi == "open":
             counts["opened"] += 1
+        elif _file_tidak_dipakai(data, sken, file_id):
+            counts["unused"] += 1
         elif file_id in data["laporan"]:
             counts["reported"] += 1
         elif sken["id"] in data["skenario_terputus"]:
@@ -227,7 +267,10 @@ def _hitung_status_file(data, sken):
 def _jumlah_belum_diputuskan(data, sken):
     if sken["id"] in data["skenario_terputus"]:
         return 0
-    return sum(f["id"] not in data["keputusan"] for f in sken["files"])
+    return sum(
+        f["id"] not in data["keputusan"] and not _file_tidak_dipakai(data, sken, f["id"])
+        for f in sken["files"]
+    )
 
 
 # API layanan.
@@ -270,6 +313,9 @@ def mulai_sesi(username=""):
             "aturan_dicek": {},   # file_id -> aturan yang dicek sebelum file diputuskan
             "impulsif": 0,        # keputusan tanpa memeriksa file lebih dulu
             "hint": set(),        # scenario_id yang hint-nya sudah dibuka
+            "diunduh": set(),
+            "langganan": set(),
+            "ditanya": set(),
         }
 
     catat_aman("sesi", "info", "Simulasi dimulai", kode_peserta)
@@ -297,8 +343,12 @@ def periksa(sid, file_id, alat):
         if info is None:
             raise SesiError("File tidak ada di sesi ini.", 404)
         _pastikan_skenario_aktif(data, info["scenario_id"])
-        _catat_periksa(data, file_id, ATURAN_ALAT[alat])
         sken = data["skenario"][info["scenario_id"]]
+        if _kasus_browser(sken):
+            if sken["id"] in data["langganan"]:
+                raise SesiError("Kasus ini sudah diselesaikan dengan berlangganan.", 409)
+            data["diunduh"].add(file_id)
+        _catat_periksa(data, file_id, ATURAN_ALAT[alat])
 
     hasil = {"file_id": file_id, "tool": alat, "inspected": True}
     if alat == "xray":
@@ -316,17 +366,79 @@ def periksa(sid, file_id, alat):
     return hasil
 
 
+def unduh(sid, file_id):
+    file_id = str(file_id or "")
+    with _kunci:
+        data = _ambil(sid)
+        info = data["file"].get(file_id)
+        if info is None:
+            raise SesiError("File tidak ada di sesi ini.", 404)
+        sken = data["skenario"][info["scenario_id"]]
+        if not _kasus_browser(sken):
+            raise SesiError("File ini bukan bagian dari kasus browser.", 404)
+        _pastikan_skenario_aktif(data, sken["id"])
+        if sken["id"] in data["langganan"]:
+            raise SesiError("Kasus ini sudah diselesaikan dengan berlangganan.", 409)
+        if all(f["id"] in data["keputusan"] for f in sken["files"]):
+            raise SesiError("Kasus ini sudah selesai.", 409)
+        data["diunduh"].add(file_id)
+    return {"file_id": file_id, "downloaded": True}
+
+
+def berlangganan(sid, scenario_id):
+    scenario_id = str(scenario_id or "")
+    with _kunci:
+        data = _ambil(sid)
+        sken = data["skenario"].get(scenario_id)
+        if sken is None or not _kasus_browser(sken):
+            raise SesiError("Kasus browser tidak ditemukan.", 404)
+        _pastikan_skenario_aktif(data, sken["id"])
+        data["langganan"].add(scenario_id)
+    return {"scenario_id": scenario_id, "subscribed": True}
+
+
 def tanya(sid, scenario_id, id_orang, pilihan=None):
     """Bertanya ke orang di workspace. Balasannya baru dikirim setelah ditanya."""
     with _kunci:
         data = _ambil(sid)
         sken = data["skenario"].get(str(scenario_id or ""))
-        jawaban = scenario_mod.jawaban_orang(sken, id_orang, pilihan) if sken else None
+        pertanyaan_konfirmasi = scenario_mod.pertanyaan_konfirmasi(sken) if sken else None
+        kunci_pertanyaan = (
+            (sken["id"], *pertanyaan_konfirmasi) if pertanyaan_konfirmasi else None
+        )
+        ditanya_sebelumnya = (
+            kunci_pertanyaan is not None and kunci_pertanyaan in data["ditanya"]
+        )
+        jawaban = (
+            scenario_mod.jawaban_orang(
+                sken,
+                id_orang,
+                pilihan,
+                setelah_konfirmasi=ditanya_sebelumnya,
+                diulang=(
+                    ditanya_sebelumnya
+                    and (id_orang, pilihan) == pertanyaan_konfirmasi
+                ),
+            )
+            if sken else None
+        )
         if jawaban is None:
             raise SesiError("Pertanyaan tidak ada di sesi ini.", 404)
         _pastikan_skenario_aktif(data, sken["id"])
+        mengonfirmasi = (
+            pertanyaan_konfirmasi is not None
+            and (id_orang, pilihan) == pertanyaan_konfirmasi
+        )
+        if mengonfirmasi and not ditanya_sebelumnya:
+            data["ditanya"].add(kunci_pertanyaan)
         if jawaban["checked_file"]:
             _catat_periksa(data, jawaban["checked_file"], "sumber")
+        jawaban.update({
+            "repeated": bool(mengonfirmasi and ditanya_sebelumnya),
+            "new_choices": (
+                scenario_mod.pilihan_setelah_konfirmasi(sken) if mengonfirmasi else None
+            ),
+        })
     return jawaban
 
 
@@ -350,14 +462,21 @@ def laporkan(sid, file_id):
         info = data["file"].get(file_id)
         if info is None:
             raise SesiError("File tidak ada di sesi ini.", 404)
+        sken = data["skenario"][info["scenario_id"]]
+        reply = _balasan_it(sken, file_id)
         if file_id in data["laporan"]:
-            return {"file_id": file_id, "reported": True, "inspected": True}
+            return {"file_id": file_id, "reported": True, "inspected": True, "reply": reply}
         _pastikan_skenario_aktif(data, info["scenario_id"])
         if file_id in data["keputusan"]:
             raise SesiError("File ini sudah diputuskan.", 409)
         data["laporan"].add(file_id)
         _catat_periksa(data, file_id, "sumber")
-    return {"file_id": file_id, "reported": True, "inspected": True}
+    return {"file_id": file_id, "reported": True, "inspected": True, "reply": reply}
+
+
+def _balasan_it(sken, file_id):
+    file = next((f for f in sken["files"] if f["id"] == file_id), None)
+    return ((file or {}).get("fakta") or {}).get("balasanIT") or ""
 
 
 def tinggalkan_skenario(sid, scenario_id):
@@ -376,6 +495,7 @@ def tinggalkan_skenario(sid, scenario_id):
         "undecided_files": _jumlah_belum_diputuskan(data, sken),
         "interrupted_files": counts["interrupted"],
         "signs": temuan["signs"],
+        **_info_kasus(data, sken, counts),
         **_pembahasan_skenario(data, sken),
         "real_case": sken.get("workspace", {}).get("kasusNyata"),
         "filemate": _hasil_filemate(sken, data),
@@ -394,12 +514,16 @@ def putuskan(sid, file_id, aksi):
         _pastikan_skenario_aktif(data, info["scenario_id"])
         if file_id in data["keputusan"]:
             raise SesiError("Keputusan untuk file ini sudah dikunci.", 409)
+        sken = data["skenario"][info["scenario_id"]]
+        if _kasus_browser(sken):
+            if sken["id"] in data["langganan"]:
+                raise SesiError("Kasus ini sudah diselesaikan dengan berlangganan.", 409)
+            data["diunduh"].add(file_id)
         data["keputusan"][file_id] = aksi
         data["urutan_keputusan"].append(file_id)
         if file_id not in data["diperiksa"]:
             data["impulsif"] += 1
 
-        sken = data["skenario"][info["scenario_id"]]
         if aksi == "open" and info["isMalware"]:
             data["skenario_terputus"].add(info["scenario_id"])
         skenario_selesai = (
@@ -509,6 +633,7 @@ def selesaikan(sid):
             "undecided_files": belum_diputuskan,
             "interrupted_files": counts["interrupted"],
             "counts": counts,
+            **_info_kasus(data, sken, counts),
             **temuan,
             **_pembahasan_skenario(data, sken),
             "filemate": _hasil_filemate(sken, data),
@@ -534,7 +659,7 @@ def selesaikan(sid):
     jumlah_terputus = sum(s["interrupted_files"] for s in ringkasan)
     counts = {
         status: sum(s["counts"][status] for s in ringkasan)
-        for status in ("reported", "deleted", "opened", "interrupted", "undecided")
+        for status in ("reported", "deleted", "opened", "interrupted", "unused", "undecided")
     }
     hasil = {
         "score": skor,
