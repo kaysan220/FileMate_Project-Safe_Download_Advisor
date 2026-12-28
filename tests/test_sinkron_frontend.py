@@ -1065,7 +1065,7 @@ class TesKontrakFrontend(_DasarServer):
         browser = baca_tampilan("workspace_browser.js")
         langganan = re.search(r"async langganan\(\) \{(.*?)\n\s*\},\n\s*cari\(", browser, re.S)
         self.assertIsNotNone(langganan)
-        self.assertIn("putuskan(f.id, 'delete')", langganan.group(1))
+        self.assertIn("sessionRequest('subscribe'", langganan.group(1))
         self.assertNotIn("sessionRequest('report'", langganan.group(1))
 
     def test_teks_workspace_dari_skenario_dan_deteksi_merek_link(self):

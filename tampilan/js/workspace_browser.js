@@ -45,7 +45,8 @@ const WorkspaceBrowser = (() => {
         nomorMain++;
         k = {
             kasus, w: kasus.workspace,
-            app: 'editor', promo: true, ekspor: null, langganan: false, gratisTerpasang: false,
+            app: 'editor', promo: 'awal', ekspor: null, langganan: false, gratisTerpasang: false,
+            diunduh: new Set(), temanMuncul: false,
             halaman: { jenis: 'baru' }, riwayat: [],
             video: { langkah: 0, jalan: false },
             desakan: (kasus.workspace.desakan || [])[0] || null, desakanMuncul: false,
@@ -106,7 +107,7 @@ const WorkspaceBrowser = (() => {
 
     function gambarCatatan() {
         el('rzCatatan').innerHTML = k.catatan.length
-            ? k.catatan.map(c => `<li>${escapeHTML(c)}</li>`).join('')
+            ? k.catatan.map(c => `<li>${Peta.namaFile(c)}</li>`).join('')
             : `<li class="kz-kosong">${escapeHTML(k.w.catatanKosong)}</li>`;
     }
 
@@ -119,15 +120,21 @@ const WorkspaceBrowser = (() => {
     function gambarEditor() {
         const e = k.w.editor;
         const pro = versiBerbayar();
+        const gratis = k.w.situs.versi.find(v => v !== pro);
+        const judul = k.langganan ? pro.nama : k.gratisTerpasang && gratis ? gratis.nama : e.judul;
         const label = { terkunci: e.terkunci, diekspor: e.diekspor, pro: e.langganan }[k.ekspor];
+        // Promo kedua muncul saat ekspor masih terkunci, dengan pilihan mencari cara lain
+        const lain = k.promo === 'lagi'
+            ? tombol('cari-lain', escapeHTML(k.w.promo.cariCaraLain), 'kz-pil')
+            : tombol('nanti', escapeHTML(k.w.promo.nanti), 'kz-pil');
         const promo = k.promo ? `
             <div class="rz-promo" role="dialog" aria-labelledby="rzPromoJudul">
                 <h3 id="rzPromoJudul">${escapeHTML(k.w.promo.judul)}</h3>
                 <p>${escapeHTML(T().promo.teks(pro.nama, pro.harga))}</p>
-                <div class="rz-promo-aksi">${tombol('langganan', escapeHTML(k.w.promo.ya), 'kz-pil utama')}${tombol('nanti', escapeHTML(k.w.promo.nanti), 'kz-pil')}</div>
+                <div class="rz-promo-aksi">${tombol('langganan', escapeHTML(k.w.promo.ya), 'kz-pil utama')}${lain}</div>
             </div>` : '';
         return `<div class="rz-editor">
-            <p class="rz-editor-judul">${escapeHTML(e.judul)}</p>
+            <p class="rz-editor-judul">${escapeHTML(judul)}</p>
             <div class="rz-pratinjau"><span class="rz-segitiga" aria-hidden="true"></span><span class="rz-merek">${escapeHTML(e.merek)}</span></div>
             <div class="rz-panel">
                 <ul>${e.menu.map(m => `<li>${escapeHTML(m)}</li>`).join('')}</ul>
@@ -259,10 +266,11 @@ const WorkspaceBrowser = (() => {
     // Download
     function gambarDownload() {
         const d = k.w.download;
-        const baris = k.w.unduhan.map(u => {
+        const unduhan = k.w.unduhan.filter(u => k.diunduh.has(u.file));
+        const baris = unduhan.map(u => {
             const f = file(u.file);
             if (!f) return '';
-            const status = !f.status ? '' : f.aksi === 'delete' ? d.dihapus : d.dijalankan;
+            const status = !f.status ? '' : f.status === 'TIDAK_DIPAKAI' ? d.tidakDipakai : f.aksi === 'delete' ? d.dihapus : d.dijalankan;
             const menu = k.menu === f.id && !f.status ? `
                 <ul class="rz-menu-file" aria-label="${escapeHTML(f.shownName)}">
                     <li>${tombol('jalan', escapeHTML(d.menu.jalankan), '', f.id)}</li>
@@ -284,8 +292,8 @@ const WorkspaceBrowser = (() => {
             </div>` : '';
         return `<div class="rz-download">
             <h2 class="rz-judul-app">${escapeHTML(d.judul)}</h2>
-            <p class="rz-kolom" aria-hidden="true">${d.kolom.map(c => `<span>${escapeHTML(c)}</span>`).join('')}</p>
-            <ul class="rz-file-daftar">${baris}</ul>
+            ${unduhan.length ? `<p class="rz-kolom" aria-hidden="true">${d.kolom.map(c => `<span>${escapeHTML(c)}</span>`).join('')}</p>
+            <ul class="rz-file-daftar">${baris}</ul>` : `<p class="rz-kosong">${escapeHTML(d.kosong)}</p>`}
             ${terminal}
         </div>`;
     }
@@ -390,6 +398,32 @@ const WorkspaceBrowser = (() => {
         if (k.app === 'browser' && k.halaman.jenis === 'video') gambar();
     }
 
+    // Unduhan dicatat server; toast tidak ditunggu supaya kunci permainan cepat lepas
+    async function unduh(idFile) {
+        const f = file(idFile);
+        if (!f) return;
+        if (k.langganan) { toast(k.w.langganan); return; }
+        if (k.diunduh.has(f.id)) { toast(T().adaDiDownload(f.shownName)); return; }
+        if (!await sessionRequest('download', { file_id: f.id })) return;
+        k.diunduh.add(f.id);
+        toast(`${f.shownName} ${k.w.download.diunduh}`);
+    }
+
+    async function pesanTeman() {
+        if (k.temanMuncul) return;
+        k.temanMuncul = true;
+        await tunggu(1500);
+        if (k.langganan || k.selesai || k.akibat) return;
+        const p = k.w.pesanTeman;
+        el('rzLayar').insertAdjacentHTML('beforeend', `<div class="rz-teman" id="rzTeman" role="status"><span class="rz-ikon-pesan" aria-hidden="true"></span>
+            <p><small>${escapeHTML(p.dari)} · ${escapeHTML(p.waktu)}</small><strong>${escapeHTML(p.teks)}</strong></p></div>`);
+        suara(`${p.dari}: ${p.teks}`);
+        bunyi('notif-chat');
+        const ini = el('rzTeman');
+        await tunggu(8000);
+        ini.remove();
+    }
+
     // Pemasang dijalankan: akun dipakai orang lain (skor sudah dihitung server)
     async function adeganAkibat(f, realName) {
         const nama = realName || (f.bukti && f.bukti.real_name) || f.shownName;
@@ -421,18 +455,21 @@ const WorkspaceBrowser = (() => {
     // Tutup laptop, lampu dimatikan, penutup
     async function tutupLaptop() {
         const belum = k.kasus.files.filter(f => !f.status);
-        // Jebakan terbuka sudah mengakhiri kasus di server, jadi tidak perlu ditanya lagi
-        if (belum.length && !k.akibat) {
-            const t = teksUmum.keluarKasus;
-            if (!await tanyaDialog({ judul: t.browser.judul, teks: t.browser.teks, batal: t.kembali, ya: t.browser.lanjut })) return;
-        }
+        const adaKeputusan = belum.length < k.kasus.files.length;
+        const t = teksUmum.keluarKasus;
+        // Langganan dan jebakan terbuka sudah menyelesaikan kasus, jadi tidak perlu ditanya lagi
+        const judul = k.langganan || k.akibat ? ''
+            : !adaKeputusan ? k.w.penutup.belumMemilih
+            : belum.some(f => k.diunduh.has(f.id)) ? t.browser.judul : '';
+        if (judul && !await tanyaDialog({ judul, teks: t.browser.teks, batal: t.kembali, ya: t.browser.lanjut })) return;
         const hasilKeluar = await withGameLock(() =>
             sessionRequest('leave', { scenario_id: k.kasus.id })
         );
         if (!hasilKeluar) return;
         k.selesai = true;
         nomorMain++;   // video dan notifikasi yang masih tertunda dibatalkan
-        belum.forEach(f => { f.status = 'BELUM_DIPUTUSKAN'; });
+        // Sama dengan server: file yang tidak diunduh setelah ada keputusan lain tidak dipakai
+        belum.forEach(f => { f.status = k.langganan || (adaKeputusan && !k.diunduh.has(f.id)) ? 'TIDAK_DIPAKAI' : 'BELUM_DIPUTUSKAN'; });
         aturLatar('keluar-browser');
         bunyi('keluar');
         layar().innerHTML = `<div class="kz kz-rapat rz-lampu-mati">
@@ -455,7 +492,8 @@ const WorkspaceBrowser = (() => {
             judul = k.w.penutup.bahaya;
             teks = a ? a.ending : `${T().akibat.banner(files.find(f => f.status === 'INFECTED').shownName)}.`;
         }
-        const catatan = !bahaya && a && jumlahBelum ? `${k.w.penutup.awal} ${jumlahBelum} ${k.w.penutup.belum}` : '';
+        const catatan = hasilKeluar.no_choice ? k.w.penutup.belumMemilih
+            : !bahaya && a && jumlahBelum ? `${k.w.penutup.awal} ${jumlahBelum} ${k.w.penutup.belum}` : '';
         tampilkanPenutupHari({
             wadah: layar().querySelector('.kz'),
             judul, teks, catatan, bahaya, signs,
@@ -479,18 +517,27 @@ const WorkspaceBrowser = (() => {
             gambar();
             fokus('[data-aksi="ekspor"]');
         },
+        'cari-lain'() {
+            k.promo = false;
+            k.app = 'browser';
+            gambar();
+            fokus('[data-aksi="app"][data-id="browser"]');
+            pesanTeman();   // tidak ditunggu
+        },
         ekspor() {
             k.ekspor = k.langganan ? 'pro' : k.gratisTerpasang ? 'diekspor' : 'terkunci';
+            if (k.ekspor === 'terkunci') k.promo = 'lagi';
             gambar();
-            fokus('[data-aksi="ekspor"]');
+            fokus(k.promo ? '.rz-promo button' : '[data-aksi="ekspor"]');
         },
         async langganan() {
             if (k.langganan) return;
-            const f = fileLuar();
-            // Hanya pemasang dari luar situs aplikasinya yang dihapus; tanpa form pembayaran
-            if (f && !f.status && !await putuskan(f.id, 'delete')) return;
+            // Pilihan dicatat server tanpa form pembayaran; file yang belum diputuskan jadi tidak dipakai
+            if (!await sessionRequest('subscribe', { scenario_id: k.kasus.id })) return;
             k.langganan = true;
             k.promo = false;
+            k.menu = null;
+            k.kasus.files.filter(f => !f.status).forEach(f => { f.status = 'TIDAK_DIPAKAI'; });
             gambar();
             toast(k.w.langganan);
         },
@@ -498,10 +545,10 @@ const WorkspaceBrowser = (() => {
             const q = k.w.pencarian.saran[Number(i)];
             if (q) pindahHalaman('hasil', { q });
         },
-        'buka-hasil'(id) {
+        async 'buka-hasil'(id) {
             if (id === 'video' || id === 'situs') return pindahHalaman(id);
             const f = fileLuar();
-            if (f) toast(T().adaDiDownload(f.shownName));
+            if (f) await unduh(f.id);
         },
         kembali() {
             if (!k.riwayat.length) return;
@@ -514,13 +561,13 @@ const WorkspaceBrowser = (() => {
             k.video.jalan = true;
             putarVideo();   // tidak ditunggu
         },
-        link() {
-            const f = file(k.w.video.link.file);
-            if (f) toast(T().adaDiDownload(f.shownName));
+        async link() {
+            await unduh(k.w.video.link.file);
         },
-        'unduh-situs'(i) {
+        async 'unduh-situs'(i) {
             const v = k.w.situs.versi[Number(i)];
-            if (v) toast(T().adaDiDownload(v.file));
+            const f = v && k.kasus.files.find(x => x.shownName === v.file);
+            if (f) await unduh(f.id);
         },
         salin(i) {
             const v = k.w.situs.versi[Number(i)];

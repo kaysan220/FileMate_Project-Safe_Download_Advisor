@@ -50,6 +50,7 @@ const TAMPILAN_UI = {
     // HP di halte (workspace_chat.js)
     halte: {
         bus: n => `Bus · ${n} menit lagi`,
+        tersambung: 'Tersambung',
         app: { pesan: 'Pesan', kontak: 'Kontak', telepon: 'Telepon' }
     },
 

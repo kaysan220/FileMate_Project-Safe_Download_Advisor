@@ -301,10 +301,11 @@ h1, h2, h3 {
 
 .site-footer {
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
+    justify-content: center;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 24px;
+    text-align: center;
+    gap: 4px;
     min-height: 96px;
     padding: 16px max(4%, calc((100% - 1088px) / 2));
     margin-top: 64px;
@@ -315,14 +316,13 @@ h1, h2, h3 {
 }
 
 .link-tim {
+    display: inline-flex;
+    align-items: center;
     min-height: 44px;
     padding: 0 2px;
-    background: none;
-    border: none;
-    font: inherit;
     font-weight: 600;
     color: var(--accent);
-    cursor: pointer;
+    text-decoration: none;
 }
 
 /* Semua elemen yang bisa diklik berubah dengan durasi yang sama */
@@ -371,11 +371,6 @@ h1, h2, h3 {
     .container {
         width: 94%;
         margin: 18px auto;
-    }
-    .site-footer {
-        flex-direction: column;
-        justify-content: center;
-        text-align: center;
     }
     h1 {
         font-size: 1.35rem !important;

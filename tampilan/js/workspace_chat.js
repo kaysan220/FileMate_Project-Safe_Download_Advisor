@@ -113,7 +113,7 @@ const WorkspaceChat = (() => {
 
     function gambarCatatan() {
         el('hzCatatan').innerHTML = k.catatan.length
-            ? k.catatan.map(c => `<li>${escapeHTML(c)}</li>`).join('')
+            ? k.catatan.map(c => `<li>${Peta.namaFile(c)}</li>`).join('')
             : `<li class="kz-kosong">${escapeHTML(k.w.catatanKosong)}</li>`;
     }
 
@@ -216,7 +216,7 @@ const WorkspaceChat = (() => {
         }
         const x = k.w.telepon[p.i];
         return `<div class="hz-panggil">
-            <p class="hz-panggil-nama"><span>${escapeHTML(k.w.memanggil)}</span><strong>${escapeHTML(x.nama)}</strong></p>
+            <p class="hz-panggil-nama"><span>${escapeHTML(p.isi.length ? T().tersambung : k.w.memanggil)}</span><strong>${escapeHTML(x.nama)}</strong></p>
             <div class="hz-gel-daftar">${p.isi.map(gelembung).join('')}</div>
             ${tombol('tutup-telepon', escapeHTML(k.w.tutupTelepon), 'hz-tutup')}
         </div>`;
@@ -316,6 +316,7 @@ const WorkspaceChat = (() => {
         setScore(data.current_score);
         if (data.scenario_done) k.akhir = data;
         k.teksSetelahKeputusan = data.after_decision || null;
+        if (idFile === k.fileAwal && !k.sudahTanyaRina) { kontak(k.pengirim).pilihan = []; k.pilihanDitutup = true; }
         tutupOv(false);
         gambar();
         return data;
@@ -352,7 +353,19 @@ const WorkspaceChat = (() => {
         x.pilihan = x.pilihan.filter(p => p.no !== no);
     }
 
+    // Setelah Rina ditanya, pilihan balasan ke pengirim file diganti dari server, cukup sekali
+    function pakaiPilihanBaru(data) {
+        const baru = data.new_choices;
+        if (!baru || k.pilihanBaru || k.pilihanDitutup) return;
+        const x = kontak(baru.person_id);
+        if (!x) return;
+        k.pilihanBaru = true;
+        x.pilihan = baru.choices.map(c => ({ teks: c.text, no: c.choice }));
+    }
+
     function catatTanya(data, siapa) {
+        if (data.checked_file || data.new_choices) k.sudahTanyaRina = true;
+        pakaiPilihanBaru(data);
         if (!data.checked_file) return;
         if (!file(data.checked_file).status) {
             file(data.checked_file).inspected = true;
@@ -364,13 +377,12 @@ const WorkspaceChat = (() => {
     async function ngobrolDiTelepon(x, panggilan) {
         const masih = () => k.panggilan === panggilan;
         await tunggu(1100);
-        const orang = kontak(x.id);
-        const p = orang && orang.pilihan.find(q => q.no === x.pilihan);
-        if (!masih() || !p) return;   // sudah ditutup, atau sudah ditanya lewat chat
-        const data = await sessionRequest('ask', { scenario_id: k.kasus.id, person_id: x.id, choice: p.no });
+        if (!masih()) return;
+        // Selalu bertanya supaya layar telepon tidak kosong; jawaban ulangan ditentukan server
+        const data = await sessionRequest('ask', { scenario_id: k.kasus.id, person_id: x.id, choice: x.pilihan });
         if (!data) return;
         // Pertanyaan sudah tercatat di server, jadi jawabannya tetap dicatat walau telepon ditutup
-        pakaiPilihan(x.id, p.no);
+        pakaiPilihan(x.id, x.pilihan);
         if (masih()) {
             panggilan.isi.push({ dari: 'saya', teks: data.question, segar: true });
             gambar();
@@ -534,13 +546,14 @@ const WorkspaceChat = (() => {
             k.cek[f.id].jenis = true;
             const dari = k.kontak.find(x => x.pesan.some(p => p.file === f.id));
             catat(`Nama file asli: ${b.real_name} (${b.file_type})`);
-            const baris = d => d.map(([judul, isi]) => `<div><dt>${judul}</dt><dd>${escapeHTML(isi)}</dd></div>`).join('');
+            // Isi yang sudah berupa HTML (nama dan kode) ditandai true dan sudah di-escape helper Peta
+            const baris = d => d.map(([judul, isi, html]) => `<div><dt>${judul}</dt><dd>${html ? isi : escapeHTML(isi)}</dd></div>`).join('');
             bukaOv(`
                 <h3 id="hzOvJudul">${escapeHTML(k.w.infoFile)}</h3>
-                <dl class="kz-fakta">${baris([['Nama', b.real_name], ['Jenis', b.file_type], ['Ukuran', b.size],
+                <dl class="kz-fakta">${baris([['Nama', Peta.namaFile(b.real_name), true], ['Jenis', b.file_type], ['Ukuran', b.size],
                     ['Dari', dari ? `${dari.nama}${tersimpan(dari) ? ' (kontak tersimpan)' : ''}` : '-']])}</dl>
                 <details><summary>Detail teknis</summary>
-                    <dl class="kz-fakta">${baris([['Isi awal file', b.magic_bytes], ['Izin file', b.permission], ['Kode SHA-256', b.sha256]])}</dl></details>`, 'bawah');
+                    <dl class="kz-fakta">${baris([['Isi awal file', b.magic_bytes], ['Izin file', Peta.izinFile(b)], ['Kode SHA-256', Peta.kodeFile(b.sha256), true]])}</dl></details>`, 'bawah');
         },
         async buka(id) {
             const f = file(id);
