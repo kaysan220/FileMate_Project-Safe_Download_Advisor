@@ -73,6 +73,8 @@ const TAMPILAN_UI = {
             sama: nama => `${nama}: kodenya sama dengan situs resmi`,
             terminal: (nama, kode) => `sha256sum ${nama}: ${kode.slice(0, 12)}...`
         },
-        akibat: { banner: nama => `${nama} sudah dijalankan` }
+        akibat: { banner: nama => `${nama} sudah dijalankan` },
+        tidakDipakai: { status: 'Tidak dipakai', ket: 'filenya nggak kamu pakai' },
+        keteranganCekTutorial: 'Ini contoh hasil cek file dari tutorial itu.'
     }
 };

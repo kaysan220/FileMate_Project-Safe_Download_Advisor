@@ -195,6 +195,7 @@
 .rz-ket, .rz-file { margin: 0 0 6px; color: var(--text-secondary); }
 .rz-kode, .rz-kode-properti { margin: 0 0 12px; overflow-wrap: anywhere; }
 .rz-kode small, .rz-kode-properti small, .rz-kode-banding small { display: block; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.rz-sudah-langganan { margin: 0; align-self: center; font-weight: 600; color: var(--text-secondary); }
 .rz-catatan-situs { margin: 10px 0 0; color: var(--text-muted); }
 
 /* Download (Rz7a–Rz7d) */
