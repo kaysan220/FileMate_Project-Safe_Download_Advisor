@@ -1,6 +1,19 @@
 SKOR_AWAL = 100
 PENALTI_MALWARE = 20
 PENALTI_SALAH_HAPUS = 5
+PENALTI_PETUNJUK = 5
+
+BOBOT_ATURAN = {"sumber": 2, "jenis": 4, "checksum": 4, "konteks": 1}
+URUTAN_ATURAN = ("sumber", "jenis", "checksum", "konteks")
+BATAS_RISIKO_SEDANG = 2
+BATAS_RISIKO_TINGGI = 4
+EKSTENSI_APLIKASI = frozenset({
+    ".apk", ".exe", ".msi", ".bat", ".cmd", ".com", ".scr", ".vbs", ".ps1", ".sh", ".jar"
+})
+
+COCOK = "cocok"
+TIDAK_COCOK = "tidak"
+BELUM_TERBUKTI = "belum_bisa_dibuktikan"
 
 
 def periksa_jawaban(soal, pilihan):
@@ -20,14 +33,19 @@ def periksa_jawaban(soal, pilihan):
     }
 
 
-def hitung_skor(daftar_hasil):
-    """Hitung skor akhir, dengan batas minimum 0."""
+def hitung_skor(daftar_hasil, jumlah_petunjuk=0):
+    """Hitung skor akhir, termasuk penalti petunjuk, dengan batas minimum 0."""
     skor = SKOR_AWAL
     for hasil in daftar_hasil:
         if hasil["status"] == "malware_dibuka":
             skor -= PENALTI_MALWARE
         elif hasil["status"] == "salah_hapus":
             skor -= PENALTI_SALAH_HAPUS
+    try:
+        jumlah_petunjuk = max(0, int(jumlah_petunjuk))
+    except (TypeError, ValueError):
+        jumlah_petunjuk = 0
+    skor -= jumlah_petunjuk * PENALTI_PETUNJUK
     return max(0, skor)
 
 
@@ -39,6 +57,108 @@ def kategori_risiko(skor):
         return "SEDANG"
     else:
         return "TINGGI"
+
+
+def kategori_risiko_file(skor_risiko):
+    if skor_risiko >= BATAS_RISIKO_TINGGI:
+        return "TINGGI"
+    if skor_risiko >= BATAS_RISIKO_SEDANG:
+        return "SEDANG"
+    return "RENDAH"
+
+
+def _rapikan(teks):
+    return " ".join(str(teks or "").split()).casefold()
+
+
+def _jenis_asli(file):
+    ext = _rapikan(file.get("realExt"))
+    if not ext:
+        return ""
+    return "Aplikasi" if ext in EKSTENSI_APLIKASI else "Dokumen"
+
+
+def _cek_sumber(fakta):
+    sumber, resmi = fakta.get("sumber"), fakta.get("sumberResmi")
+    if not _rapikan(sumber) or not _rapikan(resmi):
+        return BELUM_TERBUKTI, "Sumber file atau sumber resminya tidak diketahui."
+    if _rapikan(sumber) != _rapikan(resmi):
+        return COCOK, f"Dikirim dari {sumber}, bukan dari {resmi}."
+    return TIDAK_COCOK, f"Dikirim dari sumber resmi: {resmi}."
+
+
+def _cek_jenis(fakta, file):
+    diaku, asli = fakta.get("jenisDiaku"), _jenis_asli(file)
+    if not _rapikan(diaku) or not asli:
+        return BELUM_TERBUKTI, "Jenis yang diaku atau jenis aslinya tidak diketahui."
+    if _rapikan(diaku) != _rapikan(asli):
+        return COCOK, f"Mengaku {diaku}, padahal aslinya {asli}."
+    return TIDAK_COCOK, f"Jenisnya sesuai pengakuan: {asli}."
+
+
+def _cek_checksum(file):
+    resmi, hash_file = _rapikan(file.get("expectedHash")), _rapikan(file.get("hash"))
+    if not resmi or not hash_file:
+        return BELUM_TERBUKTI, "Tidak ada kode resmi untuk dibandingkan."
+    if resmi != hash_file:
+        return COCOK, "Kode file berbeda dengan kode resmi."
+    return TIDAK_COCOK, "Kode file sama dengan kode resmi."
+
+
+def _cek_konteks(fakta):
+    konteks = fakta.get("konteks") or []
+    if isinstance(konteks, str):
+        konteks = [konteks]
+    tanda = [str(t).strip() for t in konteks if str(t or "").strip()]
+    if tanda:
+        return COCOK, "Ada desakan: " + "; ".join(tanda) + "."
+    return TIDAK_COCOK, "Tidak ada desakan atau permintaan berbahaya."
+
+
+def nilai_risiko_file(file):
+    """Nilai risiko file dengan bobot yang sama seperti kalkulator web."""
+    file = file or {}
+    fakta = file.get("fakta") or {}
+    hasil = {
+        "sumber": _cek_sumber(fakta),
+        "jenis": _cek_jenis(fakta, file),
+        "checksum": _cek_checksum(file),
+        "konteks": _cek_konteks(fakta),
+    }
+    aturan = [
+        {
+            "nama": nama,
+            "bobot": BOBOT_ATURAN[nama],
+            "status": hasil[nama][0],
+            "alasan": hasil[nama][1],
+        }
+        for nama in URUTAN_ATURAN
+    ]
+    skor_risiko = sum(a["bobot"] for a in aturan if a["status"] == COCOK)
+    return {
+        "skor": skor_risiko,
+        "kategori": kategori_risiko_file(skor_risiko),
+        "aturan": aturan,
+    }
+
+
+def aturan_terlewat(file, dicek):
+    """Ambil aturan berisiko yang belum diperiksa, kecuali aturan konteks."""
+    dicek = set(dicek)
+    return [
+        aturan["nama"]
+        for aturan in nilai_risiko_file(file)["aturan"]
+        if aturan["status"] == COCOK
+        and aturan["nama"] != "konteks"
+        and aturan["nama"] not in dicek
+    ]
+
+
+def aturan_terlemah(terlewat):
+    """Pilih aturan yang paling sering terlewat; seri diputuskan berdasarkan bobot."""
+    if not terlewat:
+        return None
+    return max(URUTAN_ATURAN, key=lambda nama: (terlewat.count(nama), BOBOT_ATURAN[nama]))
 
 
 def cari_kelemahan(daftar_hasil):

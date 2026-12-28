@@ -10,8 +10,11 @@ from algoritma import (
     hitung_skor,
     kategori_risiko,
     cari_kelemahan,
+    aturan_terlewat,
+    aturan_terlemah,
     PENALTI_MALWARE,
     PENALTI_SALAH_HAPUS,
+    PENALTI_PETUNJUK,
 )
 
 KATEGORI = ("FATIGUE", "SPOOFING", "HASH")
@@ -233,6 +236,8 @@ def tampilkan_panduan() -> None:
     print(f"   A: Buka file    -> jika file ternyata berbahaya, skor -{PENALTI_MALWARE}")
     print(f"   B: Hapus file   -> jika file ternyata aman, skor -{PENALTI_SALAH_HAPUS}")
     print("   C: Periksa file -> lihat nama asli, magic bytes, MIME, permission, SHA-256, lalu pilih lagi")
+    print(f"   P: Petunjuk     -> penalti -{PENALTI_PETUNJUK} poin, hanya sekali per kasus")
+    print("   L: Berlangganan -> hanya di kasus HASH, tanpa penalti")
     print("4. Skor awal 100. Kategori risiko: >80 RENDAH | 51-80 SEDANG | <=50 TINGGI.")
     print("5. Hasil dicatat anonim di sprint_logic/log_pilihan.csv dan sprint_logic/hasil.csv.")
 
@@ -281,7 +286,7 @@ def jadikan_soal(sken: dict, file_info: dict, nomor: str) -> dict:
     }
 
 
-def tampilkan_bukti(file_info: dict) -> None:
+def tampilkan_bukti(file_info: dict) -> set:
     """Pilihan C (Periksa file): tampilkan metadata & hash file."""
     print(f"  Nama asli   : {file_info.get('realName', '-')}")
     print(f"  Magic bytes : {file_info.get('magicBytes', '-')}")
@@ -294,6 +299,7 @@ def tampilkan_bukti(file_info: dict) -> None:
         print("  SHA-256     : tidak ada hash resmi untuk dibandingkan")
     else:
         print("  SHA-256     :", "COCOK dengan hash resmi" if hash_file == hash_resmi else "TIDAK COCOK, file sudah diubah!")
+    return {"jenis", "checksum"}
 
 
 TANDA_TANGAN_FILE = [
@@ -465,19 +471,29 @@ def feedback_step(soal: dict, hasil: dict) -> None:
         print("Alasan : Gunakan opsi 'C: Periksa file' terlebih dahulu sebelum memutuskan menghapus.")
 
 
+def tutup_kasus(sken: dict, status_kasus: str) -> None:
+    """Tampilkan status dan penutup yang sesuai setelah satu kasus berakhir."""
+    penutup = "badEnding" if status_kasus == "jebakan_dibuka" else "goodEnding"
+    print(sken.get(penutup, ""))
+
+
 def feedback_akhir(
     pseudonim: str,
     skor: int,
     kategori: str,
     kelemahan: str,
     daftar_hasil: list,
+    ringkasan=None,
 ) -> None:
     """Menampilkan ringkasan akhir berisi Hasil, Alasan, dan Saran."""
+    ringkasan = ringkasan or {}
     print("\n=======================================")
     print(f"RINGKASAN SIMULASI — {pseudonim}")
     print("=======================================")
     print(f"Hasil     : Skor {skor}/100 | Risiko {kategori}")
     print(f"Kelemahan : {kelemahan}")
+    print(f"Petunjuk digunakan: {ringkasan.get('petunjuk', 0)}")
+    print(f"Aturan terlemah: {ringkasan.get('aturan_terlemah') or '-'}")
 
     if kelemahan == "-":
         print("Alasan    : Semua file berhasil diidentifikasi dengan tepat tanpa kesalahan.")
@@ -560,6 +576,12 @@ def mulai_simulasi() -> None:
 
     print(f"\nHai, {pseudonim} ({kode_peserta}), simulasi akan segera dimulai!")
     daftar_hasil = []
+    daftar_aturan_terlewat = []
+    ringkasan = {
+        "petunjuk": 0,
+        "aturan_terlemah": None,
+        "kasus": [],
+    }
 
     skenario_terpilih = pilih_3_skenario(daftar_soal)
 
@@ -568,26 +590,74 @@ def mulai_simulasi() -> None:
         print(sken["title"])
         print(f"Lokasi: {sken.get('path', '-')}")
         print(sken["story"])
+        print("Daftar file:")
+        for file_info in sken["files"]:
+            nama_file = file_info.get("shownName") or file_info.get("realName") or file_info["id"]
+            print(f"  - {nama_file}")
 
+        is_hash = sken["type"] == "HASH"
+        petunjuk_dipakai = False
+        status_kasus = "selesai"
+        ringkasan_kasus = {
+            "sken": sken,
+            "status": status_kasus,
+            "keputusan": {},
+            "diperiksa": {},
+        }
         for n, file_info in enumerate(sken["files"], start=1):
             soal = jadikan_soal(sken, file_info, f"{idx}.{n}")
+            soal["opsi"] = {
+                **OPSI_PILIHAN,
+                "P": f"Petunjuk (-{PENALTI_PETUNJUK} poin, sekali per kasus)",
+            }
+            if is_hash:
+                soal["opsi"]["L"] = "Berlangganan (tanpa penalti)"
+            dicek = set()
+            ringkasan_kasus["diperiksa"][file_info["id"]] = dicek
             while True:
                 huruf = minta_pilihan(soal)
                 if huruf == "C":
-                    tampilkan_bukti(file_info)
+                    dicek |= tampilkan_bukti(file_info)
                     continue
+                if huruf == "P":
+                    print(f"\nPetunjuk: {sken['hintText']}")
+                    if not petunjuk_dipakai:
+                        ringkasan["petunjuk"] += 1
+                        petunjuk_dipakai = True
+                    continue
+                if huruf == "L":
+                    status_kasus = "langganan"
+                    break
                 break
 
+            if huruf == "L":
+                ringkasan_kasus["status"] = status_kasus
+                break
+
+            ringkasan_kasus["keputusan"][file_info["id"]] = TERJEMAH_PILIHAN[huruf]
             hasil = periksa_jawaban(soal, TERJEMAH_PILIHAN[huruf])
             daftar_hasil.append(hasil)
+            daftar_aturan_terlewat.extend(aturan_terlewat(file_info, dicek))
             feedback_step(soal, hasil)
             catat_log_pilihan(kode_peserta, pseudonim, idx, soal, hasil["pilihan"], hasil)
 
-    skor = hitung_skor(daftar_hasil)
+            if hasil["status"] == "malware_dibuka":
+                status_kasus = "jebakan_dibuka"
+                break
+            if is_hash and huruf == "A" and not file_info["isMalware"]:
+                status_kasus = "selesai"
+                break
+
+        ringkasan_kasus["status"] = status_kasus
+        tutup_kasus(sken, status_kasus)
+        ringkasan["kasus"].append(ringkasan_kasus)
+
+    skor = hitung_skor(daftar_hasil, ringkasan["petunjuk"])
     kategori = kategori_risiko(skor)
     kelemahan = cari_kelemahan(daftar_hasil)
+    ringkasan["aturan_terlemah"] = aturan_terlemah(daftar_aturan_terlewat)
 
-    feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil)
+    feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil, ringkasan)
     catat_log_hasil(kode_peserta, pseudonim, skor, kategori, kelemahan)
 
 
