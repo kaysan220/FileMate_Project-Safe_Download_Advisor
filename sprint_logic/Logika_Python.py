@@ -14,7 +14,7 @@ from algoritma import (
     PENALTI_SALAH_HAPUS,
 )
 
-KATEGORI = ("SPOOFING", "HASH", "FATIGUE")
+KATEGORI = ("FATIGUE", "SPOOFING", "HASH")
 OPSI_PILIHAN = {"A": "Buka file", "B": "Hapus file", "C": "Periksa file"}
 TERJEMAH_PILIHAN = {"A": "aman", "B": "bahaya"}
 FOLDER_SPRINT = os.path.dirname(os.path.abspath(__file__))
@@ -26,7 +26,7 @@ def baca_skenario(nama_berkas: str) -> list:
     try:
         with open(nama_berkas, "r", encoding="utf-8") as berkas:
             data = json.load(berkas)
-    except (FileNotFoundError, PermissionError, OSError, json.JSONDecodeError) as error:
+    except (FileNotFoundError, PermissionError, OSError, json.JSONDecodeError, UnicodeDecodeError) as error:
         print(f"Gagal membaca file skenario '{nama_berkas}': {error}")
         return []
 
@@ -47,8 +47,14 @@ def baca_skenario(nama_berkas: str) -> list:
                 salinan.setdefault("type", kategori)
                 salinan["type"] = str(salinan.get("type") or "").strip().upper()
 
+                raw_files = salinan.get("files")
+                if raw_files is None:
+                    raw_files = []
+                elif not isinstance(raw_files, list):
+                    raw_files = []
+
                 files_terolah = []
-                for f_info in salinan.get("files", []):
+                for f_info in raw_files:
                     if isinstance(f_info, dict):
                         f_copy = dict(f_info)
                         real_name = f_copy.get("realName", "")
@@ -66,8 +72,8 @@ def validasi_soal(daftar: list) -> list:
     if not isinstance(daftar, list) or not daftar:
         return []
 
-    wajib_teks = ["id", "title", "story"]
-    wajib_file = ["realName", "magicBytes", "payloadStatus"]
+    wajib_teks = ["id", "title", "story", "hintText", "goodEnding", "badEnding"]
+    wajib_file = ["id", "realName", "realExt", "hash", "magicBytes", "payloadStatus"]
     soal_valid = []
 
     for idx, sken in enumerate(daftar, start=1):
@@ -75,35 +81,70 @@ def validasi_soal(daftar: list) -> list:
             print(f"Skenario ke-{idx} diabaikan: bukan dictionary.")
             continue
 
+        sken_id = sken.get("id")
+        label_id = sken_id.strip() if isinstance(sken_id, str) and sken_id.strip() else f"index-{idx}"
+
         if not all(isinstance(sken.get(k), str) and sken.get(k).strip() for k in wajib_teks):
-            print(f"Skenario ke-{idx} diabaikan: field id/title/story tidak lengkap.")
+            print(f"Skenario [{label_id}] diabaikan: field teks wajib tidak lengkap.")
             continue
 
         tipe_sken = str(sken.get("type") or "").strip().upper()
         if tipe_sken not in KATEGORI:
-            print(f"Skenario [{sken['id']}] diabaikan: type '{sken.get('type')}' tidak valid.")
+            print(f"Skenario [{label_id}] diabaikan: type '{sken.get('type')}' tidak valid.")
             continue
 
         files = sken.get("files")
         if not isinstance(files, list) or not files:
-            print(f"Skenario [{sken['id']}] diabaikan: 'files' kosong atau bukan list.")
+            print(f"Skenario [{label_id}] diabaikan: 'files' kosong, null, atau bukan list.")
             continue
 
         files_valid = []
+        seen_file_ids = set()
         file_lengkap = True
+
         for f_idx, f_info in enumerate(files, start=1):
             if not isinstance(f_info, dict):
-                print(f"Skenario [{sken['id']}] file ke-{f_idx} bukan dictionary.")
+                print(f"Skenario [{label_id}] diabaikan: file ke-{f_idx} bukan dictionary.")
                 file_lengkap = False
                 break
 
             if not all(isinstance(f_info.get(k), str) and f_info.get(k).strip() for k in wajib_file):
-                print(f"Skenario [{sken['id']}] file ke-{f_idx} kurang field realName/magicBytes/payloadStatus.")
+                print(f"Skenario [{label_id}] diabaikan: file ke-{f_idx} kurang field teks wajib.")
                 file_lengkap = False
                 break
 
+            file_id = f_info["id"].strip()
+            if file_id in seen_file_ids:
+                print(f"Skenario [{label_id}] diabaikan: id file kembar '{file_id}'.")
+                file_lengkap = False
+                break
+            seen_file_ids.add(file_id)
+
             if not isinstance(f_info.get("isMalware"), bool):
-                print(f"Skenario [{sken['id']}] file '{f_info['realName']}' harus memiliki boolean 'isMalware'.")
+                print(f"Skenario [{label_id}] diabaikan: file '{file_id}' harus memiliki boolean 'isMalware'.")
+                file_lengkap = False
+                break
+
+            if "expectedHash" in f_info and f_info.get("expectedHash") is not None:
+                if not isinstance(f_info.get("expectedHash"), str):
+                    print(f"Skenario [{label_id}] diabaikan: 'expectedHash' pada file '{file_id}' harus string atau null.")
+                    file_lengkap = False
+                    break
+
+            fakta = f_info.get("fakta")
+            if not isinstance(fakta, dict):
+                print(f"Skenario [{label_id}] diabaikan: 'fakta' pada file '{file_id}' harus dictionary.")
+                file_lengkap = False
+                break
+
+            wajib_fakta_teks = ["sumber", "sumberResmi", "jenisDiaku"]
+            if not all(isinstance(fakta.get(k), str) and fakta.get(k).strip() for k in wajib_fakta_teks):
+                print(f"Skenario [{label_id}] diabaikan: 'fakta' pada file '{file_id}' kurang field teks wajib.")
+                file_lengkap = False
+                break
+
+            if not isinstance(fakta.get("konteks"), list):
+                print(f"Skenario [{label_id}] diabaikan: 'fakta.konteks' pada file '{file_id}' harus list.")
                 file_lengkap = False
                 break
 
@@ -216,7 +257,11 @@ def pilih_3_skenario(daftar: list) -> list:
     for kategori in KATEGORI:
         kandidat = [sken for sken in daftar if sken.get("type") == kategori]
         if kandidat:
-            terpilih.append(random.choice(kandidat))
+            sken_dipilih = dict(random.choice(kandidat))
+            files_asli = sken_dipilih.get("files")
+            if isinstance(files_asli, list):
+                sken_dipilih["files"] = random.sample(files_asli, k=len(files_asli))
+            terpilih.append(sken_dipilih)
     return terpilih
 
 
@@ -226,6 +271,8 @@ def jadikan_soal(sken: dict, file_info: dict, nomor: str) -> dict:
     nama_tampil = file_info.get("shownName", file_info["realName"]).strip()
     return {
         "id": nomor,
+        "file_id": file_info["id"],
+        "file": file_info,
         "situasi": f"File: {nama_tampil} ({file_info.get('size', '-')})",
         "opsi": OPSI_PILIHAN,
         "jenis": sken["type"],
