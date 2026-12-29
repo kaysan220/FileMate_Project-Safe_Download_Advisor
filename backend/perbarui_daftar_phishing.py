@@ -24,7 +24,7 @@ FILE_OPENPHISH = "openphish.txt"
 FILE_WAKTU = "terakhir.json"
 
 TIMEOUT_DETIK = 15
-MAKS_UKURAN_UNDUHAN = 25 * 1024 * 1024  # 25 MB
+MAKS_UKURAN_UNDUHAN = 100 * 1024 * 1024  # 25 MB
 
 
 class _TanpaRedirectHandler(HTTPRedirectHandler):
