@@ -27,9 +27,9 @@ class TestMenuCekLink(unittest.TestCase):
         self.assertEqual(masukan.call_count, len(jawaban))
         return buf.getvalue()
 
-    def test_menu_4_membuka_cek_link_dan_menu_lain_ditolak(self):
-        keluaran = self.jalankan("5", "4", "", "0", fungsi=Logika_Python.main)
-        self.assertIn("4: Cek Link", keluaran)
+    def test_menu_2_membuka_cek_link_dan_menu_lain_ditolak(self):
+        keluaran = self.jalankan("5", "2", "", "0", fungsi=Logika_Python.main)
+        self.assertIn("2: Cek Link", keluaran)
         self.assertIn("Masukkan angka 0-4", keluaran)
         self.assertIn("--- CEK LINK ---", keluaran)
 
@@ -123,7 +123,7 @@ class TestMenuCekLink(unittest.TestCase):
 
     def test_panduan_menyebut_cek_link(self):
         keluaran = self.jalankan(fungsi=Logika_Python.tampilkan_panduan)
-        self.assertIn("Menu 4: Cek Link", keluaran)
+        self.assertIn("Menu 2: Cek Link", keluaran)
         self.assertIn("tidak dicatat", keluaran)
 
 

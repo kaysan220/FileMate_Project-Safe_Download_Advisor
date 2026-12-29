@@ -176,6 +176,31 @@ class TestFeedbackAkhir(unittest.TestCase):
 
 
 class TestPanduanDanPilihan(unittest.TestCase):
+    def test_pilihan_menu_memanggil_fungsi_yang_benar(self):
+        tujuan = {
+            "1": "cek_file",
+            "2": "cek_link",
+            "3": "mulai_simulasi",
+            "4": "tampilkan_panduan",
+        }
+        for angka, nama_benar in tujuan.items():
+            dipanggil = []
+            tiruan = {nama: (lambda nama=nama: dipanggil.append(nama)) for nama in tujuan.values()}
+            with self.subTest(menu=angka), patch.multiple(Logika_Python, **tiruan), \
+                    patch("builtins.input", side_effect=[angka, "0"]):
+                tangkap(Logika_Python.main)
+                self.assertEqual(dipanggil, [nama_benar])
+
+    def test_urutan_menu_dan_panduan(self):
+        with patch("builtins.input", side_effect=["0"]):
+            menu = tangkap(Logika_Python.pilih_menu)
+        self.assertIn(
+            "1: Cek File\n2: Cek Link\n3: Mulai Simulasi\n4: Tampilkan Panduan\n0: Keluar\n", menu
+        )
+        panduan = tangkap(Logika_Python.tampilkan_panduan)
+        judul = [baris for baris in panduan.splitlines() if baris.startswith("Menu ")]
+        self.assertEqual(judul, ["Menu 1: Cek File", "Menu 2: Cek Link", "Menu 3: Mulai Simulasi"])
+
     def test_panduan_memakai_angka_dari_konstanta(self):
         angka_palsu = {"PENALTI_MALWARE": 37, "PENALTI_SALAH_HAPUS": 13, "PENALTI_PETUNJUK": 11}
         with patch.multiple(Logika_Python, **angka_palsu):

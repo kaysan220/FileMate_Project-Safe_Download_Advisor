@@ -257,7 +257,12 @@ def tampilkan_panduan() -> None:
     print("  Tempel lokasi file di komputermu (boleh pakai tanda petik). FileMate menunjukkan")
     print("  kode file (SHA-256), jenis aslinya, dan tanda kalau namanya menyamar.")
     print("")
-    print("Menu 2: Mulai Simulasi")
+    print("Menu 2: Cek Link")
+    print("  Tempel link, lalu jawab apakah pengirimnya mendesak. FileMate menilai alamatnya saja:")
+    print("  kemiripan dengan merek, ciri teknis, dan desakan. Link tidak dibuka dan tidak dicatat.")
+    print("  Laporan phishing dan umur domain hanya dicek di versi web.")
+    print("")
+    print("Menu 3: Mulai Simulasi")
     print("  1. Isi kode peserta P01-P99, atau tekan Enter untuk kode otomatis. Nama tidak ditanyakan.")
     print("  2. Ada 3 kasus, selalu dengan urutan ini:")
     print("       FATIGUE  : email kantor yang mendesak")
@@ -277,20 +282,15 @@ def tampilkan_panduan() -> None:
     print("     50 ke bawah TINGGI. Makin rendah makin baik.")
     print("  6. Pilihanmu dicatat dengan kode peserta di folder sprint_logic/log/")
     print("     (log_pilihan.csv dan hasil.csv).")
-    print("")
-    print("Menu 4: Cek Link")
-    print("  Tempel link, lalu jawab apakah pengirimnya mendesak. FileMate menilai alamatnya saja:")
-    print("  kemiripan dengan merek, ciri teknis, dan desakan. Link tidak dibuka dan tidak dicatat.")
-    print("  Laporan phishing dan umur domain hanya dicek di versi web.")
 
 
 def pilih_menu() -> str:
     tampilkan_header()
     print("\n--- FILEMATE CLI ---")
     print("1: Cek File")
-    print("2: Mulai Simulasi")
-    print("3: Tampilkan Panduan")
-    print("4: Cek Link")
+    print("2: Cek Link")
+    print("3: Mulai Simulasi")
+    print("4: Tampilkan Panduan")
     print("0: Keluar")
     while True:
         pilih = input("Pilih menu (0-4): ").strip()
@@ -614,7 +614,7 @@ def baca_merek():
 
 
 def cek_link() -> None:
-    """Menu 4: menilai alamat link tanpa membukanya dan tanpa mencatatnya ke log."""
+    """Menu 2: menilai alamat link tanpa membukanya dan tanpa mencatatnya ke log."""
     print("\n--- CEK LINK ---")
     print("Tempel link yang mau dicek. Link tidak dibuka, yang dinilai hanya alamatnya.")
     print("Tekan Enter tanpa isi untuk kembali ke menu.")
@@ -1022,11 +1022,11 @@ def main() -> None:
             elif pilihan == "1":
                 cek_file()
             elif pilihan == "2":
-                mulai_simulasi()
-            elif pilihan == "3":
-                tampilkan_panduan()
-            elif pilihan == "4":
                 cek_link()
+            elif pilihan == "3":
+                mulai_simulasi()
+            elif pilihan == "4":
+                tampilkan_panduan()
     except (KeyboardInterrupt, EOFError):
         print("\nProgram dihentikan oleh pengguna. Terima kasih telah menggunakan FILEMATE CLI.")
 

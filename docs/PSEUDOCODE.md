@@ -1791,11 +1791,11 @@ PROSEDUR main()
         SELAIN JIKA pilihan = "1" MAKA
             cek_file()                             // SHA-256, magic bytes, jenis, MIME, izin file nyata
         SELAIN JIKA pilihan = "2" MAKA
-            mulai_simulasi()
-        SELAIN JIKA pilihan = "3" MAKA
-            tampilkan_panduan()
-        SELAIN JIKA pilihan = "4" MAKA
             cek_link()                             // menilai alamat link, tanpa internet
+        SELAIN JIKA pilihan = "3" MAKA
+            mulai_simulasi()
+        SELAIN JIKA pilihan = "4" MAKA
+            tampilkan_panduan()
         AKHIR JIKA
     AKHIR SELAMA
     // Ctrl+C atau EOF menghentikan program dengan pesan penutup, tanpa traceback
@@ -1803,6 +1803,7 @@ AKHIR PROSEDUR
 
 
 PROSEDUR tampilkan_panduan()
+    TAMPILKAN cara memakai Cek File, lalu Cek Link dan batasannya
     TAMPILKAN urutan kasus: FATIGUE, SPOOFING, HASH
     TAMPILKAN opsi A, B, C, P, L beserta potongannya:
         A -> -PENALTI_MALWARE kalau jebakan, dan kasus langsung berakhir
@@ -1811,7 +1812,6 @@ PROSEDUR tampilkan_panduan()
         P -> -PENALTI_PETUNJUK, dihitung sekali per kasus
         L -> hanya di kasus HASH, tanpa potongan, kasus langsung selesai
     TAMPILKAN SKOR_AWAL, batas kategori risiko, dan lokasi log "sprint_logic/log/"
-    TAMPILKAN cara memakai Cek Link dan batasannya
     // angka penalti dibaca dari konstanta algoritma.py, tidak ditulis manual
 AKHIR PROSEDUR
 ```
@@ -1940,7 +1940,7 @@ FUNGSI baca_merek() -> daftar atau KOSONG
 AKHIR FUNGSI
 
 
-PROSEDUR cek_link()                                // menu 4
+PROSEDUR cek_link()                                // menu 2
     SELAMA BENAR
         teks <- input link ; JIKA kosong MAKA KELUAR
         link <- rapikan_link(teks)                 // buang query, #, dan kredensial
