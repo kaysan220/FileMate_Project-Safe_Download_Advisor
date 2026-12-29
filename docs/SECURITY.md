@@ -2,7 +2,7 @@
 
 Dokumen ini merangkum kontrol keamanan FileMate untuk bahan sidang **Dasar Keamanan Siber (DKS)**.
 Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
-*(Diperbarui 22/12/2026 — mencakup analyzer scanner browser dan lookup reputasi hash-only.)*
+*(Diperbarui 29/12/2026.)*
 
 ---
 
@@ -42,10 +42,12 @@ Semua path di bawah relatif terhadap `backend/app/`.
 ### S-01 Kunci jawaban disimpan di server
 - **Ancaman:** Peserta membaca `isMalware` lewat DevTools/Network.
 - **Kontrol:** `scenario.versi_publik()` menghapus `isMalware`, `payloadStatus`, `hintText`,
-  `goodEnding`, `badEnding`, `lessonTitle`, `lessonBody`, `realLifeTip` sebelum dikirim.
-  Penilaian di `service.putuskan()` dan `service.selesaikan()`. Bukti X-Ray (status ancaman +
-  payload) hanya dikirim per file lewat `/inspect` setelah file itu diperiksa; `/inspect` dengan
-  `tool: hash` tidak mengirim status ancaman. Status "sudah diperiksa" dicatat server, bukan kata browser.
+  `goodEnding`, `badEnding`, `lessonTitle`, `lessonBody`, `realLifeTip` sebelum dikirim. Untuk kasus
+  `workspace` (ketiga kasus saat ini), bukti file seperti nama asli, jenis, magic bytes, dan hash juga
+  dibuang, begitu pula `fakta`, `filePenipu`, `fileAsli`, `kasusNyata`, dan `setelahKeputusan`.
+  Penilaian di `service.putuskan()` dan `service.selesaikan()`. Bukti hanya dikirim per file lewat
+  `/inspect`. Alat yang dipakai frontend (`properti`, `sumber`, `hash`) hanya mengirim fakta tanpa status
+  ancaman; alat lama `xray` masih mengirim status ancaman per file. Status "sudah diperiksa" dicatat server, bukan kata browser.
 - **Kode:** `simulation/scenario.py`, `simulation/service.py`
 - **Bukti uji:** `test_start_tidak_mengirim_kunci_jawaban`, `test_kunci_jawaban_tidak_ada_di_frontend`.
 
@@ -149,7 +151,7 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - `CLAMAV_TIMEOUT_DETIK` menjadi deadline total semua bagian dalam satu request pindai; bagian yang
   belum dipindai ketika deadline habis dihitung gagal, bukan bersih.
 - Maks 500 sesi aktif → `503`; TTL sesi 1 jam.
-- `limit` pada leaderboard (1–50) dan admin feedback (1–1000) dibatasi.
+- `limit` pada leaderboard (1–15) dan admin feedback (1–1000) dibatasi.
 - File dummy di atas 50 MB tidak di-hash (`MAX_FILE_SIZE_BYTES`).
 
 ### S-12 Penanganan error yang aman
@@ -157,19 +159,19 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
 - `debug=True` hanya jika `FLASK_DEBUG=1` (`backend/wsgi.py`).
 
 ### S-13 Rahasia & konfigurasi
-- `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, dan `VIRUSTOTAL_API_KEY` di `.env` (tidak di-commit; lihat `.env.example`).
-  Isi lewat `python backend/atur_password_admin.py`.
+- `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, `ADMIN_PATH`, `VIRUSTOTAL_API_KEY`, dan `URLHAUS_AUTH_KEY` di `.env` (tidak di-commit; lihat `.env.example`).
+  Password dan `SECRET_KEY` diisi lewat `python backend/atur_password_admin.py`.
 - Jika `SECRET_KEY` kosong, dibuat acak setiap start (sesi admin hilang saat restart — aman, tidak bocor).
 - IP asli di balik Nginx/Cloudflare: `PROXY_COUNT` + ProxyFix (`_pasang_proxy_fix()` di `__init__.py`);
   kosong saat di laptop.
 
 ### S-14 Privasi scanner beranda
-- `inspector.js` membaca file pengguna dan menghitung SHA-256 **di browser** (implementasi JavaScript yang dibaca per chunk).
+- `inspector.js` membaca file pengguna dan menghitung SHA-256 **di browser**: `crypto.subtle` sampai 200 MB, di atasnya per 1 MB.
 - Pemeriksaan dasar tidak mengirim byte file. Lookup reputasi file hanya berlangsung setelah pengguna
   memilih tombolnya dan hanya mengirim SHA-256; hash tersebut dapat diketahui VirusTotal. Pindai
   mendalam ClamAV hanya mengirim bagian berisiko setelah persetujuan eksplisit.
-- Hasil lokal, reputasi eksternal, dan keputusan risiko ditampilkan terpisah. Kegagalan lookup
-  tidak menghapus temuan lokal; kategori `safe` bukan bukti keamanan mutlak.
+- Hasil tiap tahap ditampilkan terpisah. Kegagalan lookup tidak menghapus temuan lokal, dan risiko
+  Rendah bukan bukti file pasti aman.
 - Analyzer membaca struktur/pola secara statis, tidak mengeksekusi executable, macro, atau script.
   Cakupan terbatas ditandai `partial`, `unsupported`, atau `unknown`; limit per format ada di
   [SCANNER.md](SCANNER.md).
@@ -177,11 +179,11 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
   RDAP; server tidak membuka host atau link dan tidak menyimpan host/path di log. Ada batas 10
   request/IP/60 detik serta maksimal 2 lookup umur bersamaan. Sandbox link dan Google Safe Browsing
   tidak dipakai di versi ini. YARA belum dipakai.
-- Hash browser dibatasi 2 GiB. Hash dihitung per chunk 1 MiB, sehingga memori tetap terbatas;
-  file yang lebih besar tidak di-hash dan tidak dapat di-lookup, dan analyzer lokal yang relevan tetap mematuhi limitnya.
+- Hash browser dibatasi 2 GB. Di atas 200 MB, hash dihitung per 1 MB supaya memori tetap terbatas;
+  file di atas 2 GB tidak di-hash dan tidak dapat di-lookup, dan analyzer lokal yang relevan tetap mematuhi limitnya.
 
 ### S-15 Isolasi data
-- Folder `data/` tidak pernah disajikan sebagai statis (hanya `/page`, `/tampilan`, `/image`).
+- Folder `data/` tidak pernah disajikan sebagai statis (hanya `/page` dan `/tampilan`; halaman admin punya rute sendiri di `ADMIN_PATH`).
 - File dummy hanya berisi header simulasi, bukan malware asli.
 
 ### S-16 Batas simpan skor & feedback per IP
@@ -199,7 +201,7 @@ Perlindungan XSS mengandalkan S-05 dan nanti Content-Security-Policy (K-07).
   menghabiskan kuota provider.
 - **Kontrol:** `VIRUSTOTAL_API_KEY` hanya dibaca di backend; rute menerima satu nilai SHA-256
   64-hex dan service hanya membuat GET ke host VirusTotal resmi dengan key di header `x-apikey`.
-  Redirect tidak diikuti,   respons/error tidak memuat key, file, atau body upstream. Timeout 5 detik,
+  Redirect tidak diikuti, respons/error tidak memuat key, file, atau body upstream. Timeout 5 detik,
   respons dibatasi 1 MiB, cache sukses/not-found 15 menit (maks. 1.000 hash), rate limit lokal
   4 request/IP/60 detik, serta batas cache miss global per proses 4/menit dan 100/24 jam.
   Cache hit tidak memakai jatah upstream. Provider 404 menghasilkan `not_found`/`unknown`;
@@ -268,7 +270,7 @@ Pengujian regresi dan known limitations dicatat di [TESTING.md](TESTING.md).
 | K-01 | **Tinggi** | Ditutup | PIN maintainer pernah ditulis langsung di `tampilan/js/admin.js` dan dicek di browser. | Sudah: `admin.js` memakai `/api/admin/*` (S-09) dan `main.js` (salinan lama berisi PIN) dihapus. PIN lama masih ada di riwayat git tetapi tidak berfungsi lagi. |
 | K-02 | **Tinggi** | Ditutup | `tampilan/js/scenario_data.js` (kini `team_data.js`) pernah memuat `SCENARIO_BANK` lengkap dengan kunci jawaban. | Sudah: `SCENARIO_BANK` dihapus dari browser; `game.js` memakai `/api/session/*` (S-01). |
 | K-03 | **Tinggi** | Ditutup | `/api/submit-score` & `/api/submit-feedback` pernah menerima skor dari browser. | Sudah: kedua endpoint dihapus; skor hanya lewat `/api/session/<sid>/save` (S-02). |
-| K-04 | Sedang | Ditutup | `payloadStatus` membocorkan jawaban. | Sekarang hanya dikirim lewat `/inspect` (X-Ray, per file) dan `/decide`. |
+| K-04 | Sedang | Ditutup | `payloadStatus` membocorkan jawaban. | Sekarang hanya dikirim lewat `/decide` dan `/inspect` dengan alat lama `xray` (per file), yang tidak dipakai frontend. |
 | K-05 | Sedang | Ditutup | Di balik Nginx, `remote_addr` selalu IP proxy. | Sudah: ProxyFix + `PROXY_COUNT` (`__init__.py`), langkah server ada di panduan Nginx tim (dibagikan langsung, tidak di repo). |
 | K-06 | Sedang | Ditutup | Leaderboard & feedback pernah disalin ke `localStorage`. | Sudah: frontend hanya memakai server; `api.js` membersihkan key lama. |
 | K-07 | Rendah | Terbuka | Belum ada Content-Security-Policy. | Tambahkan CSP setelah inline script/style dipindah ke file. |
@@ -285,13 +287,16 @@ Pengujian regresi dan known limitations dicatat di [TESTING.md](TESTING.md).
 - [ ] `VIRUSTOTAL_API_KEY` disimpan hanya di `.env` server (atau dibiarkan kosong); tidak ditaruh di frontend/log
 - [ ] `ADMIN_PASSWORD_HASH` diisi lewat `python backend/atur_password_admin.py` (min. 8 karakter) dan `.env` yang sama disalin ke setiap server
 - [ ] Password admin dibuat ulang di server (segera setelah server jalan, sebelum link disebar)
+- [ ] `ADMIN_PATH` diisi nilai acak 12–64 karakter dan tidak ditulis di dokumen, screenshot, atau issue
 - [ ] `COOKIE_SECURE=1` dan situs memakai HTTPS
 - [ ] `PROXY_COUNT` sesuai jumlah proxy tepercaya (lihat panduan Nginx tim)
 - [ ] `SUBMIT_BATAS_PER_IP` disesuaikan untuk sesi user testing (K-09)
 - [ ] `SERVE_STATIC=0` bila Nginx yang menyajikan frontend
 - [ ] `FLASK_DEBUG` tidak diset
-- [ ] Gunicorn bind ke `127.0.0.1`, 1 worker
+- [ ] Gunicorn 1 worker dan port-nya hanya bisa dijangkau Nginx, tidak terbuka ke internet
+- [ ] Layanan ClamAV juga tidak terbuka ke internet
+- [ ] Nginx mengizinkan body 21 MiB hanya untuk `/api/cek/pindai`
 - [ ] Nginx tidak mengarah ke folder `data/`, `backend/`, `tests/`, atau `.git/`
 - [ ] Permission: `data/dummy_files/` read-only; `filemate.db`, `admin_*.json`, `.env` hanya bisa dibaca/ditulis user service (`chmod 600`)
-- [ ] Service berjalan sebagai user non-root
+- [ ] Proses di dalam container berjalan sebagai user non-root
 - [x] K-01 s.d. K-03 sudah ditutup

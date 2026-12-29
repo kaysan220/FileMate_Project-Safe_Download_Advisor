@@ -41,6 +41,37 @@ memerlukan pembatas tambahan pada reverse proxy. Batas global berlaku hanya untu
 ada di cache; lookup cache tidak menghabiskan kuota provider. Nilai default 4/menit dan 100/hari
 adalah pagar lokal konservatif, dan dapat disesuaikan dengan kuota akun provider.
 
+## Halaman admin
+
+`ADMIN_PATH` menentukan alamat halaman admin, yaitu `/<ADMIN_PATH>/`. Isinya 12–64 karakter berupa
+huruf, angka, `-`, atau `_`. Kosong berarti halaman admin mati. Nilai yang tidak memenuhi aturan juga
+mematikan halaman, dan server menulis peringatan tanpa menampilkan nilainya. Jangan menulis nilai
+aslinya di dokumen, screenshot, atau issue.
+
+## ClamAV (opsional)
+
+Dipakai untuk pindai mendalam di Cek File, setelah pengguna setuju.
+
+| Environment variable | Fungsi | Default |
+|---|---|---:|
+| `CLAMAV_HOST` | Alamat layanan ClamAV; kosong mematikan pindai mendalam | kosong |
+| `CLAMAV_PORT` | Port layanan ClamAV | 3310 |
+| `CLAMAV_TIMEOUT_DETIK` | Batas waktu total untuk semua bagian dalam satu kali pindai | 60 detik |
+
+Reverse proxy di depan server perlu menerima body sampai 21 MiB khusus untuk `POST /api/cek/pindai`.
+Endpoint lain tetap dibatasi 16 KB.
+
+## Daftar phishing (opsional)
+
+Cek Link memakai salinan lokal daftar URLhaus dan OpenPhish di `data/feed/`. Perbarui secara berkala:
+
+```bash
+python backend/perbarui_daftar_phishing.py
+```
+
+`URLHAUS_AUTH_KEY` diisi Auth-Key dari akun abuse.ch untuk mengunduh daftar URLhaus. Simpan hanya di
+`.env` server. Tanpa daftar lokal, Cek Link tetap bisa memeriksa umur domain.
+
 ## Konfigurasi umum
 
 Variabel aplikasi lain seperti `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, `COOKIE_SECURE`,
@@ -49,4 +80,4 @@ Variabel aplikasi lain seperti `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, `COOKIE_SECU
 template [.env.example](../.env.example). Pengaturan password admin dilakukan melalui
 `python backend/atur_password_admin.py`; jangan menaruh password plaintext di `.env`.
 
-Untuk konfigurasi proxy produksi, lihat [NGINX_KEAMANAN_ADMIN.md](NGINX_KEAMANAN_ADMIN.md).
+Panduan konfigurasi proxy produksi dibagikan langsung ke anggota tim, tidak disimpan di repo.

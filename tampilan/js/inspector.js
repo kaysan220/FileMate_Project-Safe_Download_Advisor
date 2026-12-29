@@ -14,7 +14,9 @@ const SKOR_MAKS_LINK = 13;
 const BATAS_SEDANG = 2;
 const BATAS_TINGGI = 4;
 const BATAS_TAHAP3 = 20 * 1024 * 1024;
-const BATAS_SHA_BROWSER = 200 * 1024 * 1024;
+const BATAS_SHA_LANGSUNG = 200 * 1024 * 1024;
+const BATAS_SHA_BROWSER = 2 * 1024 * 1024 * 1024;
+const POTONGAN_SHA = 1024 * 1024;
 const BATAS_ENTRI_ZIP = 2000;
 const BATAS_BACA_PDF = 30 * 1024 * 1024;
 
@@ -914,7 +916,146 @@ function renderBuktiAnalyzer(analyzers) {
     return `<p>Status pemeriksaan tambahan: ${coverage}.</p><ul>${items}</ul>`;
 }
 
-async function hitungSha256(file) {
+// crypto.subtle butuh seluruh file di memori, jadi file besar dihitung per potongan.
+const INSPECTOR_SHA256_K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+]);
+
+function inspectorSha256Create() {
+    return {
+        h: new Uint32Array([
+            0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+        ]),
+        block: new Uint8Array(64),
+        blockLength: 0,
+        totalBytes: 0,
+        schedule: new Uint32Array(64)
+    };
+}
+
+function inspectorSha256Compress(state, bytes, offset) {
+    const rotr = (value, bits) => (value >>> bits) | (value << (32 - bits));
+    const w = state.schedule;
+    for (let i = 0; i < 16; i++) {
+        const j = offset + i * 4;
+        w[i] = (bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3];
+    }
+    for (let i = 16; i < 64; i++) {
+        const x = w[i - 15];
+        const y = w[i - 2];
+        const s0 = rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3);
+        const s1 = rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10);
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+
+    const h = state.h;
+    let a = h[0];
+    let b = h[1];
+    let c = h[2];
+    let d = h[3];
+    let e = h[4];
+    let f = h[5];
+    let g = h[6];
+    let hh = h[7];
+    for (let i = 0; i < 64; i++) {
+        const bigS1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (hh + bigS1 + ch + INSPECTOR_SHA256_K[i] + w[i]) >>> 0;
+        const bigS0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (bigS0 + maj) >>> 0;
+        hh = g;
+        g = f;
+        f = e;
+        e = (d + t1) >>> 0;
+        d = c;
+        c = b;
+        b = a;
+        a = (t1 + t2) >>> 0;
+    }
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
+    h[5] += f;
+    h[6] += g;
+    h[7] += hh;
+}
+
+function inspectorSha256Update(state, bytes) {
+    let offset = 0;
+    state.totalBytes += bytes.length;
+    if (state.blockLength > 0) {
+        const take = Math.min(64 - state.blockLength, bytes.length);
+        state.block.set(bytes.subarray(0, take), state.blockLength);
+        state.blockLength += take;
+        offset = take;
+        if (state.blockLength < 64) return;
+        inspectorSha256Compress(state, state.block, 0);
+        state.blockLength = 0;
+    }
+    for (; offset + 64 <= bytes.length; offset += 64) {
+        inspectorSha256Compress(state, bytes, offset);
+    }
+    if (offset < bytes.length) {
+        state.block.set(bytes.subarray(offset), 0);
+        state.blockLength = bytes.length - offset;
+    }
+}
+
+function inspectorSha256Finish(state) {
+    const block = state.block;
+    let length = state.blockLength;
+    block[length++] = 0x80;
+    if (length > 56) {
+        block.fill(0, length);
+        inspectorSha256Compress(state, block, 0);
+        length = 0;
+    }
+    block.fill(0, length);
+    const bitLengthHigh = Math.floor(state.totalBytes / 0x20000000);
+    const bitLengthLow = (state.totalBytes * 8) >>> 0;
+    for (let i = 0; i < 4; i++) {
+        block[56 + i] = bitLengthHigh >>> (24 - i * 8);
+        block[60 + i] = bitLengthLow >>> (24 - i * 8);
+    }
+    inspectorSha256Compress(state, block, 0);
+    return Array.from(state.h, word => word.toString(16).padStart(8, '0')).join('');
+}
+
+function metodeSha256(ukuran) {
+    if (ukuran <= BATAS_SHA_LANGSUNG) return 'langsung';
+    return ukuran <= BATAS_SHA_BROWSER ? 'bertahap' : 'ditolak';
+}
+
+async function hitungSha256Bertahap(file, { dibatalkan = () => false, progres = () => {} } = {}) {
+    const state = inspectorSha256Create();
+    let persen = -1;
+    for (let posisi = 0; posisi < file.size; posisi += POTONGAN_SHA) {
+        const akhir = Math.min(posisi + POTONGAN_SHA, file.size);
+        const isi = new Uint8Array(await file.slice(posisi, akhir).arrayBuffer());
+        if (dibatalkan()) return '';
+        if (isi.length !== akhir - posisi) throw new Error('File tidak terbaca utuh');
+        inspectorSha256Update(state, isi);
+        const baru = Math.floor(akhir / file.size * 100);
+        if (baru !== persen) progres(persen = baru);
+    }
+    return inspectorSha256Finish(state);
+}
+
+async function hitungSha256(file, opsi) {
+    const metode = metodeSha256(file.size);
+    if (metode === 'ditolak') throw new Error('File lebih dari 2 GB');
+    if (metode === 'bertahap') return hitungSha256Bertahap(file, opsi);
     const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
     return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
@@ -1050,12 +1191,14 @@ function isiBarisFile({ nama, ukuran, kode, bahaya, jenisAsli, sha, contoh }) {
     $('fileUkuran').textContent = ukuran;
     $('fileJenisAsli').textContent = jenisAsli;
     $('fileSha').textContent = sha;
+    $('fileSha').removeAttribute('title');
     $('fileContohTag').hidden = !contoh;
 }
 
 function bukaLangkahFile2() {
     const form = $('fileLangkah2');
     $('fileCatatanHasil').hidden = true;
+    $('fileLihatHasil').disabled = false;
     setLangkah('langkahFile', 2);
     aturTahap('tahapFile', [], 1);
     tampilkanBagian(BAGIAN_FILE, 'fileLangkah2');
@@ -1103,14 +1246,20 @@ async function handleLiveFile(file) {
         if (panel) panel.innerHTML = renderBuktiAnalyzer(analyzers);
     });
 
-    if (file.size > BATAS_SHA_BROWSER) {
+    if (metodeSha256(file.size) === 'ditolak') {
         c.janjiSha = Promise.resolve('');
-        $('fileSha').textContent = 'Terlalu besar untuk dihitung di browser';
+        $('fileSha').textContent = 'Nggak dihitung, file lebih dari 2 GB';
         return;
     }
-    c.janjiSha = hitungSha256(file).catch(() => '');
+    const dibatalkan = () => generasi !== generasiAnalisisFile;
+    c.shaBerjalan = true;
+    c.janjiSha = hitungSha256(file, {
+        dibatalkan,
+        progres: persen => { $('fileSha').textContent = `Menghitung... ${persen}%`; }
+    }).catch(() => '');
     const sha = await c.janjiSha;
-    if (generasi !== generasiAnalisisFile || cekFile !== c) return;
+    c.shaBerjalan = false;
+    if (dibatalkan() || cekFile !== c) return;
     c.sha = sha;
     $('fileSha').textContent = sha ? ringkasSha(sha) : 'Nggak bisa dihitung';
     $('fileSha').title = sha;
@@ -1125,7 +1274,6 @@ function pakaiContohFile(kunci) {
     $('fileKendala').hidden = true;
     cekFile = { file: null, contoh: kunci, analisis: d.analisis, sha: d.sha, ukuran: d.ukuran, temuanTambahan: d.temuanTambahan, janjiSha: Promise.resolve(d.sha) };
     isiBarisFile({ nama: d.nama, ukuran: formatUkuran(d.ukuran), kode: d.analisis.kode, bahaya: d.analisis.bahayaKode, jenisAsli: d.analisis.label, sha: ringkasSha(d.sha), contoh: true });
-    $('fileSha').removeAttribute('title');
     $('fileSalin').disabled = false;
     aturPilihan(form, 'dugaan', d.jawaban.dugaan);
     aturPilihan(form, 'asal', d.jawaban.asal);
@@ -1145,10 +1293,20 @@ function salinShaFile() {
 async function lihatHasilFile(e) {
     e.preventDefault();
     const c = cekFile;
-    if (!c) return;
+    const box = $('fileCatatanHasil');
+    const tombol = $('fileLihatHasil');
+    if (!c || tombol.disabled || box.dataset.proses) return;
+    const generasi = generasiAnalisisFile;
+    const usang = () => generasi !== generasiAnalisisFile || cekFile !== c;
     const form = $('fileLangkah2');
+    tombol.disabled = true;
+    if (c.shaBerjalan) {
+        box.innerHTML = '<p class="proses-catatan">Menunggu kode SHA-256 selesai dihitung. Hasilnya muncul otomatis.</p>';
+        box.hidden = false;
+        box.focus({ preventScroll: true });
+    }
     c.sha = await c.janjiSha;
-    if (cekFile !== c) return;
+    if (usang()) return;
     c.jawaban = {
         dugaan: nilaiPilihan(form, 'dugaan')[0] || '',
         asal: nilaiPilihan(form, 'asal')[0] || '',
@@ -1159,8 +1317,8 @@ async function lihatHasilFile(e) {
     c.pindai = null;
     c.kendala = '';
     hitungTahap1(c);
-    jalankanProses($('fileCatatanHasil'), 'file', () => {
-        const box = $('fileCatatanHasil');
+    jalankanProses(box, 'file', () => {
+        if (usang()) return;
         box.hidden = true;
         box.innerHTML = '';
         renderCekFile();
@@ -1202,7 +1360,7 @@ function renderPanelFile(c) {
     const kartuTahap2 = `
         <div class="kartu-lanjut">
             <h4>Tahap 2 · Cek reputasi</h4>
-            <p>${c.sha ? 'Kode SHA-256 dicocokkan dengan daftar malware yang sudah dikenal. Yang dikirim cuma kodenya, file tetap di perangkatmu.' : 'Butuh kode SHA-256, dan file ini terlalu besar untuk dihitung di browser.'}</p>
+            <p>${c.sha ? 'Kode SHA-256 dicocokkan dengan daftar malware yang sudah dikenal. Yang dikirim cuma kodenya, file tetap di perangkatmu.' : (c.ukuran > BATAS_SHA_BROWSER ? 'Butuh kode SHA-256, dan file di atas 2 GB nggak dihitung di browser. Hasil tahap 1 tetap berlaku.' : 'Butuh kode SHA-256, dan kode file ini gagal dihitung di browser.')}</p>
             <button type="button" class="btn btn-primary" data-aksi="reputasi"${c.sha ? '' : ' disabled'}>Cek reputasi</button>
         </div>`;
     const kartuTahap3 = bisaTahap3 ? `
