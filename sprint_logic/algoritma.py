@@ -1,9 +1,18 @@
+import ipaddress
+import re
+from urllib.parse import urlsplit
+
 SKOR_AWAL = 100
 PENALTI_MALWARE = 20
 PENALTI_SALAH_HAPUS = 5
 PENALTI_PETUNJUK = 5
 
 BOBOT_ATURAN = {"sumber": 2, "jenis": 4, "checksum": 4, "konteks": 1}
+BOBOT_LINK = {"mirip_merek": 4, "ciri_teknis": 2, "desakan": 1}
+PEMENDEK_LINK = [
+    "bit.ly", "s.id", "tinyurl.com", "t.co", "goo.gl",
+    "cutt.ly", "shorturl.at", "rb.gy", "is.gd", "ow.ly",
+]
 URUTAN_ATURAN = ("sumber", "jenis", "checksum", "konteks")
 BATAS_RISIKO_SEDANG = 2
 BATAS_RISIKO_TINGGI = 4
@@ -65,6 +74,200 @@ def kategori_risiko_file(skor_risiko):
     if skor_risiko >= BATAS_RISIKO_SEDANG:
         return "SEDANG"
     return "RENDAH"
+
+
+def rapikan_link(teks):
+    """Validasi URL lalu sisakan host dan path tanpa kredensial atau query."""
+    if not isinstance(teks, str) or not teks or any(kar.isspace() for kar in teks):
+        return None
+
+    skema = re.match(r"^([a-z][a-z0-9+.-]*)://", teks, re.IGNORECASE)
+    if skema and skema.group(1).lower() not in ("http", "https"):
+        return None
+
+    try:
+        url = urlsplit(teks if skema else "https://" + teks)
+        nama_host = url.hostname
+        url.port
+    except ValueError:
+        return None
+    if url.scheme.lower() not in ("http", "https") or not nama_host:
+        return None
+
+    if ":" in nama_host:
+        try:
+            ipaddress.IPv6Address(nama_host)
+        except ValueError:
+            return None
+        if "%" in nama_host:
+            return None
+        host = f"[{nama_host.lower()}]"
+    else:
+        try:
+            host = nama_host.encode("idna").decode("ascii").lower()
+        except UnicodeError:
+            return None
+        if any(kar in host for kar in "/?#@[]:\\") or any(ord(kar) < 33 or ord(kar) == 127 for kar in host):
+            return None
+
+    if host.endswith("."):
+        host = host[:-1]
+    if "." not in host and not host.startswith("["):
+        return None
+
+    path = "" if url.path in ("", "/") else url.path
+    return {
+        "host": host,
+        "path": path,
+        "tampil": host + path,
+        "https": url.scheme.lower() == "https",
+        "ada_at": bool(url.username or url.password),
+        "dibuang": bool(url.query or url.fragment),
+    }
+
+
+def jarak_edit(a, b):
+    """Hitung jumlah perubahan minimum untuk mengubah satu teks menjadi teks lain."""
+    jarak = [[i] + [0] * len(b) for i in range(len(a) + 1)]
+    for j in range(len(b) + 1):
+        jarak[0][j] = j
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            jarak[i][j] = min(
+                jarak[i - 1][j] + 1,
+                jarak[i][j - 1] + 1,
+                jarak[i - 1][j - 1] + (a[i - 1] != b[j - 1]),
+            )
+    return jarak[len(a)][len(b)]
+
+
+def domain_utama(host):
+    """Ambil domain utama menggunakan daftar akhiran yang dipakai versi web."""
+    label = host.split(".")
+    akhiran_tingkat_dua = ("co", "ac", "go", "or", "web", "my", "sch", "net", "com")
+    jumlah_label = (
+        3
+        if len(label) >= 3
+        and label[-2] in akhiran_tingkat_dua
+        and len(label[-1]) == 2
+        else 2
+    )
+    return ".".join(label[-jumlah_label:])
+
+
+def cek_mirip_merek(host, daftar_merek):
+    """Cari domain yang memakai atau menyerupai nama merek dalam daftar."""
+    utama = domain_utama(host)
+    merek_resmi = next((merek for merek in daftar_merek if utama == merek), None)
+    if merek_resmi:
+        return {"resmi": merek_resmi}
+
+    for merek in daftar_merek:
+        nama_merek = merek.split(".")[0]
+        nama_host = utama.split(".")[0]
+        if jarak_edit(nama_host, nama_merek) <= 2:
+            return {
+                "mirip": merek,
+                "alasan": f'Beda tipis dengan {merek} ("{nama_host}" vs "{nama_merek}").',
+            }
+        if nama_merek in nama_host:
+            return {
+                "mirip": merek,
+                "alasan": (
+                    f"Memakai nama {nama_merek} dengan tambahan kata, "
+                    f"padahal domain resminya {merek}."
+                ),
+            }
+        if nama_merek in host.split(".")[:-2]:
+            return {
+                "mirip": merek,
+                "alasan": f"Nama {nama_merek} cuma ada di depan alamat. Domain aslinya {utama}.",
+            }
+    return None
+
+
+def ciri_teknis_link(link):
+    """Kembalikan semua tanda teknis yang terdeteksi pada URL yang sudah dirapikan."""
+    host = link["host"]
+    ciri = []
+    if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", host) or host.startswith("["):
+        ciri.append("alamatnya berupa angka IP")
+    if link["ada_at"]:
+        ciri.append("ada tanda @ yang bisa menyamarkan tujuan")
+    if host in PEMENDEK_LINK:
+        ciri.append("memakai pemendek link, jadi tujuannya nggak kelihatan")
+    if len(host.split(".")) >= 5:
+        ciri.append("subdomainnya berlapis-lapis")
+    if not link["https"]:
+        ciri.append("bukan HTTPS")
+    if any(label.startswith("xn--") for label in host.split(".")):
+        ciri.append("memakai huruf non-Latin yang bisa menyerupai huruf biasa (punycode)")
+    return ciri
+
+
+def nilai_risiko_link(link, daftar_merek, ada_desakan):
+    """Nilai tiga tanda tahap pertama di web dengan bobot yang sama."""
+    if isinstance(link, str):
+        link = rapikan_link(link)
+    if link is None:
+        raise ValueError("link harus berupa URL valid atau hasil rapikan_link().")
+
+    mirip = None if daftar_merek is None else cek_mirip_merek(link["host"], daftar_merek)
+    ciri = ciri_teknis_link(link)
+    if isinstance(ada_desakan, bool):
+        desakan = ada_desakan
+    elif isinstance(ada_desakan, str):
+        desakan = bool(ada_desakan and ada_desakan != "Nggak ada")
+    elif ada_desakan is None:
+        desakan = False
+    else:
+        desakan = any(
+            str(tanda or "").strip() and tanda != "Nggak ada"
+            for tanda in ada_desakan
+        )
+
+    aturan = [
+        {
+            "nama": "Mirip merek",
+            "bobot": BOBOT_LINK["mirip_merek"],
+            "status": (
+                BELUM_TERBUKTI if daftar_merek is None
+                else COCOK if mirip and mirip.get("mirip")
+                else TIDAK_COCOK
+            ),
+            "alasan": (
+                "Daftar merek tidak tersedia, jadi kemiripan belum bisa dibuktikan."
+                if daftar_merek is None
+                else mirip["alasan"] if mirip and mirip.get("mirip")
+                else f"Ini domain resmi {mirip['resmi']}."
+                if mirip and mirip.get("resmi")
+                else "Nggak mirip merek di daftar FileMate."
+            ),
+        },
+        {
+            "nama": "Ciri teknis",
+            "bobot": BOBOT_LINK["ciri_teknis"],
+            "status": COCOK if ciri else TIDAK_COCOK,
+            "alasan": (
+                "; ".join(ciri) + "."
+                if ciri
+                else "Bukan alamat IP, tanpa tanda @, bukan pemendek link. HTTPS bukan tanda aman."
+            ),
+        },
+        {
+            "nama": "Desakan",
+            "bobot": BOBOT_LINK["desakan"],
+            "status": COCOK if desakan else TIDAK_COCOK,
+            "alasan": "Ada desakan dari pengirim." if desakan else "Nggak ada yang bikin kamu buru-buru.",
+        },
+    ]
+    skor = sum(aturan_link["bobot"] for aturan_link in aturan if aturan_link["status"] == COCOK)
+    return {
+        "skor": skor,
+        "skor_maks": sum(BOBOT_LINK.values()),
+        "kategori": kategori_risiko_file(skor),
+        "aturan": aturan,
+    }
 
 
 def _rapikan(teks):
