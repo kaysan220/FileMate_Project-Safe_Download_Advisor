@@ -99,7 +99,7 @@ Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, sal
 
 Pengaturan VirusTotal lainnya dan daftar phishing dijelaskan di [PANDUAN_KONFIGURASI.md](docs/PANDUAN_KONFIGURASI.md).
 
-Jangan pernah meng-commit file `.env`. Panduan pemasangan Nginx, keamanan admin, dan pengaturan password admin dibagikan langsung ke anggota tim, tidak disimpan di repo.
+Jangan pernah meng-commit file `.env`.
 
 ## Versi CLI (Alpro)
 
@@ -318,7 +318,7 @@ Tes Python memakai `unittest` bawaan serta database dan folder sementara, sehing
 
 - **Utilitas Linux belum terhubung ke frontend.** Endpoint `/api/inspect` dan `/api/hash` sudah tersedia di server.
 - **Sesi simulasi disimpan di memori.** Server harus berjalan dengan satu worker, dan sesi yang sedang dimainkan hilang saat server di-restart.
-- **Batas kiriman per IP.** Saat user testing di Wi-Fi yang sama, naikkan `SUBMIT_BATAS_PER_IP` agar skor tidak ditolak.
+- **Batas kiriman per IP.** Pengguna di jaringan yang sama berbagi satu batas simpan skor dan masukan. Batasnya bisa diatur lewat `SUBMIT_BATAS_PER_IP`.
 - **Belum ada Content-Security-Policy.**
 
 Daftar celah keamanan yang diketahui ada di [SECURITY.md](docs/SECURITY.md).
@@ -327,7 +327,7 @@ Daftar celah keamanan yang diketahui ada di [SECURITY.md](docs/SECURITY.md).
 
 | Dokumen | Isi |
 |---------|-----|
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Komponen, kegunaan setiap file, alur data, status pekerjaan, dan riwayat perubahan |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Komponen, kegunaan setiap file, alur data, keputusan desain, dan riwayat perubahan |
 | [API_CONTRACT.md](docs/API_CONTRACT.md) | Daftar endpoint beserta format request dan respons |
 | [DATA_SCHEMA.md](docs/DATA_SCHEMA.md) | Struktur skenario, tabel SQLite, dan ekspor CSV |
 | [SECURITY.md](docs/SECURITY.md) | Model ancaman, kontrol keamanan, dan celah yang diketahui |
@@ -338,9 +338,6 @@ Daftar celah keamanan yang diketahui ada di [SECURITY.md](docs/SECURITY.md).
 | [ATURAN-ACAK.md](docs/ATURAN-ACAK.md) | Bagian simulasi yang diacak dan yang tetap |
 | [SKENARIO-ANCAMAN.md](docs/SKENARIO-ANCAMAN.md) | Sumber dan alasan tiap kasus |
 | [FILEMATE-CHECK-V2.md](docs/FILEMATE-CHECK-V2.md) | Aturan penilaian FileMate Check |
-| [FORMAT-UJI-PENGGUNA.md](docs/FORMAT-UJI-PENGGUNA.md) | Format pencatatan uji pengguna |
-
-Panduan tim, daftar tugas tiap anggota, panduan Nginx, dan panduan password admin tidak disimpan di repo. Dokumen itu dibagikan langsung ke anggota yang membutuhkan.
 
 ## Tim
 

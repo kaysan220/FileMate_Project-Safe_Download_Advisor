@@ -40,7 +40,7 @@ karena frontend membacanya apa adanya.
 | 405  | Metode HTTP salah |
 | 409  | Data sudah dikunci / sudah dikirim / password admin sudah/belum dibuat |
 | 413  | Body terlalu besar |
-| 423  | Login admin dari IP ini diblokir (dibuka tim backend di server) |
+| 423  | Login admin dari IP ini diblokir (dibuka lewat `python backend/atur_password_admin.py --buka-kunci` di server) |
 | 429  | Terlalu banyak percobaan / kiriman |
 | 500  | Error server (traceback tersanitasi di log server; respons tetap generik) |
 | 503  | Server penuh (sesi/pemindai) / layanan pindai atau reputasi gagal / perintah Linux gagal / password admin belum diatur di server |

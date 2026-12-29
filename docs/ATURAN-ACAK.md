@@ -1,6 +1,6 @@
 # Aturan Acak Urutan Email dan Chat
 
-Dokumen ini menentukan urutan apa saja yang diacak setiap sesi simulasi. Kode ditulis di `pilih_skenario()`, file `backend/app/simulation/scenario.py`.
+Dokumen ini menjelaskan urutan apa saja yang diacak setiap sesi simulasi. Kodenya ada di `pilih_skenario()`, file `backend/app/simulation/scenario.py`.
 
 ## 1. Tujuan
 
@@ -12,7 +12,7 @@ Dokumen ini menentukan urutan apa saja yang diacak setiap sesi simulasi. Kode di
 | Bagian | Aturan |
 | --- | --- |
 | Urutan tempat | Dikunci: Kantor, Halte, Kamar |
-| `files[]` di semua kasus | Diacak (sudah berjalan) |
+| `files[]` di semua kasus | Diacak |
 | Email `e1`, `e2`, `e3`, `e4` di Kantor | Diacak |
 | Email `e0` di Kantor | Dikunci paling awal, karena email lama yang sudah dibaca |
 | Email `e5` di Kantor | Dikunci paling akhir, karena baru datang setelah 3 file diputuskan |
@@ -32,7 +32,7 @@ Jam mengikuti posisi, bukan mengikuti isi email. Setelah `e1` sampai `e4` diacak
 | 3 | 08.31 |
 | 4 | 08.40 |
 
-`e0` tetap `14 Okt` dan `e5` tetap `09.05`. Layar sudah menampilkan email terbaru di atas, jadi tampilan tidak perlu diubah.
+`e0` tetap `14 Okt` dan `e5` tetap `09.05`. Layar menampilkan email terbaru di atas.
 
 Contoh hasil acak:
 
@@ -67,13 +67,16 @@ UNTUK setiap skenario terpilih:
 
 Pengacakan dilakukan pada salinan data. Isi `data/skenario.json` tidak berubah.
 
-## 5. Yang harus lolos tes
+## 5. Yang dijamin oleh tes
+
+Semua poin ini diuji di `tests/test_scenario_randomization.py`:
 
 - Urutan tempat tetap Kantor, Halte, Kamar.
 - Jumlah dan `id` email, kontak, dan file sama seperti sebelum diacak.
-- `e0` paling awal dan `e5` paling akhir.
-- Jam email `e1` sampai `e4` urut dari 08.12 sampai 08.40.
+- `e0` paling awal dan `e5` paling akhir, dengan jam yang tidak berubah.
+- Jam email di antaranya urut dari 08.12 sampai 08.40.
 - `nomor_baru` paling atas, dan isi setiap percakapan tidak berubah.
-- Pesan desakan Bu Dewi tetap muncul setelah 1 file diputuskan.
-- Dari banyak sesi, urutan `e1` sampai `e4` tidak selalu sama.
-- Data jawaban tetap tidak ikut terkirim saat sesi dimulai.
+- Pesan desakan Bu Dewi tetap diatur muncul setelah 1 file diputuskan.
+- Dari 50 kali pengacakan, urutan `e1` sampai `e4` dan urutan kontak lain tidak selalu sama.
+- Isi `data/skenario.json` tidak berubah.
+- Data jawaban tidak ikut terkirim saat sesi dimulai.

@@ -12,7 +12,7 @@ Dokumen ini menjelaskan alur logika FileMate dalam bentuk pseudocode. Setiap bag
 4. [Menghitung skor dan kategori risiko](#4-menghitung-skor-dan-kategori-risiko)
 5. [Sensor nama dan sanitasi teks](#5-sensor-nama-dan-sanitasi-teks)
 6. [Menyimpan dan membaca leaderboard](#6-menyimpan-dan-membaca-leaderboard)
-7. [Menyimpan feedback responden](#7-menyimpan-feedback-responden)
+7. [Menyimpan feedback pengguna](#7-menyimpan-feedback-pengguna)
 8. [Statistik untuk halaman admin](#8-statistik-untuk-halaman-admin)
 9. [Simulasi di browser (game.js dan workspace)](#9-simulasi-di-browser-gamejs-dan-workspace)
 10. [Halaman hasil (result.js)](#10-halaman-hasil-resultjs)
@@ -489,7 +489,7 @@ def top_skor(limit=15) -> list:
 
 ---
 
-## 7. Menyimpan feedback responden
+## 7. Menyimpan feedback pengguna
 
 Sumber: [backend/app/feedback/repository.py](../backend/app/feedback/repository.py) `simpan_feedback()`, [backend/app/simulation/routes.py](../backend/app/simulation/routes.py) `feedback_sesi()`
 
@@ -1946,7 +1946,7 @@ Sumber: [backend/app/admin/auth.py](../backend/app/admin/auth.py) (logika), [bac
 
 Halaman admin hanya ada di `/<ADMIN_PATH>/`, bersama `admin.js` dan `admin.css`. `ADMIN_PATH` diatur di `.env`: 12 sampai 64 karakter berupa huruf, angka, `-`, atau `_`. Kalau kosong atau tidak valid, halaman admin mati.
 
-Browser hanya mengirim `SHA-256(password)`. Hash password admin disimpan di `.env` (`ADMIN_PASSWORD_HASH`) sebagai PBKDF2-SHA256 dari hash itu dengan salt acak, bukan password aslinya. Web hanya menyediakan form login. Membuat, mengganti, dan lupa password dilakukan tim backend di server dengan `python backend/atur_password_admin.py`.
+Browser hanya mengirim `SHA-256(password)`. Hash password admin disimpan di `.env` (`ADMIN_PASSWORD_HASH`) sebagai PBKDF2-SHA256 dari hash itu dengan salt acak, bukan password aslinya. Web hanya menyediakan form login. Membuat, mengganti, dan lupa password dilakukan di server dengan `python backend/atur_password_admin.py`.
 
 ```text
 def atur_password_admin():                        # skrip di server, bukan di web
