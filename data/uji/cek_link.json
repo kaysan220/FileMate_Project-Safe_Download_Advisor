@@ -142,5 +142,61 @@
       "skor": 1,
       "kategori": "RENDAH"
     }
+  },
+  {
+    "id": "tanda_at",
+    "keterangan": "Memakai tanda @ sehingga tujuan asli ada setelahnya",
+    "link": "https://mitraniaga.example@situs-lain.example/masuk",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 900
+    },
+    "harapan": {
+      "skor": 2,
+      "kategori": "SEDANG"
+    }
+  },
+  {
+    "id": "subdomain_berlapis",
+    "keterangan": "Subdomain berlapis untuk menyamarkan domain utama",
+    "link": "https://a.b.c.situs-lain.example/masuk",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 900
+    },
+    "harapan": {
+      "skor": 2,
+      "kategori": "SEDANG"
+    }
+  },
+  {
+    "id": "bukan_https",
+    "keterangan": "Masih memakai HTTP tanpa enkripsi HTTPS",
+    "link": "http://situs-lain.example/info",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 900
+    },
+    "harapan": {
+      "skor": 2,
+      "kategori": "SEDANG"
+    }
+  },
+  {
+    "id": "merek_di_subdomain",
+    "keterangan": "Nama merek ditaruh di subdomain milik domain lain",
+    "link": "https://mitraniaga.situs-lain.example/masuk",
+    "desakan": [],
+    "reputasi": {
+      "dilaporkan": false,
+      "umurHari": 900
+    },
+    "harapan": {
+      "skor": 4,
+      "kategori": "TINGGI"
+    }
   }
 ]
