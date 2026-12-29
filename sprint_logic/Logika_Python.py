@@ -345,19 +345,10 @@ def tampilkan_bukti(file_info: dict) -> set:
             print(f"  Alamat/kontak dikenal : {sumber_resmi}")
             dicek.add("sumber")
         elif pilih == "2":
-            if not bukti_sistem_dimuat:
-                bukti_sistem = baca_bukti_sistem(dummy_path) if dummy_path else None
-                bukti_sistem_dimuat = True
-
             print(f"  Nama asli             : {file_info.get('realName', '-')}")
             print(f"  Jenis file            : {file_info.get('jenis', '-')}")
             print(f"  Magic bytes           : {file_info.get('magicBytes', '-')}")
-            print(f"  Tipe (MIME) kasus     : {file_info.get('mime', '-')}")
-            if bukti_sistem:
-                print(f"  Pembacaan file dummy di komputer ini ({bukti_sistem['mesin']}):")
-                print(f"    MIME sistem         : {bukti_sistem['mime'] or 'Tidak tersedia'}")
-                print(f"    Izin sistem         : {bukti_sistem['izin']}")
-                print("    Catatan             : File dummy berisi data tiruan, jadi MIME sistem boleh berbeda dari data kasus.")
+            print(f"  Tipe (MIME)           : {file_info.get('mime', '-')}")
             dicek.add("jenis")
         elif pilih == "3":
             if not bukti_sistem_dimuat:
@@ -366,10 +357,10 @@ def tampilkan_bukti(file_info: dict) -> set:
 
             if bukti_sistem and bukti_sistem.get("sha256"):
                 kode_file = bukti_sistem["sha256"]
-                asal_hitung = f"file dummy ({bukti_sistem['mesin']})"
+                asal_hitung = f"isi file ({bukti_sistem['mesin']})"
             else:
                 kode_file = file_info.get("hash") or ""
-                asal_hitung = "data kasus (file dummy tidak terbaca)"
+                asal_hitung = "catatan FileMate (isi file tidak terbaca)"
 
             kode_resmi = file_info.get("expectedHash")
             print(f"  Kode file (SHA-256)   : {kode_file or '-'}")
@@ -570,6 +561,9 @@ def cek_file() -> None:
     print(f"  Mesin pembaca       : {bukti['mesin']}")
     print(f"  Magic bytes         : {hex_awal}")
     print(f"  Jenis asli          : {jenis}")
+    if bukti["mime"]:
+        print(f"  Tipe (MIME)         : {bukti['mime']}")
+    print(f"  Izin file           : {bukti['izin']}")
     print(f"  Ekstensi asli       : {ekstensi_nama or '(tanpa ekstensi)'}")
     if ekstensi_wajar:
         print(f"  Ekstensi sesuai isi : {', '.join(sorted(e for e in ekstensi_wajar if e))}")

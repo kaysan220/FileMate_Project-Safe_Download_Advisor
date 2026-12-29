@@ -88,6 +88,52 @@ class TestSprintBukti(unittest.TestCase):
                     f"payloadStatus bocor pada file {f_info.get('realName')}",
                 )
 
+    def test_pilihan_jenis_hanya_menampilkan_data_file(self):
+        for f_info in self.semua_file:
+            buf = io.StringIO()
+            with patch("builtins.input", side_effect=["2", "0"]), redirect_stdout(buf), \
+                    patch.object(Logika_Python, "baca_bukti_sistem") as baca:
+                hasil = Logika_Python.tampilkan_bukti(f_info)
+            keluaran = buf.getvalue()
+            with self.subTest(file=f_info["id"]):
+                self.assertEqual(hasil, {"jenis"})
+                baca.assert_not_called()
+                for teks in ("Nama asli", "Jenis file", "Magic bytes", "Tipe (MIME)  "):
+                    self.assertIn(teks, keluaran)
+                for teks in ("dummy", "mime sistem", "izin sistem", "catatan"):
+                    self.assertNotIn(teks, keluaran.lower())
+
+    def test_pilihan_kode_file_tanpa_kata_dummy_atau_data_kasus(self):
+        file_contoh = self.semua_file[0]
+        for f_info in (file_contoh, {**file_contoh, "dummyPath": None}):
+            buf = io.StringIO()
+            with patch("builtins.input", side_effect=["3", "0"]), redirect_stdout(buf):
+                Logika_Python.tampilkan_bukti(f_info)
+            keluaran = buf.getvalue()
+            with self.subTest(dummy_path=f_info["dummyPath"]):
+                self.assertIn(file_contoh["hash"], keluaran)
+                self.assertNotIn("dummy", keluaran.lower())
+                self.assertNotIn("data kasus", keluaran.lower())
+
+    def test_cek_file_menampilkan_izin_dan_mime_kalau_tersedia(self):
+        bukti = {"sha256": "a" * 64, "izin": "-rw-r--r--", "ukuran": 8, "mesin": "Perintah Linux"}
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path_uji = os.path.join(tmp_dir, "laporan.pdf")
+            with open(path_uji, "wb") as f:
+                f.write(b"%PDF-1.7")
+            for mime in ("application/pdf", None):
+                buf = io.StringIO()
+                with patch("builtins.input", side_effect=[path_uji]), redirect_stdout(buf), \
+                        patch.object(Logika_Python, "baca_bukti_sistem", return_value={**bukti, "mime": mime}):
+                    Logika_Python.cek_file()
+                keluaran = buf.getvalue()
+                with self.subTest(mime=mime):
+                    self.assertRegex(keluaran, r"Izin file +: -rw-r--r--")
+                    if mime:
+                        self.assertRegex(keluaran, r"Tipe \(MIME\) +: application/pdf")
+                    else:
+                        self.assertNotIn("MIME", keluaran)
+
     def test_f_deteksi_ekstensi_ganda_cek_file(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             kasus = [

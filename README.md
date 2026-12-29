@@ -104,7 +104,7 @@ Di Windows, pakai `python sprint_logic/Logika_Python.py`.
 
 | Menu | Kegunaan |
 |------|----------|
-| `1` Cek File | Menampilkan SHA-256, *magic bytes*, dan jenis asli sebuah file, serta tanda kalau namanya menyamar |
+| `1` Cek File | Menampilkan SHA-256, *magic bytes*, jenis asli, tipe MIME, dan izin sebuah file, serta tanda kalau namanya menyamar |
 | `2` Mulai Simulasi | Tiga kasus berurutan: `FATIGUE`, `SPOOFING`, lalu `HASH` |
 | `3` Tampilkan Panduan | Cara bermain, pilihan tombol, dan aturan skor |
 | `0` Keluar | Menutup program |
@@ -113,7 +113,7 @@ Simulasi tidak menanyakan nama. Peserta memakai kode `P01` sampai `P99`. Kalau d
 
 ### Contoh sesi
 
-Disalin dari program yang dijalankan di Windows. Bagian yang dipotong ditandai `...`. Di Linux, tulisan `(Python)` menjadi `(Perintah Linux)` dan baris MIME sistem terisi.
+Disalin dari program yang dijalankan di Windows. Bagian yang dipotong ditandai `...`. Di Linux, tulisan `(Python)` menjadi `(Perintah Linux)`.
 
 ```text
 --- FILEMATE CLI ---
@@ -165,11 +165,17 @@ Pilih pemeriksaan (0-3): 2
   Nama asli             : Undangan_Pernikahan_Rina_dan_Dimas.apk
   Jenis file            : Aplikasi Android
   Magic bytes           : 50 4B 03 04 (Arsip ZIP, dipakai juga oleh APK)
-  Tipe (MIME) kasus     : application/vnd.android.package-archive
-  Pembacaan file dummy di komputer ini (Python):
-    MIME sistem         : Tidak tersedia
-    Izin sistem         : -rw-rw-rw-
-    Catatan             : File dummy berisi data tiruan, jadi MIME sistem boleh berbeda dari data kasus.
+  Tipe (MIME)           : application/vnd.android.package-archive
+
+--- PILIH BUKTI YANG MAU DICEK ---
+1: Cek pengirim
+2: Cek jenis file
+3: Cek kode file (SHA-256)
+0: Kembali
+Pilih pemeriksaan (0-3): 3
+  Kode file (SHA-256)   : b78c71db4250c90820495242d4b38101616e74a1a802154afe6676236451c8be
+  Sumber perhitungan    : isi file (Python)
+  Kode resmi            : Tidak ada kode resmi untuk dibandingkan
 
 ...
 
@@ -213,12 +219,12 @@ Saran: Pertahankan ketelitianmu dan selalu periksa detail file sebelum mengambil
 
 | Perintah | Dipakai untuk |
 |----------|---------------|
-| `sha256sum` | Menghitung kode SHA-256 file |
-| `file -b --mime-type` | Membaca jenis file dari isinya |
-| `stat -c "%A %s"` | Membaca izin dan ukuran file |
+| `sha256sum` | Menghitung kode SHA-256 di Cek File dan di pemeriksaan kode file saat simulasi |
+| `file -b --mime-type` | Membaca tipe MIME dari isi file di Cek File |
+| `stat -c "%A %s"` | Membaca izin dan ukuran file di Cek File |
 | `chmod 600` | Membatasi berkas log supaya hanya bisa dibaca pemiliknya, lewat `os.chmod()`. Folder log memakai izin `700` |
 
-Kalau perintah `sha256sum`, `file`, atau `stat` tidak tersedia, program memakai Python sebagai cadangan. Pada mode cadangan, MIME sistem tidak ditampilkan.
+Kalau perintah `sha256sum`, `file`, atau `stat` tidak tersedia, program memakai Python sebagai cadangan. Pada mode cadangan, baris `Tipe (MIME)` di Cek File tidak ditampilkan.
 
 ### Lokasi log
 
