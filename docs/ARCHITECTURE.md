@@ -1,10 +1,7 @@
 # Arsitektur FileMate — Safe Download Advisor
 
-> Tim Satgas Salah Download — Kelompok 6 RKS Polibatam
->
-> Dokumen ini menggabungkan tiga dokumen lama: `Arsitektur_Filemate_v1.0.md` (kegunaan tiap file),
-> `Arsitektur_File_Folder.md` (rencana & progres), dan `docs/ARCHITECTURE.md` versi lama.
-> Isinya menggambarkan kode yang **benar-benar ada** per **29/12/2026**. Bagian 12 adalah catatan riwayat.
+Dokumen ini menjelaskan susunan kode FileMate, kegunaan tiap file, dan alur datanya, sesuai kode per
+**29/12/2026**. Bagian 11 adalah catatan riwayat.
 
 ## Daftar isi
 
@@ -18,10 +15,8 @@
 8. [Penyimpanan data](#8-penyimpanan-data)
 9. [Kontrol keamanan](#9-kontrol-keamanan)
 10. [Keputusan desain](#10-keputusan-desain)
-11. [Status pekerjaan](#11-status-pekerjaan)
-12. [Riwayat perubahan](#12-riwayat-perubahan)
-13. [Cara menjalankan](#13-cara-menjalankan)
-14. [Penanggung jawab (PIC)](#14-penanggung-jawab-pic)
+11. [Riwayat perubahan](#11-riwayat-perubahan)
+12. [Cara menjalankan](#12-cara-menjalankan)
 
 ---
 
@@ -63,7 +58,7 @@ Selain itu ada versi terminal untuk Alpro di `sprint_logic/`, yang memakai bank 
 | Penyimpanan | SQLite (`data/filemate.db`) + file JSON untuk penundaan login admin | `data/` |
 | Utilitas OS | `sha256sum`, `file --mime-type`, `ls -l`, `stat` (fallback Python di non-Linux) | `backend/app/simulation/linux_utils.py` |
 | Layanan luar (opsional) | VirusTotal, URLhaus, OpenPhish, RDAP, ClamAV | `virustotal/`, `cek_link/`, `pindai/` |
-| Server | Docker (Python 3.12), Gunicorn 1 worker, Nginx, Cloudflare | Panduan Nginx tim (dibagikan langsung, tidak di repo) |
+| Server | Docker (Python 3.12), Gunicorn 1 worker, Nginx, Cloudflare | `backend/wsgi.py` (titik masuk) |
 | Dependensi | `Flask>=3.1,<4.0`, `gunicorn>=22.0` (non-Windows) | `backend/requirements.txt` |
 
 ---
@@ -217,7 +212,7 @@ FileMate/
 | File | Kegunaan |
 |------|----------|
 | `responses.py` | `sukses()`, `gagal()`, `ambil_json()`: format JSON seragam. |
-| `sanitize.py` | `sensor_nama()` (Rohit → `R****T`, idempoten), `bersihkan_masukan()`, `sanitasi_teks_csv()` (saat ekspor, anti CSV injection), `ke_int()`. |
+| `sanitize.py` | `sensor_nama()` (Budi → `B****I`, idempoten), `bersihkan_masukan()`, `sanitasi_teks_csv()` (saat ekspor, anti CSV injection), `ke_int()`. |
 | `kiriman.py` | `cek_batas_kiriman()`: batas request per IP untuk skor, masukan, VirusTotal, cek link, dan pindai → `429`. |
 | `waktu.py` | Cap waktu WIB: `cap_waktu()`, `pisah_cap_waktu()`, `cap_waktu_nama_file()`. |
 
@@ -300,15 +295,14 @@ FileMate/
 | `docs/ARCHITECTURE.md` | Dokumen ini. |
 | `docs/API_CONTRACT.md` | Semua endpoint + contoh request/respons. |
 | `docs/DATA_SCHEMA.md` | Struktur `skenario.json`, tabel SQLite, state sesi, ekspor CSV. |
-| `docs/SECURITY.md` | Model ancaman, kontrol keamanan (bahan sidang DKS), celah yang diketahui. |
+| `docs/SECURITY.md` | Model ancaman, kontrol keamanan, celah yang diketahui. |
 | `docs/SCANNER.md` | Format file yang dibaca FileMate Check dan batasannya. |
-| `docs/TESTING.md` | Cara menjalankan tes, uji API manual, uji keamanan, checklist user testing. |
+| `docs/TESTING.md` | Cara menjalankan tes, uji API manual, uji keamanan, uji lintas lingkungan. |
 | `docs/PSEUDOCODE.md` | Alur logika program dalam bentuk pseudocode. |
 | `docs/PANDUAN_KONFIGURASI.md` | Pengaturan lewat `.env`. |
 | `docs/ATURAN-ACAK.md` | Bagian simulasi yang diacak dan yang tetap. |
 | `docs/SKENARIO-ANCAMAN.md` | Sumber dan alasan tiap kasus. |
 | `docs/FILEMATE-CHECK-V2.md` | Aturan penilaian FileMate Check. |
-| `docs/FORMAT-UJI-PENGGUNA.md` | Format pencatatan uji pengguna. |
 
 ---
 
@@ -401,7 +395,7 @@ Detail tiap endpoint: [API_CONTRACT.md](API_CONTRACT.md).
 | Tempat | Isi | Ditulis oleh |
 |--------|-----|--------------|
 | `data/filemate.db` → tabel `scores` | Papan peringkat (nomor peserta, nama tersensor, skor, durasi, kategori, aturan terlewat, jebakan dibuka, cap waktu) | `leaderboard/repository.py` |
-| `data/filemate.db` → tabel `feedback` | Masukan responden (inisial, skor, pesan, cap waktu) | `feedback/repository.py` |
+| `data/filemate.db` → tabel `feedback` | Masukan pengguna (inisial, skor, pesan, cap waktu) | `feedback/repository.py` |
 | `data/filemate.db` → tabel `log_kejadian` | Log anonim, 30 hari terakhir | `log_kejadian/__init__.py` |
 | `data/filemate.db` → tabel `pengaturan` | Penghitung peserta versi lama, tidak dipakai lagi | – |
 | Memori proses (`_sesi`, `_hasil`) | State sesi simulasi (TTL 1 jam, maks 500) | `simulation/service.py` — wajib **1 worker** |
@@ -438,7 +432,7 @@ CSV **tidak lagi dipakai sebagai penyimpanan**. CSV hanya dibuat saat admin meng
 | Clickjacking / MIME sniffing | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` | `__init__.py` |
 | DoS sederhana | Body maks 16 KB (pindai 21 MiB), maks 500 sesi aktif, file dummy maks 50 MB | `config.py`, `pindai/routes.py`, `linux_utils.py` |
 
-Penjelasan lengkap untuk sidang: [SECURITY.md](SECURITY.md).
+Penjelasan lengkap: [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -452,48 +446,12 @@ Penjelasan lengkap untuk sidang: [SECURITY.md](SECURITY.md).
 | Skor hanya dihitung server | Skor dari browser bisa dipalsukan | Game wajib dijalankan lewat server |
 | State sesi & batas kiriman di memori proses | Sederhana, tanpa Redis | Gunicorn **wajib 1 worker** (boleh banyak thread); hilang saat restart |
 | Logika admin terpisah dari rute (`auth.py` vs `routes.py`) | Logika keamanan bisa diuji tanpa HTTP | – |
-| Fallback Python untuk perintah Linux hanya di non-Linux | Tim mengembangkan di Windows; di Linux kegagalan harus jujur | Kolom `engine` menunjukkan mesin yang dipakai |
+| Fallback Python untuk perintah Linux hanya di non-Linux | Pengembangan bisa dilakukan di Windows; di Linux kegagalan harus jujur | Kolom `engine` menunjukkan mesin yang dipakai |
 | Format respons `{status, data}` / `{status, message}` | Penanganan error di frontend cukup di satu tempat | `/leaderboard` & `/dashboard-stats` tetap JSON langsung |
 
 ---
 
-## 11. Status pekerjaan
-
-Tanda: ✅ selesai, ⬜ belum. Saat menyelesaikan pekerjaan, ubah ⬜ menjadi ✅ dan tulis tanggalnya.
-
-| Pekerjaan | Status |
-|-----------|--------|
-| Frontend halaman, CSS, JS dipecah per fungsi | ✅ 14/10/2026 |
-| Dokumentasi `docs/` | ✅ 14/11/2026 |
-| Migrasi penilaian dari browser ke server (`game.js`, `result.js`, `leaderboard.js`, `admin.js`) | ✅ 16/11/2026 |
-| Keamanan login admin bertahap (password cadangan di `.env`, ProxyFix, penundaan per IP & global) | ✅ 18/11/2026 |
-| Sinkronisasi backend ↔ frontend + `tests/test_sinkron_frontend.py` | ✅ 21/11/2026 |
-| `README.md` | ✅ |
-| Cap waktu WIB di penyimpanan & ekspor CSV | ✅ 01/12/2026 |
-| Bank soal 10 skenario + 47 file dummy | ✅ 01/12/2026 |
-| **Penyatuan backend**: `app.py` + `core/` digabung ke `backend/`, penyimpanan CSV diganti SQLite | ✅ 01/12/2026 |
-| Tes Linux asli tanpa skip (bukti untuk dosen, dijalankan di server Linux) | ⬜ |
-| Hapus `tampilan/css/style.css` (CSS lama, tidak dimuat halaman mana pun) | ✅ 01/12/2026 |
-| Pakai `/api/inspect` & `/api/hash` di frontend | ⬜ |
-| Content-Security-Policy (SECURITY.md K-07) | ⬜ |
-| Menyimpan contoh berkas deploy (Docker, Nginx) di repo; sekarang hanya ada di panduan tim | ⬜ |
-| Tes login dari `.env`, blokir IP, kunci global sementara, skrip `atur_password_admin.py` | ✅ |
-| `CHANGELOG.md` | ⬜ |
-
-Rencana lama yang **sengaja tidak dipakai** (supaya tidak dikerjakan ulang):
-
-| Rencana awal | Keputusan |
-|--------------|-----------|
-| `frontend/pages/`, `frontend/assets/` | Tetap `page/`, `tampilan/`, `admin/` |
-| `database/schema.sql` | Skema ada di `backend/app/db.py` (`SKEMA`) |
-| `scripts/init_db.py`, `scripts/export_csv.py` | Tabel dibuat otomatis oleh `init_db()`; ekspor lewat halaman admin |
-| `scripts/buat_dummy.py` | Tetap di `data/buat_dummy.py`, di samping data yang dibuatnya |
-| `data/exports/hasil.csv`, `feedback_user.csv` | CSV dibuat saat diunduh, tidak disimpan di server |
-| `ADMIN_PIN` di `.env` | Diganti password admin (`ADMIN_PASSWORD_HASH` di `.env`) |
-
----
-
-## 12. Riwayat perubahan
+## 11. Riwayat perubahan
 
 Ringkasan saja; detail tiap langkah ada di riwayat git.
 
@@ -510,7 +468,7 @@ Ringkasan saja; detail tiap langkah ada di riwayat git.
 
 ---
 
-## 13. Cara menjalankan
+## 12. Cara menjalankan
 
 ```bash
 # Butuh Python 3.12 atau lebih baru
@@ -529,16 +487,3 @@ python data/buat_dummy.py                  # buat ulang file dummy + hash dari s
 python -m unittest discover -s tests -v    # semua tes Python
 node --test tests/*.test.js                # semua tes JavaScript
 ```
-
----
-
-## 14. Penanggung jawab (PIC)
-
-| Area | File utama | PIC |
-|------|-----------|-----|
-| Project leader, frontend, UI/UX, panduan | `page/`, `tampilan/`, `admin/` | Muhammad Fardan |
-| Skenario & data dummy | `data/skenario.json`, `data/buat_dummy.py`, `backend/app/simulation/scenario.py` | Rohit Al Bukhori |
-| Backend, scoring, sanitasi, API, auth admin | `backend/app/` (kecuali `linux_utils.py`) | Kaysan Nawfal |
-| Utilitas Linux, server, Docker, Nginx | `backend/app/simulation/linux_utils.py`, panduan Nginx tim | Muhamad Yazid Firdaus |
-
-Panduan tugas per anggota, daftar tugas, panduan Nginx, dan panduan password admin dibagikan langsung ke masing-masing anggota, tidak disimpan di repo.

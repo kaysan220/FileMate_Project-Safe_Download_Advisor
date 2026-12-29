@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan semua data yang dipakai FileMate *(diperbarui 29/12/2026)*:
 
-1. **`data/skenario.json`** — bank soal dan isi kasus (dibaca saja, dikelola tim).
+1. **`data/skenario.json`** — bank soal dan isi kasus (dibaca saja).
 2. **`data/teks_umum.json`** — teks umum UI, dikirim lewat `GET /api/simulation/texts`.
 3. **`data/filemate.db`** — database SQLite untuk skor, feedback, dan log kejadian.
 4. **State di memori** — sesi simulasi & batas kiriman per IP.

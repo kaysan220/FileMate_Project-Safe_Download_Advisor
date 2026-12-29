@@ -1,6 +1,6 @@
 # SECURITY — FileMate
 
-Dokumen ini merangkum kontrol keamanan FileMate untuk bahan sidang **Dasar Keamanan Siber (DKS)**.
+Dokumen ini merangkum kontrol keamanan FileMate.
 Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 *(Diperbarui 29/12/2026.)*
 
@@ -21,7 +21,7 @@ Setiap kontrol ditautkan ke ancaman yang dicegah dan lokasi kodenya.
 |--------|-----------|
 | Peserta iseng | Membuka DevTools, mengubah request, mengirim skor palsu |
 | Penyerang web | XSS, SQL Injection, Path Traversal, Command Injection, brute force password |
-| Pengguna Excel (tim) | Membuka CSV ekspor yang mungkin berisi formula jahat |
+| Pengguna Excel (admin) | Membuka CSV ekspor yang mungkin berisi formula jahat |
 
 ---
 
@@ -75,7 +75,7 @@ Semua path di bawah relatif terhadap `backend/app/`.
   1. Backend: `sensor_nama()` membuang karakter berbahaya; feedback disimpan apa adanya (hanya dipotong panjangnya) dan dibersihkan saat ekspor CSV.
   2. Frontend: `escapeHTML()` di `common.js` dipakai sebelum memasukkan data ke DOM.
   3. Header `X-Content-Type-Options: nosniff`.
-- **Catatan:** field HTML di `skenario.json` adalah konten tepercaya milik tim, bukan input pengguna.
+- **Catatan:** field HTML di `skenario.json` adalah konten tepercaya dari repo, bukan input pengguna.
 
 ### S-06 Anti CSV / Formula Injection
 - **Ancaman:** Feedback `=HYPERLINK("http://jahat")` tereksekusi saat CSV dibuka di Excel.
@@ -267,36 +267,14 @@ Pengujian regresi dan known limitations dicatat di [TESTING.md](TESTING.md).
 
 | ID | Tingkat | Status | Temuan | Rekomendasi |
 |----|---------|--------|--------|-------------|
-| K-01 | **Tinggi** | Ditutup | PIN maintainer pernah ditulis langsung di `tampilan/js/admin.js` dan dicek di browser. | Sudah: `admin.js` memakai `/api/admin/*` (S-09) dan `main.js` (salinan lama berisi PIN) dihapus. PIN lama masih ada di riwayat git tetapi tidak berfungsi lagi. |
+| K-01 | **Tinggi** | Ditutup | PIN maintainer pernah ditulis langsung di `tampilan/js/admin.js` dan dicek di browser. | Sudah: `admin.js` memakai `/api/admin/*` (S-09) dan `main.js` (salinan lama berisi PIN) dihapus. |
 | K-02 | **Tinggi** | Ditutup | `tampilan/js/scenario_data.js` (kini `team_data.js`) pernah memuat `SCENARIO_BANK` lengkap dengan kunci jawaban. | Sudah: `SCENARIO_BANK` dihapus dari browser; `game.js` memakai `/api/session/*` (S-01). |
 | K-03 | **Tinggi** | Ditutup | `/api/submit-score` & `/api/submit-feedback` pernah menerima skor dari browser. | Sudah: kedua endpoint dihapus; skor hanya lewat `/api/session/<sid>/save` (S-02). |
 | K-04 | Sedang | Ditutup | `payloadStatus` membocorkan jawaban. | Sekarang hanya dikirim lewat `/decide` dan `/inspect` dengan alat lama `xray` (per file), yang tidak dipakai frontend. |
-| K-05 | Sedang | Ditutup | Di balik Nginx, `remote_addr` selalu IP proxy. | Sudah: ProxyFix + `PROXY_COUNT` (`__init__.py`), langkah server ada di panduan Nginx tim (dibagikan langsung, tidak di repo). |
+| K-05 | Sedang | Ditutup | Di balik Nginx, `remote_addr` selalu IP proxy. | Sudah: ProxyFix + `PROXY_COUNT` (`__init__.py`). |
 | K-06 | Sedang | Ditutup | Leaderboard & feedback pernah disalin ke `localStorage`. | Sudah: frontend hanya memakai server; `api.js` membersihkan key lama. |
 | K-07 | Rendah | Terbuka | Belum ada Content-Security-Policy. | Tambahkan CSP setelah inline script/style dipindah ke file. |
 | K-08 | Rendah | Diterima | Sesi simulasi, rate limiter, dan cache VirusTotal disimpan di memori → hilang saat restart dan berbeda per worker. | Gunicorn `-w 1 --threads N`; rate limit tambahan di Nginx bila multi-worker. |
-| K-09 | Sedang | Terbuka | Saat user testing, semua laptop di Wi-Fi kampus keluar lewat **satu IP publik** → simpan skor ke-6 dst. dalam 10 menit ditolak `429`. | Naikkan `SUBMIT_BATAS_PER_IP` (mis. 60) selama sesi uji; Nginx `limit_req` tetap jadi lapis pertama. |
+| K-09 | Sedang | Terbuka | Batas simpan skor dan masukan dihitung per IP. Pengguna di jaringan yang sama bisa memakai satu IP publik, sehingga berbagi satu batas dan kiriman berikutnya ditolak `429` (bawaan 5 per 10 menit). | Batas bisa diatur lewat `SUBMIT_BATAS_PER_IP` dan `SUBMIT_JENDELA_DETIK`. |
 | K-10 | Rendah | Ditutup | Pernah ada dua implementasi utilitas Linux; versi `backend/` lebih lemah (nama dibersihkan, fallback diam-diam). | Sudah (01/12/2026): hanya satu implementasi, versi yang lengkap & teruji, di `simulation/linux_utils.py`. |
-| K-11 | Rendah | Ditutup | `data/admin_password.json`, `data/filemate.db`, `data/hasil.csv`, `data/feedback_user.csv` dan `__pycache__/` pernah terlacak git. | Sudah: dihapus dari git + `.gitignore`. Hash lama masih ada di riwayat git → ganti password admin. |
-
----
-
-## 5. Checklist Deploy Aman
-
-- [ ] `.env` berisi `SECRET_KEY` acak panjang (`python -c "import secrets;print(secrets.token_hex(32))"`)
-- [ ] `VIRUSTOTAL_API_KEY` disimpan hanya di `.env` server (atau dibiarkan kosong); tidak ditaruh di frontend/log
-- [ ] `ADMIN_PASSWORD_HASH` diisi lewat `python backend/atur_password_admin.py` (min. 8 karakter) dan `.env` yang sama disalin ke setiap server
-- [ ] Password admin dibuat ulang di server (segera setelah server jalan, sebelum link disebar)
-- [ ] `ADMIN_PATH` diisi nilai acak 12–64 karakter dan tidak ditulis di dokumen, screenshot, atau issue
-- [ ] `COOKIE_SECURE=1` dan situs memakai HTTPS
-- [ ] `PROXY_COUNT` sesuai jumlah proxy tepercaya (lihat panduan Nginx tim)
-- [ ] `SUBMIT_BATAS_PER_IP` disesuaikan untuk sesi user testing (K-09)
-- [ ] `SERVE_STATIC=0` bila Nginx yang menyajikan frontend
-- [ ] `FLASK_DEBUG` tidak diset
-- [ ] Gunicorn 1 worker dan port-nya hanya bisa dijangkau Nginx, tidak terbuka ke internet
-- [ ] Layanan ClamAV juga tidak terbuka ke internet
-- [ ] Nginx mengizinkan body 21 MiB hanya untuk `/api/cek/pindai`
-- [ ] Nginx tidak mengarah ke folder `data/`, `backend/`, `tests/`, atau `.git/`
-- [ ] Permission: `data/dummy_files/` read-only; `filemate.db`, `admin_*.json`, `.env` hanya bisa dibaca/ditulis user service (`chmod 600`)
-- [ ] Proses di dalam container berjalan sebagai user non-root
-- [x] K-01 s.d. K-03 sudah ditutup
+| K-11 | Rendah | Ditutup | `data/admin_password.json`, `data/filemate.db`, `data/hasil.csv`, `data/feedback_user.csv` dan `__pycache__/` pernah terlacak git. | Sudah: berkas itu dikeluarkan dari Git dan masuk `.gitignore`. Password admin sekarang diatur lewat `ADMIN_PASSWORD_HASH` di `.env`. |

@@ -1,7 +1,5 @@
 # FileMate Check v2: cara kerja 3 tahap
 
-Dec 24, 2026 · fd
-
 > **Status implementasi (2026-12-26):** pemeriksaan lokal tahap 1 tersedia di beranda.
 > `/api/cek/reputasi-file` memakai VirusTotal (ambang 5 deteksi) dan `/api/cek/pindai` tersedia
 > dengan ClamAV setelah pengguna menyetujui pengiriman bagian berisiko. YARA belum dipakai.
@@ -20,7 +18,7 @@ Tiap tahap mengirim data seperlunya. Isi file pribadi tidak pernah meninggalkan 
 | 2. Cek reputasi | Server FileMate sebagai perantara | Kode SHA-256 file, atau nama domain link | Pengguna klik dulu |
 | 3. Pindai mendalam | Server FileMate (ClamAV) | Hanya bagian berisiko (program, skrip, kode makro) | Opsional, setelah persetujuan |
 
-Versi ini menjawab kasus uji B04 di laporan pengujian v0.1.0-beta: scanner lama hanya membaca nama ekstensi, sehingga semua `.exe` dicap berbahaya. Prinsip proposal tetap berlaku: pemeriksaan dasar berjalan lokal di perangkat pengguna.
+Pemeriksaan membaca isi file, bukan hanya nama ekstensinya, sehingga file `.exe` tidak otomatis dianggap berbahaya. Pemeriksaan dasar berjalan lokal di perangkat pengguna.
 
 ## Tahap 1: pemeriksaan lokal di browser
 
@@ -141,7 +139,7 @@ Skor tahap 1 memakai bobot yang sama dengan simulasi: sumber 2, jenis 4, checksu
 Satu sampai empat deteksi malware dari VirusTotal tetap ditampilkan, tetapi belum memenuhi ambang
 dan tidak membuat `terdeteksi` bernilai `true`.
 
-## Privasi, keamanan server, dan kaitan dengan mata kuliah
+## Privasi dan keamanan server
 
 Prinsipnya minimisasi data: kirim sesedikit mungkin, hanya bagian yang berisiko, dan jangan simpan apa pun.
 
@@ -153,17 +151,11 @@ Aturan server untuk tahap 3:
 - Batas isi 20 MiB, maksimal 5 request per IP per 60 detik, dan 2 pindai bersamaan.
 - Semua lalu lintas lewat HTTPS. Database signature diperbarui berkala dengan `freshclam`.
 
-| Mata kuliah | Yang diterapkan |
-| --- | --- |
-| Dasar Keamanan Siber | Confidentiality (isi file tidak keluar), Integrity (SHA-256), defense in depth tiga tahap, privacy by design |
-| Algoritma dan Pemrograman | Rule matching risiko file dan link, aturan kapan naik tahap sebagai keputusan berbasis aturan, klasifikasi Rendah/Sedang/Tinggi |
-| Linux Fundamental | `file`, `sha256sum`, `clamd`, `freshclam`, user non-root, konfigurasi log Nginx |
-
 Pengujian pindai memakai server ClamAV tiruan dan data byte sementara di memori; tidak ada sampel malware yang disimpan di repository.
 
 ## Keterbatasan dan rencana pengembangan
 
-FileMate Check bukan pengganti antivirus. Batasnya perlu ditulis di laporan akhir:
+FileMate Check bukan pengganti antivirus. Batasannya:
 
 - Malware baru yang belum dikenal, di dalam file yang jenisnya benar, bisa lolos dari ketiga tahap. Hasil Rendah bukan jaminan aman.
 - Tahap 2 hanya mengenali ancaman yang sudah tercatat di basis data pihak ketiga.
@@ -173,23 +165,4 @@ FileMate Check bukan pengganti antivirus. Batasnya perlu ditulis di laporan akhi
   tidak berarti aman.
 
 Sandbox dinamis untuk file (misalnya CAPE) hanya rencana pengembangan dan tidak dipakai di versi ini.
-Cara ini lebih berat dan berisiko untuk proyek semester 1.
-
-## Acuan layar di Figma
-
-Semua layar ada di file Figma tim, halaman **Beranda & Scanner**. Tiap frame punya kartu kuning “Catatan v2” di bawahnya yang menjelaskan perilakunya. Alur cek file bisa dicoba dari titik mulai prototipe “FileMate Check 3 tahap (cek file)”.
-
-| Frame | Isi |
-| --- | --- |
-| C1 | Hasil tahap 1 dan tawaran tahap 2 serta tahap 3 |
-| C2 | Hasil cek reputasi (MalwareBazaar, VirusTotal, CIRCL) |
-| C3a | Persetujuan tahap 3: yang dikirim dan yang tetap di perangkat |
-| C3b | Proses pindai, diakhiri “Menghapus dari server” |
-| C3c | Hasil terdeteksi dari respons ClamAV |
-| C3d | Hasil tidak terdeteksi, dengan catatan “bukan berarti aman” |
-| L4 | Rancangan cek link tahap 2; sandbox link tidak diimplementasikan |
-| E1 | Pesan kendala: file terlalu besar, file tidak terbaca, layanan reputasi tidak tersedia |
-| A1 sampai A3 | Menu Satgas: masuk maintainer, rekap masukan, konfirmasi hapus |
-| D1 | Contoh tema gelap bagian atas Beranda |
-
-Catatan untuk D1: logo navbar perlu versi terang untuk latar gelap, karena logo yang sekarang masih memakai kotak latar putih.
+Cara ini lebih berat dan berisiko.

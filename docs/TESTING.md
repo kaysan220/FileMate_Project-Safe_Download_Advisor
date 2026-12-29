@@ -1,7 +1,7 @@
 # TESTING — FileMate
 
-Panduan pengujian FileMate: unit test otomatis, uji API manual, uji keamanan, dan
-checklist user testing. *(Diperbarui 29/12/2026.)*
+Panduan pengujian FileMate: unit test otomatis, uji API manual, uji keamanan,
+dan uji lintas lingkungan. *(Diperbarui 29/12/2026.)*
 
 ---
 
@@ -86,8 +86,6 @@ menghapus database di folder sementara karena berkasnya masih terbuka:
 - `test_admin_system`: `test_database_reports_size_counts_and_no_server_paths_or_secrets`
 - `test_clamav`: `test_log_tidak_memuat_data_file_dan_pindai_tidak_menaikkan_hitungan_reputasi`
 - `test_cek_link`: `test_link_logs_never_store_host_or_path_or_increment_file_check_count`
-
-Hasil uji sebelumnya ada di [bagian 7](#7-hasil-uji-terakhir).
 
 `test_sinkron_frontend.py` menguji request **persis seperti yang dikirim halaman web**, pengamanan admin,
 kontrak utilitas, scoring, sanitasi, cap waktu, serta kecocokan skenario dengan file dummy.
@@ -217,76 +215,10 @@ curl -s -b jar.txt -X POST $B/admin/clear/feedback -H "X-CSRF-Token: TOKEN"
 |------------|------------|-----------------------|
 | Windows (dev) | `/api/hash`, `/api/inspect` | Berhasil; `engine` berisi `fallback NON-Linux`, `mime_linux: null` |
 | Linux / server | Endpoint yang sama | `engine` = `Linux CLI (...)`; hash sama dengan `sha256sum` manual |
-| Linux / server | `python3 -m unittest -v tests.test_linux_utils` | 0 skipped (bukti untuk dosen) |
+| Linux / server | `python3 -m unittest -v tests.test_linux_utils` | 0 skipped |
 | Tanpa server | Buka `page/play.html` langsung dari file | Simulasi tidak bisa dimulai dan muncul pesan bahwa server harus dijalankan |
 | Tema | Gelap/terang di semua halaman | Teks terbaca, pilihan tersimpan |
 | Layar HP (360 px) | Semua halaman | Tidak ada scroll horizontal |
 | Browser | Chrome, Firefox, Edge | Fungsi utama berjalan |
-
----
-
-## 6. Checklist User Testing
-
-Lakukan dengan **minimal 5 responden** di luar tim. Catat kode responden (`P01`, `P02`, …) dari feedback.
-
-### 6.1 Persiapan
-- [ ] Server berjalan, data sudah di-reset (halaman admin → kosongkan data, atau `DB_PATH` khusus sesi uji)
-- [ ] `SUBMIT_BATAS_PER_IP` dinaikkan bila responden memakai Wi-Fi yang sama (SECURITY.md K-09)
-- [ ] Formulir observasi & stopwatch siap
-- [ ] Responden belum pernah melihat kunci jawaban
-
-### 6.2 Skenario tugas
-
-| No | Tugas untuk responden | Indikator berhasil |
-|----|-----------------------|--------------------|
-| 1 | Buka beranda dan temukan cara memulai simulasi | < 30 detik tanpa bantuan |
-| 2 | Pindai satu file milikmu di scanner beranda | Hasil scan terbaca dan dipahami |
-| 3 | Selesaikan 3 kasus simulasi | Semua kasus selesai |
-| 4 | Cek properti file dan bandingkan kode SHA-256 minimal sekali | Fitur ditemukan sendiri |
-| 5 | Baca halaman hasil: skor, kategori risiko, dan pelajaran | Bisa menjelaskan kesalahannya |
-| 6 | Kirim feedback | Feedback tersimpan |
-| 7 | Buka halaman panduan dan temukan materi ekstensi ganda | Materi ditemukan |
-
-### 6.3 Yang diamati
-- [ ] Waktu penyelesaian simulasi
-- [ ] Skor & kategori risiko
-- [ ] Jumlah hint yang dipakai
-- [ ] Titik di mana responden bingung / bertanya
-- [ ] Error atau tampilan rusak
-
-### 6.4 Pertanyaan pasca-uji (skala 1–5)
-1. Simulasi mudah dipahami.
-2. Saya sekarang bisa mengenali ekstensi ganda (`.pdf.exe`).
-3. Saya paham kegunaan pengecekan SHA-256.
-4. Hint dan pelajaran di halaman hasil membantu.
-5. Tampilan nyaman dilihat.
-6. Saya akan merekomendasikan FileMate ke teman.
-
-### 6.5 Rekap
-Unduh hasil dari halaman admin (CSV skor & masukan), lalu catat rata-rata skor, sebaran
-kategori risiko, dan 3 masukan utama di laporan.
-
----
-
-## 7. Hasil Uji Terakhir
-
-| Tanggal | Penguji | Lingkup | Hasil |
-|---------|---------|---------|-------|
-| 14/11/2026 | Kaysan | Smoke test semua endpoint via Flask test client (Windows) | Semua endpoint merespons sesuai kontrak; path traversal ditolak (`400`); keputusan ganda `409`; admin tanpa login `401`; endpoint tak dikenal `404` JSON |
-| 21/11/2026 | Kaysan | `python -m unittest tests.test_linux_utils tests.test_sinkron_frontend` (Windows, Python 3.10, Node 26) | **48 tes OK, 3 di-skip**. Kedua server (saat itu `app.py` & `backend/`) menjawab identik |
-| 01/12/2026 | Kaysan | `python -m unittest discover -s tests` setelah penyatuan backend (Windows, Python 3.10.6) | **63 tes OK, 8 di-skip** (tes Linux asli & symlink) |
-| 22/12/2026 | Kaysan | `node --test tests`; tes Python terarah; suite Python penuh (Windows) | JavaScript: **87/87 lulus**. Python terarah setelah perbaikan review: **15/15 lulus**. Suite penuh: **93 tes, 26 gagal, 15 error, 8 di-skip**; seluruh gagal/error berada di pemeriksaan `data/dummy_files` pada `test_sinkron_frontend.py` (placeholder OneDrive hilang/tidak terbaca dan CRLF/LF). Kegagalan fixture yang sama tercatat sebelum Tahap 9; tidak ada kegagalan scanner/VirusTotal pada suite penuh. |
-| 28/12/2026 | Fardan | `python -m unittest discover -s tests` dan CLI `sprint_logic` dimainkan 3 kali (Windows) | Suite Python: **285 tes, 4 error, 9 di-skip, 0 gagal**. Tiga error berupa `PermissionError` Windows saat membersihkan folder sementara (`test_admin_system`, `test_cek_link`, `test_clamav`). Satu error di `test_sprint_skor.test_tampilkan_bukti_menandai_aturan_jenis_dan_checksum`: tes memanggil submenu `tampilkan_bukti()` tanpa input sehingga `EOFError`; error ini juga ada di `HEAD`. `test_sprint_tampilan.py`: **14/14 lulus**. CLI: semua benar skor 95 (1 petunjuk), semua dibuka skor 40 TINGGI, langganan di HASH skor 100, versi Gratis lebih dulu di HASH skor 100 dengan "1 file tidak dipakai"; ending, teks langganan, dan risiko file tampil sesuai status. |
-| 29/12/2026 | Tes otomatis | Suite Python (dijalankan paralel per bagian) dan `node --test tests/*.test.js` (Windows, Python 3.14.0, Node.js 24.12.0) | JavaScript: **111/111 lulus**. Python: **316 tes, 304 lulus, 9 di-skip, 3 error, 0 gagal**. Ketiga error berupa `PermissionError` Windows yang sama seperti pada 28/12/2026. |
-
-### Catatan validasi 25/12/2026
-
-Pada 25/12/2026 di Windows: suite Python **120 lulus, 8 dilewati**; pemeriksaan sintaks
-JavaScript (`node --check`) lulus untuk seluruh berkas `.js`. Suite Node.js menjalankan 49 tes:
-**46 lulus dan 3 gagal**. Kegagalan yang tercatat berada di `inspector.test.js` dan integrasi
-`metadata_analyzer.test.js` (test harness meminta simbol yang tidak tersedia pada `inspector.js`),
-serta urutan pemuatan analyzer pada `pe_analyzer.test.js`. Kegagalan ini juga ada pada kondisi
-`HEAD` yang diperiksa, jadi belum terbukti disebabkan perubahan Tahap 1–4; suite JavaScript tetap
-belum hijau.
 
 Format yang didukung sebagian, batas pembacaan, dan arti `partial`/`unsupported` ada di [SCANNER.md](SCANNER.md).

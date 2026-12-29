@@ -79,5 +79,3 @@ Variabel aplikasi lain seperti `SECRET_KEY`, `ADMIN_PASSWORD_HASH`, `COOKIE_SECU
 `SERVE_STATIC` dijelaskan di tabel konfigurasi [README](../README.md#konfigurasi-opsional) dan
 template [.env.example](../.env.example). Pengaturan password admin dilakukan melalui
 `python backend/atur_password_admin.py`; jangan menaruh password plaintext di `.env`.
-
-Panduan konfigurasi proxy produksi dibagikan langsung ke anggota tim, tidak disimpan di repo.
