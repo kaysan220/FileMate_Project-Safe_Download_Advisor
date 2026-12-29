@@ -31,6 +31,10 @@ TERJEMAH_PILIHAN = {"A": "aman", "B": "bahaya"}
 FOLDER_SPRINT = os.path.dirname(os.path.abspath(__file__))
 ROOT_PROYEK = os.path.dirname(FOLDER_SPRINT)
 FOLDER_LOG = os.path.join(FOLDER_SPRINT, "log")
+LOG_PILIHAN = os.path.join(FOLDER_LOG, "log_pilihan.csv")
+LOG_HASIL = os.path.join(FOLDER_LOG, "hasil.csv")
+HEADER_PILIHAN = ["waktu", "kode", "step", "id_soal", "jenis", "nama_file", "pilihan", "status"]
+HEADER_HASIL = ["waktu", "kode", "skor", "kategori", "kelemahan"]
 EKSTENSI_DOKUMEN_MEDIA = {
     ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
     ".txt", ".csv", ".jpg", ".jpeg", ".png", ".gif", ".mp3", ".mp4", ".zip",
@@ -42,7 +46,7 @@ def baca_skenario(nama_berkas: str) -> list:
     try:
         with open(nama_berkas, "r", encoding="utf-8") as berkas:
             data = json.load(berkas)
-    except (FileNotFoundError, PermissionError, OSError, json.JSONDecodeError, UnicodeDecodeError) as error:
+    except (FileNotFoundError, PermissionError, OSError, json.JSONDecodeError, UnicodeDecodeError, RecursionError) as error:
         print(f"Gagal membaca file skenario '{nama_berkas}': {error}")
         return []
 
@@ -74,7 +78,7 @@ def baca_skenario(nama_berkas: str) -> list:
                     if isinstance(f_info, dict):
                         f_copy = dict(f_info)
                         real_name = f_copy.get("realName", "")
-                        if real_name:
+                        if isinstance(real_name, str) and real_name:
                             f_copy.setdefault("dummyPath", os.path.join(dummy_dir, real_name))
                         files_terolah.append(f_copy)
                 salinan["files"] = files_terolah
@@ -177,30 +181,31 @@ def validasi_soal(daftar: list) -> list:
     return soal_valid
 
 
-def minta_nama() -> str:
+def kode_terpakai(nama_file: str = LOG_HASIL) -> set:
+    """Mengambil semua kode peserta yang sudah tercatat di hasil.csv."""
+    try:
+        with open(nama_file, encoding="utf-8-sig", errors="replace", newline="") as f:
+            return {(baris.get("kode") or "").strip().upper() for baris in csv.DictReader(f)}
+    except (OSError, csv.Error):
+        return set()
+
+
+def buat_kode_peserta(nama_file: str = LOG_HASIL) -> str:
+    """Meminta kode P01-P99. Kalau kosong, memakai nomor terkecil yang belum tercatat."""
     while True:
-        nama = input("Masukkan nama Anda: ").strip()
-        if nama:
-            return nama
-        print("Nama tidak boleh kosong. Silakan coba lagi.")
-
-
-def buat_pseudonim(nama: str) -> str:
-    """Menyamarkan nama asli menjadi pseudonim anonim (misal: A***e atau P***a)."""
-    bersih = "".join(ch for ch in nama if ch.isalnum()) or "peserta"
-    if len(bersih) == 1:
-        return f"{bersih.upper()}***"
-    return f"{bersih[0].upper()}***{bersih[-1].lower()}"
-
-
-def buat_kode_peserta() -> str:
-    while True:
-        kode = input("Masukkan kode peserta (misal: P001) atau tekan Enter untuk otomatis: ").strip().upper()
-        if not kode:
-            return f"P{random.randint(1, 999):03d}"
-        if len(kode) >= 2 and kode[0] == "P" and kode[1:].isdigit():
+        kode = input("Masukkan kode peserta (P01-P99) atau tekan Enter untuk otomatis: ").strip().upper()
+        if re.fullmatch(r"P(0[1-9]|[1-9][0-9])", kode):
             return kode
-        print("Kode peserta tidak valid. Gunakan format 'P' diikuti angka (misal: P001) atau tekan Enter untuk otomatis.")
+        if kode:
+            print("Kode peserta tidak valid. Gunakan P01 sampai P99, atau tekan Enter untuk otomatis.")
+            continue
+
+        terpakai = kode_terpakai(nama_file)
+        for nomor in range(1, 100):
+            if f"P{nomor:02d}" not in terpakai:
+                return f"P{nomor:02d}"
+        print("Kode P01-P99 sudah terpakai semua. Pindahkan hasil.csv dari folder sprint_logic/log/")
+        print("untuk mulai dari P01 lagi, atau ketik sendiri kode yang mau dipakai ulang.")
 
 
 def minta_pilihan(soal: dict) -> str:
@@ -249,7 +254,7 @@ def tampilkan_panduan() -> None:
     print("  kode file (SHA-256), jenis aslinya, dan tanda kalau namanya menyamar.")
     print("")
     print("Menu 2: Mulai Simulasi")
-    print("  1. Isi nama dan kode peserta. Namamu disamarkan, misalnya K***n.")
+    print("  1. Isi kode peserta P01-P99, atau tekan Enter untuk kode otomatis. Nama tidak ditanyakan.")
     print("  2. Ada 3 kasus, selalu dengan urutan ini:")
     print("       FATIGUE  : email kantor yang mendesak")
     print("       SPOOFING : undangan lewat chat")
@@ -266,7 +271,7 @@ def tampilkan_panduan() -> None:
     print("  4. Di kasus HASH cukup satu aplikasi. Begitu satu pemasang dibuka, kasus selesai.")
     print(f"  5. Skor awal {SKOR_AWAL}. Kategori risiko kebiasaanmu: di atas 80 RENDAH, 51-80 SEDANG,")
     print("     50 ke bawah TINGGI. Makin rendah makin baik.")
-    print("  6. Pilihanmu dicatat tanpa nama asli di folder sprint_logic/log/")
+    print("  6. Pilihanmu dicatat dengan kode peserta di folder sprint_logic/log/")
     print("     (log_pilihan.csv dan hasil.csv).")
 
 
@@ -301,7 +306,7 @@ def pilih_3_skenario(daftar: list) -> list:
 def jadikan_soal(sken: dict, file_info: dict, nomor: str) -> dict:
     """Ubah 1 file dari skenario.json (format web) ke bentuk soal yang dipakai
     minta_pilihan() milik Fardan dan periksa_jawaban() milik Kaysan."""
-    nama_tampil = file_info.get("shownName", file_info["realName"]).strip()
+    nama_tampil = str(file_info.get("shownName") or file_info["realName"]).strip()
     return {
         "id": nomor,
         "file_id": file_info["id"],
@@ -674,7 +679,7 @@ def tutup_kasus(sken: dict, status_kasus: str) -> None:
 
 
 def feedback_akhir(
-    pseudonim: str,
+    kode: str,
     skor: int,
     kategori: str,
     kelemahan: str,
@@ -702,7 +707,7 @@ def feedback_akhir(
     }
 
     print("\n=======================================")
-    print(f"RINGKASAN SIMULASI — {pseudonim}")
+    print(f"RINGKASAN SIMULASI — {kode}")
     print("=======================================")
     print(f"Skor: {skor} dari {SKOR_AWAL}")
     print(f"Kategori risiko: {kategori}")
@@ -756,79 +761,80 @@ def feedback_akhir(
     print("=======================================\n")
 
 
+def cadangkan_log_lama(nama_file: str, header: list) -> None:
+    """Mengganti nama log yang header-nya berbeda supaya dua format tidak tercampur."""
+    if not os.path.exists(nama_file) or os.path.getsize(nama_file) == 0:
+        return
+    with open(nama_file, encoding="utf-8-sig", errors="replace") as f:
+        if f.readline().strip() == ",".join(header):
+            return
+
+    dasar, ekstensi = os.path.splitext(nama_file)
+    cadangan = f"{dasar}_lama{ekstensi}"
+    nomor = 2
+    while os.path.exists(cadangan):
+        cadangan = f"{dasar}_lama_{nomor}{ekstensi}"
+        nomor += 1
+    os.rename(nama_file, cadangan)
+    print(f"Log format lama disimpan sebagai {os.path.basename(cadangan)}.")
+
+
+def tulis_log(nama_file: str, header: list, baris: list) -> None:
+    folder = os.path.dirname(nama_file) or "."
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    if os.name == "posix":
+        os.chmod(folder, 0o700)
+
+    cadangkan_log_lama(nama_file, header)
+    file_baru = not os.path.exists(nama_file) or os.path.getsize(nama_file) == 0
+    with open(nama_file, mode="a", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        if file_baru:
+            writer.writerow(header)
+        writer.writerow(baris)
+
+    if os.name == "posix":
+        os.chmod(nama_file, 0o600)
+
+
 def catat_log_pilihan(
     kode: str,
-    pseudonim: str,
     nomor_step: int,
     soal: dict,
     pilihan: str,
     hasil: dict,
-    nama_file: str = os.path.join(FOLDER_LOG, "log_pilihan.csv"),
+    nama_file: str = LOG_PILIHAN,
 ) -> None:
     """Mencatat log detail setiap keputusan pengguna ke file CSV secara anonim."""
+    waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    baris = [
+        waktu,
+        kode,
+        nomor_step,
+        soal.get("id", "-"),
+        hasil["jenis"],
+        hasil["file"],
+        pilihan,
+        hasil["status"],
+    ]
     try:
-        folder = os.path.dirname(nama_file) or "."
-        os.makedirs(folder, mode=0o700, exist_ok=True)
-        if os.name == "posix":
-            os.chmod(folder, 0o700)
-
-        file_baru = not os.path.exists(nama_file)
-        waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        baris = [
-            waktu,
-            kode,
-            pseudonim,
-            nomor_step,
-            soal.get("id", "-"),
-            hasil["jenis"],
-            hasil["file"],
-            pilihan,
-            hasil["status"],
-        ]
-
-        with open(nama_file, mode="a", encoding="utf-8", newline="") as f:
-            writer = csv.writer(f)
-            if file_baru:
-                writer.writerow([
-                    "waktu", "kode", "pseudonim", "step",
-                    "id_soal", "jenis", "nama_file", "pilihan", "status",
-                ])
-            writer.writerow(baris)
-
-        if os.name == "posix":
-            os.chmod(nama_file, 0o600)
-    except (OSError, PermissionError) as error:
+        tulis_log(nama_file, HEADER_PILIHAN, baris)
+    except OSError as error:
         print(f"Peringatan: gagal mencatat log pilihan ({error}). Simulasi tetap dilanjutkan.")
 
 
 def catat_log_hasil(
     kode: str,
-    pseudonim: str,
     skor: int,
     kategori: str,
     kelemahan: str,
-    nama_file: str = os.path.join(FOLDER_LOG, "hasil.csv"),
+    nama_file: str = LOG_HASIL,
 ) -> None:
     """Mencatat rekap hasil akhir (1 baris per peserta) ke hasil.csv secara anonim."""
+    waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     try:
-        folder = os.path.dirname(nama_file) or "."
-        os.makedirs(folder, mode=0o700, exist_ok=True)
-        if os.name == "posix":
-            os.chmod(folder, 0o700)
-
-        file_baru = not os.path.exists(nama_file)
-        waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        baris = [waktu, kode, pseudonim, skor, kategori, kelemahan]
-
-        with open(nama_file, mode="a", encoding="utf-8", newline="") as f:
-            writer = csv.writer(f)
-            if file_baru:
-                writer.writerow(["waktu", "kode", "pseudonim", "skor", "kategori", "kelemahan"])
-            writer.writerow(baris)
-
-        if os.name == "posix":
-            os.chmod(nama_file, 0o600)
-    except (OSError, PermissionError) as error:
+        tulis_log(nama_file, HEADER_HASIL, [waktu, kode, skor, kategori, kelemahan])
+    except OSError as error:
         print(f"Peringatan: gagal mencatat log hasil ({error}). Simulasi tetap dilanjutkan.")
 
 
@@ -839,11 +845,9 @@ def mulai_simulasi() -> None:
         print("Skenario belum tersedia. Silakan hubungi admin.")
         return
 
-    nama = minta_nama()
-    pseudonim = buat_pseudonim(nama)
     kode_peserta = buat_kode_peserta()
 
-    print(f"\nHai, {pseudonim} ({kode_peserta}), simulasi akan segera dimulai!")
+    print(f"\nHai, {kode_peserta}, simulasi akan segera dimulai!")
     daftar_hasil = []
     daftar_aturan_terlewat = []
     ringkasan = {
@@ -873,8 +877,8 @@ def mulai_simulasi() -> None:
             "keputusan": {},
             "diperiksa": {},
         }
-        for n, file_info in enumerate(sken["files"], start=1):
-            soal = jadikan_soal(sken, file_info, f"{idx}.{n}")
+        for n, file_info in enumerate(sken["files"], start=1):  # (8) masih ada file?
+            soal = jadikan_soal(sken, file_info, f"{idx}.{n}")  # (1) tampilkan file
             soal["opsi"] = {
                 **OPSI_PILIHAN,
                 "P": f"Petunjuk (-{PENALTI_PETUNJUK} poin, sekali per kasus)",
@@ -884,8 +888,8 @@ def mulai_simulasi() -> None:
             dicek = set()
             ringkasan_kasus["diperiksa"][file_info["id"]] = dicek
             while True:
-                huruf = minta_pilihan(soal)
-                if huruf == "C":
+                huruf = minta_pilihan(soal)  # (2) pilihan pemain
+                if huruf == "C":  # (3) bukti atau petunjuk
                     dicek |= tampilkan_bukti(file_info)
                     continue
                 if huruf == "P":
@@ -894,7 +898,7 @@ def mulai_simulasi() -> None:
                         ringkasan["petunjuk"] += 1
                         petunjuk_dipakai = True
                     continue
-                if huruf == "L":
+                if huruf == "L":  # (4) langganan khusus HASH
                     status_kasus = "langganan"
                     break
                 break
@@ -904,21 +908,21 @@ def mulai_simulasi() -> None:
                 break
 
             ringkasan_kasus["keputusan"][file_info["id"]] = TERJEMAH_PILIHAN[huruf]
-            hasil = periksa_jawaban(soal, TERJEMAH_PILIHAN[huruf])
+            hasil = periksa_jawaban(soal, TERJEMAH_PILIHAN[huruf])  # (5) nilai keputusan, feedback, log
             daftar_hasil.append(hasil)
             daftar_aturan_terlewat.extend(aturan_terlewat(file_info, dicek))
             feedback_step(soal, hasil)
-            catat_log_pilihan(kode_peserta, pseudonim, idx, soal, hasil["pilihan"], hasil)
+            catat_log_pilihan(kode_peserta, idx, soal, hasil["pilihan"], hasil)
 
-            if hasil["status"] == "malware_dibuka":
+            if hasil["status"] == "malware_dibuka":  # (6) jebakan dibuka?
                 status_kasus = "jebakan_dibuka"
                 break
-            if is_hash and huruf == "A" and not file_info["isMalware"]:
+            if is_hash and huruf == "A" and not file_info["isMalware"]:  # (7) HASH dan file aman dibuka?
                 status_kasus = "selesai"
                 break
 
         ringkasan_kasus["status"] = status_kasus
-        tutup_kasus(sken, status_kasus)
+        tutup_kasus(sken, status_kasus)  # (9) tutup kasus
         ringkasan["kasus"].append(ringkasan_kasus)
 
     skor = hitung_skor(daftar_hasil, ringkasan["petunjuk"])
@@ -926,8 +930,8 @@ def mulai_simulasi() -> None:
     kelemahan = cari_kelemahan(daftar_hasil)
     ringkasan["aturan_terlemah"] = aturan_terlemah(daftar_aturan_terlewat)
 
-    feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil, ringkasan)
-    catat_log_hasil(kode_peserta, pseudonim, skor, kategori, kelemahan)
+    feedback_akhir(kode_peserta, skor, kategori, kelemahan, daftar_hasil, ringkasan)
+    catat_log_hasil(kode_peserta, skor, kategori, kelemahan)
 
 
 def main() -> None:

@@ -1,3 +1,4 @@
+import csv
 import io
 import os
 import stat
@@ -117,8 +118,8 @@ class TestSprintBukti(unittest.TestCase):
             soal_uji = {"id": "1.1"}
             hasil_uji = {"jenis": "HASH", "file": "contoh.exe", "status": "tepat"}
 
-            Logika_Python.catat_log_pilihan("P001", "A***i", 1, soal_uji, "B", hasil_uji, path_pilihan)
-            Logika_Python.catat_log_hasil("P001", "A***i", 100, "RENDAH", "-", path_hasil)
+            Logika_Python.catat_log_pilihan("P01", 1, soal_uji, "B", hasil_uji, path_pilihan)
+            Logika_Python.catat_log_hasil("P01", 100, "RENDAH", "-", path_hasil)
 
             izin_folder = stat.S_IMODE(os.stat(folder_log).st_mode)
             izin_pilihan = stat.S_IMODE(os.stat(path_pilihan).st_mode)
@@ -127,6 +128,107 @@ class TestSprintBukti(unittest.TestCase):
             self.assertEqual(izin_folder, 0o700)
             self.assertEqual(izin_pilihan, 0o600)
             self.assertEqual(izin_hasil, 0o600)
+
+
+
+class TestKodeDanLogAnonim(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = os.path.join(tmp.name, "log")
+        self.path_hasil = os.path.join(self.folder, "hasil.csv")
+        self.path_pilihan = os.path.join(self.folder, "log_pilihan.csv")
+
+    def minta_kode(self, *jawaban):
+        buf = io.StringIO()
+        with patch("builtins.input", side_effect=list(jawaban)) as masukan, redirect_stdout(buf):
+            kode = Logika_Python.buat_kode_peserta(self.path_hasil)
+        self.assertEqual(masukan.call_count, len(jawaban))
+        return kode, buf.getvalue()
+
+    def catat_hasil(self, kode):
+        Logika_Python.catat_log_hasil(kode, 100, "RENDAH", "-", self.path_hasil)
+
+    def catat_pilihan(self, kode):
+        hasil = {"jenis": "HASH", "file": "contoh.exe", "status": "tepat"}
+        Logika_Python.catat_log_pilihan(kode, 1, {"id": "1.1"}, "bahaya", hasil, self.path_pilihan)
+
+    def baca_csv(self, path):
+        with open(path, encoding="utf-8", newline="") as f:
+            return list(csv.reader(f))
+
+    def tulis(self, path, isi):
+        os.makedirs(self.folder, exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(isi)
+
+    def test_kode_tidak_valid_ditolak(self):
+        for salah in ("P00", "P1", "P100", "P001", "Kaysan", "07", "P0A", "P\u0661\u0662"):
+            with self.subTest(kode=salah):
+                kode, keluaran = self.minta_kode(salah, "P99")
+                self.assertEqual(kode, "P99")
+                self.assertIn("tidak valid", keluaran)
+
+    def test_kode_huruf_kecil_dijadikan_huruf_besar(self):
+        self.assertEqual(self.minta_kode("p07")[0], "P07")
+
+    def test_kode_otomatis_memakai_nomor_terkecil_yang_belum_ada(self):
+        self.assertEqual(self.minta_kode("")[0], "P01")
+        for kode in ("P01", "P02", "P04"):
+            self.catat_hasil(kode)
+        self.assertEqual(self.minta_kode("")[0], "P03")
+        self.catat_hasil("P03")
+        self.assertEqual(self.minta_kode("")[0], "P05")
+
+    def test_kode_habis_menampilkan_pesan_dan_tetap_bisa_diketik(self):
+        for nomor in range(1, 100):
+            self.catat_hasil(f"P{nomor:02d}")
+        kode, keluaran = self.minta_kode("", "P10")
+        self.assertIn("sudah terpakai semua", keluaran)
+        self.assertEqual(kode, "P10")
+
+    def test_log_tidak_punya_kolom_pseudonim(self):
+        self.catat_hasil("P01")
+        self.catat_pilihan("P01")
+        for path, header in (
+            (self.path_hasil, Logika_Python.HEADER_HASIL),
+            (self.path_pilihan, Logika_Python.HEADER_PILIHAN),
+        ):
+            baris = self.baca_csv(path)
+            self.assertEqual(baris[0], header)
+            self.assertNotIn("pseudonim", baris[0])
+            self.assertEqual(len(baris[1]), len(header))
+            self.assertEqual(baris[1][1], "P01")
+
+    def test_log_format_lama_dicadangkan_dan_tidak_tercampur(self):
+        kasus = (
+            (self.path_hasil, "hasil", self.catat_hasil, Logika_Python.HEADER_HASIL,
+             "waktu,kode,pseudonim,skor,kategori,kelemahan\r\nw,P091,K***n,70,SEDANG,HASH\r\n"),
+            (self.path_pilihan, "log_pilihan", self.catat_pilihan, Logika_Python.HEADER_PILIHAN,
+             "waktu,kode,pseudonim,step,id_soal,jenis,nama_file,pilihan,status\r\n"),
+        )
+        for path, dasar, catat, header, isi_lama in kasus:
+            with self.subTest(log=dasar):
+                for cadangan in (f"{dasar}_lama.csv", f"{dasar}_lama_2.csv"):
+                    self.tulis(path, isi_lama)
+                    with redirect_stdout(io.StringIO()):
+                        catat("P01")
+                        catat("P02")
+                    with open(os.path.join(self.folder, cadangan), encoding="utf-8", newline="") as f:
+                        self.assertEqual(f.read(), isi_lama)
+                    baris = self.baca_csv(path)
+                    self.assertEqual(baris[0], header)
+                    self.assertEqual([b[1] for b in baris[1:]], ["P01", "P02"])
+
+    def test_gagal_mencadangkan_tidak_mencampur_format(self):
+        isi_lama = "waktu,kode,pseudonim,skor,kategori,kelemahan\n"
+        self.tulis(self.path_hasil, isi_lama)
+        buf = io.StringIO()
+        with patch.object(Logika_Python.os, "rename", side_effect=PermissionError("dikunci")), redirect_stdout(buf):
+            self.catat_hasil("P01")
+        self.assertIn("gagal mencatat log hasil", buf.getvalue())
+        with open(self.path_hasil, encoding="utf-8") as f:
+            self.assertEqual(f.read(), isi_lama)
 
 
 if __name__ == "__main__":

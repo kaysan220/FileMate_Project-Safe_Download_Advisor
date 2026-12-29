@@ -86,7 +86,8 @@ class TestFeedbackAkhir(unittest.TestCase):
         cls.skenario = {s["type"]: s for s in muat_skenario()}
 
     def test_ringkasan_none(self):
-        keluaran = tangkap(Logika_Python.feedback_akhir, "P***r", 100, "RENDAH", "-", [], None)
+        keluaran = tangkap(Logika_Python.feedback_akhir, "P01", 100, "RENDAH", "-", [], None)
+        self.assertIn("RINGKASAN SIMULASI — P01", keluaran)
         self.assertIn("Skor: 100", keluaran)
         self.assertIn("Kategori risiko: RENDAH", keluaran)
         self.assertIn("Petunjuk digunakan: 0", keluaran)
@@ -95,7 +96,7 @@ class TestFeedbackAkhir(unittest.TestCase):
     def test_aturan_terlemah_none(self):
         hasil = [{"jenis": "FATIGUE", "file": "a.pdf", "pilihan": "aman", "status": "tepat"}]
         ringkasan = {"petunjuk": 0, "aturan_terlemah": None, "kasus": []}
-        keluaran = tangkap(Logika_Python.feedback_akhir, "P***r", 100, "RENDAH", "-", hasil, ringkasan)
+        keluaran = tangkap(Logika_Python.feedback_akhir, "P01", 100, "RENDAH", "-", hasil, ringkasan)
         self.assertIn("Aturan terlemah: -", keluaran)
         self.assertIn("Semua keputusanmu tepat", keluaran)
 
@@ -119,7 +120,7 @@ class TestFeedbackAkhir(unittest.TestCase):
             ],
         }
         keluaran = tangkap(
-            Logika_Python.feedback_akhir, "P***r", 75, "SEDANG", "SPOOFING", hasil, ringkasan
+            Logika_Python.feedback_akhir, "P01", 75, "SEDANG", "SPOOFING", hasil, ringkasan
         )
         self.assertIn("Petunjuk digunakan: 2", keluaran)
         self.assertIn("mencocokkan kode file", keluaran)
@@ -140,7 +141,7 @@ class TestFeedbackAkhir(unittest.TestCase):
             "aturan_terlemah": None,
             "kasus": [{"sken": spoofing, "status": "selesai", "keputusan": {aman["id"]: "aman"}}],
         }
-        keluaran = tangkap(Logika_Python.feedback_akhir, "P***r", 100, "RENDAH", "-", hasil, ringkasan)
+        keluaran = tangkap(Logika_Python.feedback_akhir, "P01", 100, "RENDAH", "-", hasil, ringkasan)
         self.assertNotIn("Semua keputusanmu tepat", keluaran)
         self.assertNotIn("berhasil diidentifikasi", keluaran)
         self.assertIn("1 file yang tidak kamu putuskan", keluaran)
@@ -154,7 +155,7 @@ class TestFeedbackAkhir(unittest.TestCase):
             "aturan_terlemah": None,
             "kasus": [{"sken": hash_, "status": "selesai", "keputusan": {aman["id"]: "aman"}}],
         }
-        keluaran = tangkap(Logika_Python.feedback_akhir, "P***r", 100, "RENDAH", "-", hasil, ringkasan)
+        keluaran = tangkap(Logika_Python.feedback_akhir, "P01", 100, "RENDAH", "-", hasil, ringkasan)
         self.assertIn("1. HASH: Selesai, 1 file tidak dipakai", keluaran)
         self.assertNotIn("tidak diputuskan", keluaran)
         self.assertNotIn("tidak kamu putuskan", keluaran)
@@ -169,7 +170,7 @@ class TestFeedbackAkhir(unittest.TestCase):
             "aturan_terlemah": None,
             "kasus": [{"sken": hash_, "status": "jebakan_dibuka", "keputusan": {jebakan["id"]: "aman"}}],
         }
-        keluaran = tangkap(Logika_Python.feedback_akhir, "P***r", 80, "SEDANG", "HASH", hasil, ringkasan)
+        keluaran = tangkap(Logika_Python.feedback_akhir, "P01", 80, "SEDANG", "HASH", hasil, ringkasan)
         self.assertIn("1. HASH: Berakhir karena jebakan terbuka, 1 file tidak diputuskan", keluaran)
         self.assertNotIn("tidak dipakai", keluaran)
 

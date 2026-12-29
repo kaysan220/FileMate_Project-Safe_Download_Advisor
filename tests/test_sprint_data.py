@@ -4,6 +4,9 @@ import random
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRINT_LOGIC_DIR = os.path.join(ROOT_DIR, "sprint_logic")
@@ -76,6 +79,38 @@ class TestSprintData(unittest.TestCase):
 
             hasil = Logika_Python.baca_skenario(path_rusak)
             self.assertEqual(hasil, [])
+
+    def test_skenario_rusak_tidak_menimbulkan_traceback(self):
+        def ubah_file(kunci, nilai):
+            data = json.loads(json.dumps(self.data_asli))
+            for daftar in data.values():
+                daftar[0]["files"][0][kunci] = nilai
+            return json.dumps(data)
+
+        isi_rusak = {
+            "kosong": "",
+            "terpotong": '{"HASH": [{"id": ',
+            "bukan_object": "[1, 2, 3]",
+            "bersarang_dalam": "[" * 200000,
+            "isi_kategori_salah": '{"HASH": null, "FATIGUE": [null, 1], "SPOOFING": {}}',
+            "nama_file_angka": ubah_file("realName", 123),
+        }
+        for nama, isi in isi_rusak.items():
+            with self.subTest(kasus=nama), tempfile.TemporaryDirectory() as root:
+                os.makedirs(os.path.join(root, "data"))
+                with open(os.path.join(root, "data", "skenario.json"), "w", encoding="utf-8") as f:
+                    f.write(isi)
+                buf = StringIO()
+                with patch.object(Logika_Python, "ROOT_PROYEK", root), redirect_stdout(buf):
+                    Logika_Python.mulai_simulasi()
+                self.assertIn("Skenario belum tersedia", buf.getvalue())
+
+    def test_shown_name_null_memakai_nama_asli(self):
+        sken = json.loads(json.dumps(self.data_asli["HASH"][0]))
+        sken["type"] = "HASH"
+        sken["files"][0]["shownName"] = None
+        soal = Logika_Python.jadikan_soal(sken, sken["files"][0], "1.1")
+        self.assertIn(sken["files"][0]["realName"], soal["situasi"])
 
     def test_pengacakan_tidak_mengubah_data_asli(self):
         daftar = Logika_Python.validasi_soal(Logika_Python.baca_skenario(self.path_skenario_asli))
