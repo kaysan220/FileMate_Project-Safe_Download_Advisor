@@ -20,3 +20,10 @@ __pycache__/
 # Feed daftar phishing lokal (diunduh berkala).
 data/feed/
 sprint_logic/log/
+# Dokumen internal, disimpan di luar repo.
+docs/PANDUAN_TIM.md
+docs/NGINX_KEAMANAN_ADMIN.md
+docs/PANDUAN_PASSWORD_ADMIN.md
+docs/RANGKUMAN-PERUBAHAN.md
+docs/uji-pengguna/ringkasan.csv
+sementara/cache.md

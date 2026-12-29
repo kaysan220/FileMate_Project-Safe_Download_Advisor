@@ -31,6 +31,7 @@ function createElement() {
     return {
         listeners,
         attributes: Object.create(null),
+        dataset: {},
         children: [],
         className: '',
         hidden: false,
@@ -122,6 +123,10 @@ globalThis.__testApi = {
     findings: temuanTahap1,
     nameFacts: cekNama,
     hash: hitungSha256,
+    hashChunked: hitungSha256Bertahap,
+    hashMethod: metodeSha256,
+    submitFile: lihatHasilFile,
+    resetFile: ulangCekFile,
     handleFile: handleLiveFile,
     setHandleFile: handler => { handleLiveFile = handler; },
     currentFile: () => cekFile,
@@ -609,16 +614,146 @@ test('validates manual SHA-256 input before comparing it with the scanned hash',
     assert.equal(score('b'.repeat(64)).tanda.find(item => item.id === 'checksum').status, 'bahaya');
 });
 
-test('computes SHA-256 across chunk and padding boundaries', async () => {
+test('computes direct and chunked SHA-256 across chunk and padding boundaries', async () => {
     const context = createContext();
-    const sizes = [0, 1, 55, 56, 63, 64, 65, 1024 * 1024 + 7];
+    const sizes = [0, 1, 55, 56, 63, 64, 65, 1024 * 1024 + 1, 1024 * 1024 + 7];
 
     for (const size of sizes) {
         const bytes = Buffer.alloc(size);
         for (let index = 0; index < size; index++) bytes[index] = (index * 31 + 7) & 0xff;
-        const result = await context.__testApi.hash(makeFile('sample.bin', bytes));
-        assert.equal(result, createHash('sha256').update(bytes).digest('hex'), `size ${size}`);
+        const expected = createHash('sha256').update(bytes).digest('hex');
+        assert.equal(await context.__testApi.hash(makeFile('sample.bin', bytes)), expected, `direct ${size}`);
+        assert.equal(await context.__testApi.hashChunked(makeFile('sample.bin', bytes)), expected, `chunked ${size}`);
     }
+});
+
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
+
+// Ukurannya pura-pura besar; potongan baru diberikan saat tes memanggil release().
+function makeLargeFile(name, size) {
+    const waiting = [];
+    const requested = [];
+    return {
+        name,
+        size,
+        requested,
+        waiting,
+        release() { waiting.shift()(); },
+        slice(start = 0, end = size) {
+            if (end - start < MB) return new Blob([Buffer.alloc(end - start)]);
+            requested.push([start, end]);
+            return {
+                arrayBuffer: () => new Promise(resolve => {
+                    waiting.push(() => resolve(new ArrayBuffer(end - start)));
+                })
+            };
+        },
+        arrayBuffer() { throw new Error('file besar tidak boleh dibaca utuh'); }
+    };
+}
+
+async function waitUntil(condition) {
+    for (let i = 0; i < 200; i++) {
+        if (condition()) return;
+        await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    assert.fail('kondisi tidak tercapai');
+}
+
+test('selects the SHA-256 method at the 200 MB and 2 GB limits', async () => {
+    const { hashMethod, hash } = createContext().__testApi;
+    assert.equal(hashMethod(200 * MB), 'langsung');
+    assert.equal(hashMethod(200 * MB + 1), 'bertahap');
+    assert.equal(hashMethod(2 * GB), 'bertahap');
+    assert.equal(hashMethod(2 * GB + 1), 'ditolak');
+
+    const file = makeLargeFile('besar.bin', 2 * GB + 1);
+    await assert.rejects(hash(file), /2 GB/);
+    assert.equal(file.requested.length, 0);
+});
+
+test('keeps files above 2 GB checkable without a hash', async () => {
+    const document = createDocument();
+    const { handleFile, submitFile, currentFile } = createContext(document).__testApi;
+    const file = makeLargeFile('besar.bin', 2 * GB + 1);
+    await handleFile(file);
+    assert.match(document.elements.fileSha.textContent, /lebih dari 2 GB/);
+
+    await submitFile({ preventDefault() {} });
+    assert.equal(currentFile().sha, '');
+    assert.match(document.elements.fileLangkah3.innerHTML, /di atas 2 GB/);
+    assert.equal(file.requested.length, 0);
+});
+
+test('reads 1 MB slices, reports progress, and stops after another file or a reset', async () => {
+    for (const change of ['file lain', 'ulang']) {
+        const document = createDocument();
+        const { handleFile, resetFile, currentFile } = createContext(document).__testApi;
+        const file = makeLargeFile('besar.bin', 200 * MB + 1);
+        const finished = handleFile(file);
+        await waitUntil(() => file.waiting.length === 1);
+        const oldState = currentFile();
+        for (let i = 0; i < 3; i++) {
+            file.release();
+            await waitUntil(() => file.waiting.length === 1);
+        }
+        assert.equal(document.elements.fileSha.textContent, 'Menghitung... 1%');
+        assert.ok(file.requested.every(([start, end]) => end - start === MB));
+
+        if (change === 'ulang') resetFile();
+        else await handleFile(makeFile('baru.png', pngFile()));
+        const shown = document.elements.fileSha.textContent;
+        file.release();
+        await finished;
+
+        assert.equal(await oldState.janjiSha, '', change);
+        assert.equal(file.requested.length, 4, change);
+        assert.equal(document.elements.fileSha.textContent, shown, change);
+        assert.notEqual(currentFile(), oldState, change);
+    }
+});
+
+test('waits for the hash, ignores double submits, and drops a stale wait', async () => {
+    const event = { preventDefault() {} };
+    const document = createDocument();
+    const { handleFile, submitFile, currentFile } = createContext(document).__testApi;
+    const bytes = pngFile();
+    const slowFile = () => {
+        const file = makeFile('lambat.png', bytes);
+        file.arrayBuffer = () => new Promise(resolve => {
+            file.release = () => resolve(new Blob([bytes]).arrayBuffer());
+        });
+        return file;
+    };
+
+    const first = slowFile();
+    const firstDone = handleFile(first);
+    await waitUntil(() => first.release);
+    const submits = [submitFile(event), submitFile(event)];
+    await submits[1];
+    const { elements } = document;
+    assert.equal(elements.fileLihatHasil.disabled, true);
+    assert.equal(elements.fileCatatanHasil.hidden, false);
+    assert.match(elements.fileCatatanHasil.innerHTML, /Menunggu kode SHA-256/);
+    assert.equal(elements.fileLangkah3.innerHTML, '');
+    first.release();
+    await Promise.all([firstDone, ...submits]);
+    const expected = createHash('sha256').update(bytes).digest('hex');
+    assert.equal(currentFile().sha, expected);
+    assert.match(elements.fileLangkah3.innerHTML, new RegExp(expected));
+
+    const second = slowFile();
+    const secondDone = handleFile(second);
+    await waitUntil(() => second.release);
+    assert.equal(elements.fileLihatHasil.disabled, false);
+    const staleSubmit = submitFile(event);
+    elements.fileLangkah3.innerHTML = '';
+    await handleFile(makeFile('baru.png', pngFile(80, 40)));
+    second.release();
+    await Promise.all([secondDone, staleSubmit]);
+    assert.equal(elements.fileLangkah3.innerHTML, '');
+    assert.equal(elements.fileLihatHasil.disabled, false);
 });
 
 test('reads every case in data/uji/jenis_file.json through the v2 analyzer', async () => {

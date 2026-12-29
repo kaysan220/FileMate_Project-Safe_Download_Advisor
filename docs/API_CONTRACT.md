@@ -51,18 +51,20 @@ karena frontend membacanya apa adanya.
 
 | Metode | Path | File rute (`backend/app/`) | Auth | Dipakai frontend |
 |--------|------|----------------------------|------|------------------|
-| GET    | `/api/dashboard-stats` | `leaderboard/routes.py` | – | `dashboard.js` |
+| GET    | `/api/dashboard-stats` | `leaderboard/routes.py` | – | – |
 | GET    | `/api/leaderboard?limit=<n>` | `leaderboard/routes.py` | – | `leaderboard.js` |
 | GET    | `/api/simulation/texts` | `simulation/routes.py` | – | `game.js` |
+| GET    | `/api/session/next-participant` | `simulation/routes.py` | – | `game.js` |
 | POST   | `/api/session/start` | `simulation/routes.py` | – | `game.js` |
-| POST   | `/api/session/<sid>/inspect` | `simulation/routes.py` | sid | `game.js` |
+| POST   | `/api/session/<sid>/cancel` | `simulation/routes.py` | sid | `game.js` |
+| POST   | `/api/session/<sid>/inspect` | `simulation/routes.py` | sid | `workspace_email.js`, `workspace_chat.js`, `workspace_browser.js` |
 | POST   | `/api/session/<sid>/download` | `simulation/routes.py` | sid | `workspace_browser.js` |
 | POST   | `/api/session/<sid>/subscribe` | `simulation/routes.py` | sid | `workspace_browser.js` |
-| POST   | `/api/session/<sid>/report` | `simulation/routes.py` | sid | `workspace_email.js` |
+| POST   | `/api/session/<sid>/report` | `simulation/routes.py` | sid | `workspace_email.js`, `workspace_chat.js` |
 | POST   | `/api/session/<sid>/leave` | `simulation/routes.py` | sid | `workspace_email.js`, `workspace_browser.js`, `workspace_chat.js` |
 | POST   | `/api/session/<sid>/ask` | `simulation/routes.py` | sid | `workspace_chat.js`, `workspace_email.js` |
 | POST   | `/api/session/<sid>/preview` | `simulation/routes.py` | sid | `workspace_chat.js` |
-| POST   | `/api/session/<sid>/decide` | `simulation/routes.py` | sid | `game.js` |
+| POST   | `/api/session/<sid>/decide` | `simulation/routes.py` | sid | `workspace_email.js`, `workspace_chat.js`, `workspace_browser.js` |
 | POST   | `/api/session/<sid>/hint` | `simulation/routes.py` | sid | `game.js` |
 | POST   | `/api/session/<sid>/finish` | `simulation/routes.py` | sid | `game.js` |
 | GET    | `/api/session/<sid>/result` | `simulation/routes.py` | sid | `result.js` |
@@ -70,20 +72,23 @@ karena frontend membacanya apa adanya.
 | POST   | `/api/session/<sid>/feedback` | `simulation/routes.py` | sid | `result.js` |
 | GET    | `/api/inspect?file=<nama>` | `simulation/routes.py` | – | – |
 | GET    | `/api/hash?file=<nama>` | `simulation/routes.py` | – | – |
-| POST   | `/api/virustotal/lookup` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` (aksi eksplisit) |
-| POST   | `/api/cek/reputasi-file` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` |
-| POST   | `/api/cek/reputasi-link` | `cek_link/routes.py` | – (10 request/IP/60 detik) | `inspector.js` |
+| POST   | `/api/virustotal/lookup` | `virustotal/routes.py` | – (rate limit per IP dan global) | – |
+| POST   | `/api/cek/reputasi-file` | `virustotal/routes.py` | – (rate limit per IP dan global) | `inspector.js` (setelah tombol ditekan) |
+| POST   | `/api/cek/reputasi-link` | `cek_link/routes.py` | – (10 request/IP/60 detik) | `inspector.js` (setelah tombol ditekan) |
 | POST   | `/api/cek/pindai` | `pindai/routes.py` | – (5 request/IP/60 detik; maks. 2 pindai bersamaan) | `inspector.js` (setelah persetujuan) |
 | GET    | `/api/admin/status` | `admin/routes.py` | – | `admin.js` |
 | POST   | `/api/admin/login` | `admin/routes.py` | – | `admin.js` |
-| POST   | `/api/admin/logout` | `admin/routes.py` | – | `admin.js` |
+| POST   | `/api/admin/logout` | `admin/routes.py` | CSRF bila sesi aktif | `admin.js` |
 | GET    | `/api/admin/feedback?limit=<n>` | `admin/routes.py` | admin | `admin.js` |
 | GET    | `/api/admin/scores?limit=<n>` | `admin/routes.py` | admin | `admin.js` |
 | GET    | `/api/admin/summary` | `admin/routes.py` | admin | `admin.js` |
+| GET    | `/api/admin/system` | `admin/routes.py` | admin | `admin.js` |
 | GET    | `/api/admin/logs?jenis=&cari=&halaman=&per_halaman=` | `admin/routes.py` | admin | `admin.js` |
 | DELETE | `/api/admin/scores/<id>` | `admin/routes.py` | admin + CSRF | `admin.js` |
 | GET    | `/api/admin/export/<scores\|feedback\|logs>` | `admin/routes.py` | admin | `admin.js` |
-| POST   | `/api/admin/clear/<scores\|feedback>` | `admin/routes.py` | admin | `admin.js` |
+| POST   | `/api/admin/clear/<scores\|feedback>` | `admin/routes.py` | admin + CSRF | `admin.js` |
+
+`admin.js` adalah `admin/admin.js`, bukan bagian dari `tampilan/js/`.
 
 > **Status FileMate Check tahap lanjut (2026-12-26):** `POST /api/cek/reputasi-file` tersedia sebagai
 > adapter VirusTotal, `POST /api/cek/reputasi-link` memeriksa URLhaus, OpenPhish, dan umur domain
@@ -145,28 +150,25 @@ cek reputasi file oleh ringkasan admin.
 ## 3. Data Publik
 
 ### 3.1 `GET /api/dashboard-stats`
-Dipakai `dashboard.js`. Jika server mati, frontend menampilkan "–".
+Statistik bank soal dan sesi. Saat ini tidak dipakai halaman mana pun; halaman admin memakai `GET /api/admin/summary`.
 
-**Respons `200`** — *objek langsung* (angka bank soal per 01/12/2026)
+**Respons `200`** — *objek langsung* (angka sesi hanya contoh)
 ```json
 {
-  "total_skenario": 10,
-  "total_file": 47,
-  "total_malware": 23,
-  "total_aman": 24,
+  "total_skenario": 3,
+  "total_file": 9,
+  "total_malware": 4,
+  "total_aman": 5,
   "kategori": {
-    "SPOOFING": { "skenario": 4, "file": 13, "malware": 8 },
-    "HASH":     { "skenario": 3, "file": 9,  "malware": 3 },
-    "FATIGUE":  { "skenario": 3, "file": 25, "malware": 12 }
+    "SPOOFING": { "skenario": 1, "file": 2, "malware": 1 },
+    "HASH":     { "skenario": 1, "file": 2, "malware": 1 },
+    "FATIGUE":  { "skenario": 1, "file": 5, "malware": 2 }
   },
   "total_sesi": 5,
   "rata_rata_skor": 69,
   "sebaran_risiko": { "RENDAH": 3, "SEDANG": 1, "TINGGI": 1 }
 }
 ```
-Field yang dibaca frontend: `total_skenario`, `total_file`, `total_malware`, `total_aman`,
-`total_sesi`, `rata_rata_skor`.
-
 ### 3.2 `GET /api/leaderboard?limit=15`
 Dipakai `leaderboard.js`. `limit` 1–15 (bawaan 15 = 15 skor terbesar; nilai tidak valid → 15).
 `name` = nomor peserta (`peserta-001`); baris lama tanpa nomor peserta memakai nama pseudo (`R****T`).
@@ -212,7 +214,7 @@ dan langsung ditampilkan ke pemain; nomor yang sama tercatat di leaderboard & da
 Nomor dianggap terpakai bila sudah ada di tabel `scores` atau sedang dipesan sesi yang belum selesai.
 Pemain keluar sebelum selesai → `game.js` memanggil `/cancel` (4.1b) sehingga nomornya dipakai peserta berikutnya.
 Bila sudah 999 peserta → `409 "Peserta sudah maksimal 999, harap reset jumlah peserta."`
-(`game.js` menampilkan popup; admin menekan **Reset Leaderboard** = `POST /api/admin/clear/scores`,
+(`game.js` menampilkan popup; admin mengosongkan skor lewat `POST /api/admin/clear/scores`,
 yang menghapus semua skor dan mengembalikan nomor peserta ke `peserta-001`).
 
 **Respons `201`**
@@ -225,23 +227,28 @@ yang menghapus semua skor dan mengembalikan nomor peserta ke `peserta-001`).
     "current_score": 100,
     "scenarios": [
       {
-        "id": "hash_app_edit_01", "type": "HASH",
-        "title": "Unduhan Aplikasi Edit Video & Filter dari Blog Tidak Resmi", "story": "...",
-        "path": "~/Downloads/Aplikasi_Edit_Video/", "hintAuthor": "Tim Edukasi FileMate",
+        "id": "browser_tutorial_01", "type": "HASH",
+        "title": "Tutorial aplikasi edit video gratis", "story": "...",
+        "path": "~/Downloads/", "hintAuthor": "FileMate",
+        "workspace": { "jenis": "browser", "...": "..." },
         "files": [
-          { "id": "aw5_f1", "shownName": "Aplikasi_Edit_Video_Pro.zip", "realName": "Aplikasi_Edit_Video_Pro.zip",
-            "fakeExt": null, "realExt": ".zip", "mime": "application/zip",
-            "magicBytes": "50 4B 03 04 (Arsip ZIP)", "perm": "-rw-r--r--", "size": "24.5 MB",
-            "hash": "b614fbbe...", "expectedHash": "b614fbbe...00000000..." }
+          { "id": "bt1_f1", "shownName": "Setup_EditVideo_Pro.exe", "size": "84 MB" },
+          { "id": "bt1_f2", "shownName": "Setup_EditVideo_Gratis.exe", "size": "79 MB" }
         ]
       }
     ]
   }
 }
 ```
+Contoh di atas hanya menampilkan satu dari tiga kasus. Isi `scenarios` selalu tiga kasus tetap dengan urutan
+`FATIGUE` (Kantor), `SPOOFING` (Halte), lalu `HASH` (Kamar). Yang diacak tiap sesi hanya urutan `files`,
+email `e1`–`e4`, dan kontak `rina`, `keluarga`, `ibu` (lihat [ATURAN-ACAK.md](ATURAN-ACAK.md)).
+
 Field yang **dihapus** dari versi publik: `isMalware`, `payloadStatus` (file); `hintText`,
 `goodEnding`, `badEnding`, `lessonTitle`, `lessonBody`, `realLifeTip` (skenario).
-Kasus `workspace`: bukti file, balasan orang yang ditanya, asal unduhan, `filePenipu`, `fileAsli`,
+Pada kasus `workspace`, yaitu ketiga kasus saat ini, file hanya memuat `id`, `shownName`, `size`, dan `isi`
+(khusus Kantor). Bukti file (`realName`, `fakeExt`, `realExt`, `mime`, `jenis`, `magicBytes`, `perm`, `hash`,
+`expectedHash`, `fakta`), balasan orang yang ditanya, asal unduhan, `filePenipu`, `fileAsli`,
 `kasusNyata`, dan `setelahKeputusan` juga dihapus. Isi umum UI datang terpisah dari
 `GET /api/simulation/texts`; `files[].isi` tetap publik, termasuk untuk file jebakan.
 Teks dan label khusus workspace ikut dikirim sebagai bagian `workspace` dari respons ini; frontend
@@ -250,17 +257,21 @@ konfirmasi juga tetap rahasia dan hanya dikirim melalui endpoint interaksi yang 
 **Error:** `503` jika sesi aktif mencapai 500.
 
 ### 4.2 `POST /api/session/<sid>/inspect`
-**Request** `{ "file_id": "aw5_f1", "tool": "xray" }` — `tool` ∈ `xray` | `hash` | `properti` | `sumber`.
+**Request** `{ "file_id": "bt1_f1", "tool": "properti" }` — `tool` ∈ `xray` | `hash` | `properti` | `sumber`.
 Server mencatat file sebagai "sudah diperiksa" beserta aturan yang dicek: `sumber` → sumber,
 `properti`/`xray` → jenis, `hash` → checksum. Pengecekan setelah file diputuskan tidak dihitung sebagai temuan.
 Pada kasus browser, pemeriksaan juga mencatat file sebagai diunduh. Setelah berlangganan,
 `inspect` dan keputusan file di kasus tersebut menjawab `409`.
 
-**Respons `200`** (`tool: xray`)
+**Respons `200`** (`tool: properti`): fakta file, tanpa vonis
 ```json
-{ "status": "ok", "data": { "file_id": "aw5_f1", "tool": "xray", "inspected": true,
-  "is_threat": true, "payload_status": "Kode SHA-256 Tidak Cocok! (File Disisipi Ransomware)" } }
+{ "status": "ok", "data": { "file_id": "bt1_f1", "tool": "properti", "inspected": true,
+  "real_name": "Setup_EditVideo_Pro.exe", "file_type": "Program Windows", "size": "84 MB",
+  "mime": "application/x-msdownload", "magic_bytes": "4D 5A (Program Windows)",
+  "permission": "-rwxr-xr-x", "sha256": "d911d4ca..." } }
 ```
+`tool: xray` adalah alat lama yang tidak dipakai frontend. Responsnya
+`{file_id, tool, inspected, is_threat, payload_status}`.
 `tool: hash` mengembalikan `{file_id, tool, inspected, sha256}`. Untuk kasus yang punya `workspace`, kode itu tidak ikut di data file awal.
 `tool: sumber` mengembalikan `{file_id, tool, inspected, source}`: asal file, tanpa vonis.
 **Error:** `400` tool tidak valid, `404` sesi / file tidak ditemukan.
@@ -275,7 +286,7 @@ semua file diputuskan, atau kasus sudah berlangganan → `409`.
 Khusus kasus browser. Request `{ "scenario_id": "browser_tutorial_01" }` mencatat pilihan
 berlangganan (tanpa pembayaran); operasi dapat diulang. Respons `200`
 `{ "scenario_id", "subscribed": true }`. Bukan kasus browser / skenario tidak ada → `404`;
-kasus ditinggalkan atau jebakan sudah dibuka → `409`. Setelah berlangganan, `inspect`,
+kasus ditinggalkan, jebakan sudah dibuka, atau semua file sudah diputuskan → `409`. Setelah berlangganan, `inspect`,
 `download`, dan `decide` untuk file kasus itu ditolak `409`; `/leave` tetap tersedia.
 
 ### 4.2c `POST /api/session/<sid>/ask`
@@ -317,7 +328,7 @@ semua file tetap `undecided`.
 `no_choice` bernilai `true` hanya untuk kasus browser tanpa langganan dan tanpa keputusan.
 
 ### 4.3 `POST /api/session/<sid>/decide`
-**Request** `{ "file_id": "aw5_f1", "action": "delete" }` — `action` ∈ `open` | `delete`.
+**Request** `{ "file_id": "bt1_f1", "action": "delete" }` — `action` ∈ `open` | `delete`.
 Keputusan untuk file yang belum pernah di-`/inspect` dihitung sebagai keputusan impulsif.
 Pada kasus browser, keputusan juga menandai file sebagai diunduh; keputusan sebelum berlangganan
 tetap dinilai dengan penalti normal.
@@ -327,8 +338,8 @@ tetap dinilai dengan penalti normal.
 {
   "status": "ok",
   "data": {
-    "file_id": "aw5_f1", "action": "delete", "correct": true, "is_malware": true,
-    "outcome": "safe", "payload_status": "Kode SHA-256 Tidak Cocok! (File Disisipi Ransomware)",
+    "file_id": "bt1_f1", "action": "delete", "correct": true, "is_malware": true,
+    "outcome": "safe", "payload_status": "Pencuri password",
     "current_score": 100, "scenario_done": false
   }
 }
@@ -357,7 +368,7 @@ Untuk file terkait yang sudah diputuskan, respons juga dapat memuat `after_decis
 Pada kasus browser, `decide` setelah berlangganan menjawab `409`.
 
 ### 4.4 `POST /api/session/<sid>/hint`
-**Request** `{ "scenario_id": "hash_app_edit_01" }` — penalti −5 **sekali per skenario**.
+**Request** `{ "scenario_id": "browser_tutorial_01" }` — penalti −5 **sekali per skenario**.
 **Respons `200`** `{ "scenario_id", "hint_author", "hint_text", "hints_used", "current_score" }`.
 
 ### 4.1a `GET /api/session/next-participant`
@@ -389,8 +400,8 @@ file pernah dilaporkan; `reported` hanya menghitung file yang dilaporkan tetapi 
 File tersisa yang tidak dilaporkan di kasus yang diakhiri jebakan berstatus `interrupted`; file yang dilaporkan
 tetap `reported`. Pada kasus tanpa jebakan, `undecided_files` menghitung semua file tanpa keputusan, termasuk
 file yang dilaporkan; pada kasus terputus, sisa file itu tidak menambah `undecided_files`.
-`interrupted_files` merinci jumlah file berstatus `interrupted` per kasus dan total. Jumlah lima kategori
-Enam kategori `counts` harus sama dengan jumlah file. Tanda pada file `unused` yang belum pernah
+`interrupted_files` merinci jumlah file berstatus `interrupted` per kasus dan total. Jumlah
+keenam kategori `counts` selalu sama dengan jumlah file. Tanda pada file `unused` yang belum pernah
 diperiksa tidak dihitung dalam `signs` atau sebagai terlewat; tanda yang sempat diperiksa tetap dihitung.
 Tanda pada file tersisa yang terputus tidak dihitung sebagai terlewat
 di `signs` atau `weakest_rule`. Tiap skenario juga memiliki `filemate` (hasil analisis
@@ -434,11 +445,11 @@ Belum dipanggil frontend.
 {
   "status": "ok",
   "data": {
-    "file": "Aplikasi_Edit_Video_Pro.zip",
-    "mime_linux": "application/zip",
+    "file": "Daftar_Berkas_Rapat.pdf",
+    "mime_linux": "application/pdf",
     "permission_linux": "-rw-r--r--",
     "bisa_dieksekusi": false,
-    "ukuran_bytes": 68,
+    "ukuran_bytes": 70,
     "engine": "Linux CLI (file --mime-type, ls -l, stat)"
   }
 }
@@ -491,7 +502,7 @@ Selama penundaan aktif, **semua** `/api/admin/*` menjawab `429` (+ header `Retry
 | `GET /export/<scores\|feedback\|logs>` | – | file CSV UTF-8 + BOM; jenis lain `404` |
 | `POST /clear/<scores\|feedback>` | `X-CSRF-Token` | `200 { cleared, deleted }` (`scores` juga mereset nomor peserta ke `peserta-001`); jenis lain `404` |
 
-Tanpa login, `feedback` / `scores` / `summary` / `logs` / `export` / `clear` / hapus skor →
+Tanpa login, `feedback` / `scores` / `summary` / `system` / `logs` / `export` / `clear` / hapus skor →
 `401 "Sesi admin berakhir atau belum login. Silakan login lagi."`
 Token CSRF yang kosong atau tidak cocok pada request tulis terautentikasi → `403`.
 `summary` memakai `null` untuk statistik yang belum memiliki data valid dan daftar kosong bila tidak ada
@@ -507,7 +518,7 @@ Metadata `aturan_terlewat` dan `jebakan_dibuka` hanya disimpan server saat `/sav
 ditambahkan ke respons `/finish`, `/result`, atau `/save`. `/api/leaderboard` publik tetap tidak memuat id.
 
 `GET /system` hanya untuk admin dan mengembalikan array bagian `aplikasi`, `clamav`, `virustotal`,
-`disk`, dan `database`. Setiap bagian berisi `id`, `nama`, `status`, `nilai`, dan `keterangan`;
+`daftar_phishing`, `disk`, dan `database`. Setiap bagian berisi `id`, `nama`, `status`, `nilai`, dan `keterangan`;
 `waspada` ditampilkan sebagai “Perlu dicek”. Kegagalan satu pemeriksaan menghasilkan bagian berstatus
 `mati` tanpa menggagalkan bagian lain. Pemeriksaan ClamAV mengirim `zPING` dan `zVERSION` melalui
 koneksi terpisah dengan timeout 2 detik per koneksi, lalu memakai cache proses selama 15 detik;
@@ -533,12 +544,11 @@ Respons tidak menyertakan path, host, port, API key, atau pesan error mentah.
 //   apiKirimJSON(url, data)  -> POST JSON, mengembalikan {ok, status, body}
 const mulai = await apiKirimJSON('/api/session/start', { username: 'Rohit' });
 const sid = mulai.body.data.session_id;
-await apiKirimJSON(`/api/session/${sid}/inspect`, { file_id: 'aw5_f1', tool: 'xray' });
-await apiKirimJSON(`/api/session/${sid}/decide`, { file_id: 'aw5_f1', action: 'delete' });
+await apiKirimJSON(`/api/session/${sid}/inspect`, { file_id: 'bt1_f1', tool: 'properti' });
+await apiKirimJSON(`/api/session/${sid}/decide`, { file_id: 'bt1_f1', action: 'delete' });
 await apiKirimJSON(`/api/session/${sid}/finish`, {});
 await apiKirimJSON(`/api/session/${sid}/save`, { username: 'Rohit' });
-const lb = await apiFetchJSON('/api/leaderboard');      // array
-const st = await apiFetchJSON('/api/dashboard-stats');  // objek
+const lb = await apiFetchJSON('/api/leaderboard');  // array
 ```
 
 ---
@@ -679,7 +689,7 @@ lokal maupun global yang terlampaui tetap menghasilkan `429`.
 Lookup dari frontend hanya dijalankan setelah pengguna menekan tombol cek reputasi:
 
 ```js
-const reputasi = await apiKirimJSON('/api/virustotal/lookup', { sha256 });
+const reputasi = await cekLanjut('reputasi-file', { sha256 });  // api.js, ke /api/cek/reputasi-file
 ```
 
 Frontend hanya mengirim nilai hash, tidak mengirim `File`, `Blob`, atau byte file. Hasil lookup
@@ -728,9 +738,12 @@ tetap memuat temuan itu dan menyatakan bagian lain yang gagal.
 
 ## 9. Kontrak Risk Assessment frontend
 
+> `risk_assessment.js` saat ini tidak dimuat halaman mana pun dan hanya dipakai tes. Tingkat risiko yang
+> dilihat pengguna (Rendah, Sedang, Tinggi) dihitung `inspector.js`; lihat [SCANNER.md](SCANNER.md).
+
 `assessFileRisk()` di `tampilan/js/risk_assessment.js` membuat keputusan lokal di browser; endpoint
 VirusTotal hanya mengembalikan objek reputasi dan tidak mengembalikan keputusan risiko gabungan.
-Hasil scanner menyimpan ketiga sumber secara terpisah:
+Masukan dan keluarannya menyimpan ketiga sumber secara terpisah:
 
 ```json
 {

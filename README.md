@@ -10,14 +10,14 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/Flask-3.x-000000?logo=flask&logoColor=white" alt="Flask 3.x">
   <img src="https://img.shields.io/badge/Frontend-HTML%20%C2%B7%20CSS%20%C2%B7%20JavaScript-0E86A8" alt="HTML, CSS, JavaScript">
 </p>
 
 ## Tentang FileMate
 
-Banyak orang menilai keamanan file hanya dari nama dan ikonnya. Padahal `Kontrak_Magang_2026.pdf.exe` dapat terlihat seperti dokumen PDF biasa ketika sistem operasi menyembunyikan ekstensi aslinya.
+Banyak orang menilai keamanan file hanya dari nama dan ikonnya. Padahal `Revisi_Rapat.pdf.exe` dapat terlihat seperti dokumen PDF biasa ketika sistem operasi menyembunyikan ekstensi aslinya.
 
 FileMate mengajarkan cara mengenali jebakan seperti itu lewat simulasi interaktif dan alat pemeriksa file. Tujuannya bukan menggantikan antivirus, melainkan melatih pengguna menjadi *human firewall* yang teliti.
 
@@ -26,21 +26,23 @@ Proyek ini adalah Mini PBL Semester 1 dari Tim Satgas Salah Download, Kelompok 6
 ## Fitur
 
 - **Lab simulasi.** Tiga kasus dalam satu hari: email kantor, chat undangan, dan tutorial aplikasi gratis. Pemain bisa melihat properti file, mengecek pengirim, bertanya ke orangnya, melaporkan file, membandingkan kode SHA-256, atau meminta petunjuk, lalu memutuskan: buka atau hapus. Alat periksa hanya menampilkan fakta, jadi pemain yang menilai.
-- **Pemeriksa file lokal.** Memeriksa *magic bytes* dan ekstensi ganda, lalu memberi status Aman, Perhatian, atau Bahaya. Pemeriksaan berjalan di browser dan isi file tidak diunggah.
-- **Cek SHA-256.** Menghitung sidik jari file, mencocokkannya dengan hash resmi, dan membuka hasil pencariannya di VirusTotal.
+- **Cek File.** Memeriksa *magic bytes*, ekstensi ganda, dan sumber file, lalu memberi tingkat risiko Rendah, Sedang, atau Tinggi. Pemeriksaan awal berjalan di browser dan isi file tidak diunggah.
+- **Cek SHA-256.** Menghitung sidik jari file sampai 2 GB di browser, mencocokkannya dengan kode resmi, dan mencarinya di VirusTotal kalau pengguna memintanya. Yang dikirim hanya kodenya.
+- **Pindai mendalam.** Untuk program, skrip, arsip berisi program, atau dokumen bermakro sampai 20 MB, bagian yang berisiko bisa dipindai ClamAV di server setelah pengguna setuju.
+- **Cek Link.** Menilai alamat link tanpa membukanya: mirip merek, ciri teknis, dan desakan. Kalau diminta, server mencocokkannya dengan daftar phishing URLhaus dan OpenPhish serta melihat umur domainnya.
 - **Evaluasi akhir.** Menampilkan skor, kategori risiko, diagnosis kesalahan, dan rincian keputusan.
-- **Papan peringkat anonim.** Nama disamarkan sebelum disimpan, misalnya `Rohit` menjadi `Peserta-001`.
+- **Papan peringkat anonim.** Yang tampil hanya nomor peserta, misalnya `peserta-001`. Nama disamarkan sebelum disimpan.
 - **Panduan praktis.** Langkah verifikasi file untuk Windows, macOS, dan Linux, termasuk prosedur darurat jika terlanjur membuka malware.
 
 ## Cara kerja simulasi
 
-Setiap sesi berisi satu kasus dari masing-masing kategori:
+Setiap sesi berisi tiga kasus yang sama dengan urutan tetap: Kantor, Halte, lalu Kamar. Yang diacak hanya urutan isinya, yaitu daftar file, email, dan kontak chat. Rinciannya ada di [ATURAN-ACAK.md](docs/ATURAN-ACAK.md).
 
-| Kategori | Yang diuji |
-|----------|------------|
-| `SPOOFING` | Mengenali file yang menyamar, misalnya dengan ekstensi ganda atau isi yang berbeda dari ekstensinya |
-| `HASH` | Mengenali file yang isinya sudah diubah dengan mencocokkan SHA-256 |
-| `FATIGUE` | Tetap teliti saat harus memeriksa banyak file sekaligus |
+| Kasus | Kategori | Yang diuji |
+|-------|----------|------------|
+| Kantor | `FATIGUE` | Tetap teliti saat harus memeriksa banyak lampiran email sekaligus |
+| Halte | `SPOOFING` | Mengenali pengirim dan file yang menyamar di chat |
+| Kamar | `HASH` | Mengenali file yang isinya sudah diubah dengan mencocokkan SHA-256 |
 
 Skor dimulai dari **100** dan berkurang sesuai keputusan pengguna:
 
@@ -61,7 +63,7 @@ Skor dimulai dari **100** dan berkurang sesuai keputusan pengguna:
 
 ## Menjalankan proyek
 
-Kebutuhan: **Python 3.10 atau lebih baru** dan Git.
+Kebutuhan: **Python 3.12 atau lebih baru** dan Git.
 
 ```bash
 git clone https://github.com/kaysan220/FileMate_Project-Safe_Download_Advisor.git
@@ -82,19 +84,26 @@ Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, sal
 |----------|----------|
 | `SECRET_KEY` | Kunci cookie sesi admin. Jika kosong, dibuat acak setiap server dijalankan |
 | `ADMIN_PASSWORD_HASH` | Hash password admin. Diatur sekali lewat `python backend/atur_password_admin.py` (juga untuk ganti atau lupa password), lalu salin `.env` ke setiap server. Web hanya menyediakan form login |
+| `ADMIN_PATH` | Alamat halaman admin, 12–64 karakter berupa huruf, angka, `-`, atau `_`. Kosong berarti halaman admin mati |
 | `COOKIE_SECURE` | Isi `1` jika situs diakses lewat HTTPS |
 | `PROXY_COUNT` | Jumlah reverse proxy tepercaya. Kosongkan di komputer lokal |
 | `SUBMIT_BATAS_PER_IP` | Batas kiriman skor dan masukan per IP (bawaan 5) |
 | `SUBMIT_JENDELA_DETIK` | Rentang waktu batas kiriman (bawaan 600 detik) |
 | `ZONA_WAKTU_JAM` | Zona waktu cap waktu simpan & ekspor (bawaan 7, WIB) |
+| `VIRUSTOTAL_API_KEY` | Kunci API VirusTotal untuk cek reputasi file. Kosong berarti fitur ini mati |
+| `CLAMAV_HOST` | Alamat layanan ClamAV untuk pindai mendalam. Kosong berarti fitur ini mati |
+| `CLAMAV_PORT` | Port ClamAV (bawaan 3310) |
+| `CLAMAV_TIMEOUT_DETIK` | Batas waktu satu kali pindai (bawaan 60 detik) |
 | `DB_PATH` | Lokasi database (bawaan `data/filemate.db`) |
 | `SERVE_STATIC` | Isi `0` jika halaman disajikan Nginx di server produksi |
+
+Pengaturan VirusTotal lainnya dan daftar phishing dijelaskan di [PANDUAN_KONFIGURASI.md](docs/PANDUAN_KONFIGURASI.md).
 
 Jangan pernah meng-commit file `.env`. Panduan pemasangan Nginx, keamanan admin, dan pengaturan password admin dibagikan langsung ke anggota tim, tidak disimpan di repo.
 
 ## Versi CLI (Alpro)
 
-Versi terminal dari simulasi yang sama, dengan `data/skenario.json` dan aturan skor yang sama seperti versi web. Cukup Python 3.10 atau lebih baru, tanpa memasang paket tambahan. Jalankan dari folder proyek di Linux:
+Versi terminal dari simulasi yang sama, dengan `data/skenario.json` dan aturan skor yang sama seperti versi web. Cukup Python 3.12 atau lebih baru, tanpa memasang paket tambahan. Jalankan dari folder proyek di Linux:
 
 ```bash
 python3 sprint_logic/Logika_Python.py
@@ -278,15 +287,16 @@ Kalau ada log dengan format lama, berkasnya diganti nama menjadi `hasil_lama.csv
 | Backend | Python, Flask 3 |
 | Penyimpanan | SQLite (CSV hanya untuk unduhan admin) |
 | Utilitas sistem | `sha256sum`, `file`, `ls -l`, `stat` |
-| Rencana produksi | Nginx, Gunicorn, systemd, Cloudflare |
+| Layanan luar (opsional) | VirusTotal, URLhaus, OpenPhish, RDAP, ClamAV |
+| Server | Docker (Python 3.12), Gunicorn 1 worker, Nginx, Cloudflare |
 
 ## Struktur folder
 
 ```
 ├── backend/            Server Flask: wsgi.py (titik masuk) dan app/ (rute, logika, database)
 ├── page/               Halaman HTML
-├── tampilan/           CSS dan JavaScript
-├── tampilan/aset/      Logo dan gambar peta
+├── admin/              Halaman admin
+├── tampilan/           CSS, JavaScript, dan aset (logo, ikon, gambar peta, suara)
 ├── sprint_logic/       Versi CLI untuk Alpro
 ├── data/               Bank skenario, file latihan, dan database (dibuat otomatis)
 ├── tests/              Tes otomatis
@@ -298,10 +308,11 @@ Penjelasan setiap file ada di [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Pengujian
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v    # tes Python
+node --test tests/*.test.js                # tes JavaScript, butuh Node.js 22 atau lebih baru
 ```
 
-Tes memakai `unittest` bawaan Python serta database dan folder sementara, sehingga data asli tidak berubah. Beberapa tes hanya berjalan di Linux dan otomatis dilewati di Windows. Untuk uji API manual dan uji keamanan, lihat [TESTING.md](docs/TESTING.md).
+Tes Python memakai `unittest` bawaan serta database dan folder sementara, sehingga data asli tidak berubah. Beberapa tes hanya berjalan di Linux dan otomatis dilewati di Windows. Untuk uji API manual dan uji keamanan, lihat [TESTING.md](docs/TESTING.md).
 
 ## Batasan saat ini
 
@@ -320,8 +331,14 @@ Daftar celah keamanan yang diketahui ada di [SECURITY.md](docs/SECURITY.md).
 | [API_CONTRACT.md](docs/API_CONTRACT.md) | Daftar endpoint beserta format request dan respons |
 | [DATA_SCHEMA.md](docs/DATA_SCHEMA.md) | Struktur skenario, tabel SQLite, dan ekspor CSV |
 | [SECURITY.md](docs/SECURITY.md) | Model ancaman, kontrol keamanan, dan celah yang diketahui |
+| [SCANNER.md](docs/SCANNER.md) | Format file yang dibaca pemeriksa file dan batasannya |
 | [TESTING.md](docs/TESTING.md) | Panduan pengujian |
 | [PSEUDOCODE.md](docs/PSEUDOCODE.md) | Alur logika program dalam bentuk pseudocode |
+| [PANDUAN_KONFIGURASI.md](docs/PANDUAN_KONFIGURASI.md) | Pengaturan server lewat `.env` |
+| [ATURAN-ACAK.md](docs/ATURAN-ACAK.md) | Bagian simulasi yang diacak dan yang tetap |
+| [SKENARIO-ANCAMAN.md](docs/SKENARIO-ANCAMAN.md) | Sumber dan alasan tiap kasus |
+| [FILEMATE-CHECK-V2.md](docs/FILEMATE-CHECK-V2.md) | Aturan penilaian FileMate Check |
+| [FORMAT-UJI-PENGGUNA.md](docs/FORMAT-UJI-PENGGUNA.md) | Format pencatatan uji pengguna |
 
 Panduan tim, daftar tugas tiap anggota, panduan Nginx, dan panduan password admin tidak disimpan di repo. Dokumen itu dibagikan langsung ke anggota yang membutuhkan.
 

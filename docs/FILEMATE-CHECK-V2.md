@@ -1,4 +1,4 @@
-# FileMate Check v2: cara kerja 3 tahap dan pembagian tugas
+# FileMate Check v2: cara kerja 3 tahap
 
 Dec 24, 2026 · fd
 
@@ -36,7 +36,7 @@ Tahap 1 selalu jalan dan tidak mengirim apa pun. Hasilnya meter Rendah, Sedang, 
    - **Nama yang menipu:** ekstensi ganda (`.pdf.exe`), karakter pembalik teks (RTLO), spasi panjang sebelum ekstensi.
    - **Nama menyamar sebagai jenis lain:** bila isi terdeteksi sebagai program atau skrip dan nama memakai akhiran ganda, karakter pembalik, spasi panjang sebelum akhiran, atau akhiran dokumen/gambar/video/audio, tanda **Jenis file** menjadi bahaya meski dugaan pengguna kosong atau cocok. Bobot jenis tetap 4 dan dihitung satu kali; nama jujur seperti `Setup.exe` tidak memicu tanda ini.
    - **PDF:** tanda skrip seperti `/JavaScript` dan `/Launch`.
-   - **SHA-256** dihitung di browser, lalu dicocokkan dengan kode resmi bila pengguna mengisinya.
+   - **SHA-256** dihitung di browser untuk file sampai 2 GB, lalu dicocokkan dengan kode resmi bila pengguna mengisinya.
 4. Rule matching yang sama dengan simulasi menghasilkan skor risiko (bagian Aturan naik tahap).
 
 YARA belum dipakai di pemeriksaan browser.
@@ -175,43 +175,9 @@ FileMate Check bukan pengganti antivirus. Batasnya perlu ditulis di laporan akhi
 Sandbox dinamis untuk file (misalnya CAPE) hanya rencana pengembangan dan tidak dipakai di versi ini.
 Cara ini lebih berat dan berisiko untuk proyek semester 1.
 
-## Pembagian tugas logika inti v2 (diperbarui)
-
-Logika inti v2 dikembangkan dari Sprint 1, bukan dibuat dari nol. Status: **Ada** = cukup dicek dan dirapikan, **Ubah** = ada tetapi perlu diubah, **Baru** = belum ada.
-
-| Anggota | Tugas | Status | Titik awal |
-| --- | --- | --- | --- |
-| Kaysan | Skor pemain v2: laporkan, blokir, langganan = 0; aturan keluar sebelum memutuskan; skor minimum 0 | Ubah | `backend/app/scoring/calculator.py`, `service.py` |
-| Kaysan | Rule matching risiko file (sumber 2, jenis 4, checksum 4, konteks 1) dan `weakest_rule` | Ada | `calculator.py` |
-| Kaysan | Penggabungan skor FileMate Check: tahap 1 + hasil reputasi tahap 2 + deteksi tahap 3, dan aturan kapan tahap 3 ditawarkan | Baru | modul baru di `backend/app/scoring/` |
-| Kaysan | Rumus skor cek link (mirip merek 4, dilaporkan 4, umur domain 2, ciri teknis 2, desakan 1) | Baru | modul baru di `backend/app/scoring/` |
-| Kaysan | Samakan CLI `sprint_logic` dengan aturan web, tes unit dan edge case | Ubah | `sprint_logic/` |
-| Rohit | Fakta tiap file di skenario sebagai masukan rule matching + jawaban yang diharapkan | Ubah | `data/skenario.json` |
-| Rohit | Pindahkan teks workspace ke `skenario.json`, acak urutan isi tiap kasus | Ada | `data/skenario.json`; frontend hanya menyimpan konfigurasi tampilan umum di `tampilan/js/tampilan_config.js` |
-| Rohit | Aturan YARA buatan sendiri (belum dipakai) | Baru | folder baru `rules/yara/` |
-| Rohit | Data uji: dokumen bermakro dummy, arsip berisi program dummy, daftar merek, contoh link `.example` + hasil yang diharapkan | Baru | `data/uji/` |
-| Yazid | `clamd` + `freshclam` di server, pindai dari memori, user non-root; YARA belum dipakai | Ubah | server Linux |
-| Yazid | Perantara reputasi VirusTotal/CIRCL untuk file dan URLhaus/OpenPhish/RDAP untuk link | Ubah | `backend/app/` |
-| Yazid | Feed URLhaus dan OpenPhish diunduh berkala (cron), hak akses dan log tanpa IP | Baru | server Linux, konfigurasi Nginx |
-| Yazid | `file`, `sha256sum`, `ls -l`, `stat` pada file dummy; semua tes jalan di Linux sampai 0 skipped | Ada | `backend/app/simulation/linux_utils.py` |
-| Fardan | Tahap 1 di browser: magic bytes, isi ZIP, RTLO, SHA-256, perapian link (YARA belum dipakai) | Ubah | `tampilan/js/inspector.js` |
-| Fardan | Pemisahan bagian berisiko di browser (makro, program dari arsip) dan layar persetujuan tahap 3 | Baru | `tampilan/js/inspector.js` |
-| Fardan | Flowchart dan pseudocode logika inti v2, tabel jejak perubahan dari Sprint 1, review PR | Baru | `docs/` |
-
-### Urutan kerja
-
-1. Hari pertama, bersama: sepakati bobot, ambang kategori, aturan keluar, aturan naik tahap, dan nama field `skenario.json`.
-2. Rohit menyelesaikan data uji. Aturan YARA tetap belum dipakai. Kaysan dan Yazid mulai dengan data contoh.
-3. Yazid memasang `clamd` dan perantara reputasi. Kaysan membuat penggabungan skor. Fardan membuat tahap 1 dan layar persetujuan.
-4. Semua diuji dengan data uji tanpa menyimpan sampel malware di repository.
-5. PR ke `main`, uji ulang kasus B04 (scanner), B06 (feedback kosong), dan A10 (CSV injection), lalu tes bersama.
-
-Prioritas berikutnya: tingkatkan pemantauan feed URLhaus/OpenPhish; sandbox link dan Google Safe
-Browsing tidak dipakai di versi ini, dan YARA belum dipakai.
-
 ## Acuan layar di Figma
 
-Semua layar ada di [file Figma prototype - filemate 2D](https://www.figma.com/design/CnaIBPrpURLRXQOYuRdkZV), halaman **Beranda & Scanner**. Tiap frame punya kartu kuning “Catatan v2” di bawahnya yang menjelaskan perilakunya. Alur cek file bisa dicoba dari titik mulai prototipe “FileMate Check 3 tahap (cek file)”.
+Semua layar ada di file Figma tim, halaman **Beranda & Scanner**. Tiap frame punya kartu kuning “Catatan v2” di bawahnya yang menjelaskan perilakunya. Alur cek file bisa dicoba dari titik mulai prototipe “FileMate Check 3 tahap (cek file)”.
 
 | Frame | Isi |
 | --- | --- |

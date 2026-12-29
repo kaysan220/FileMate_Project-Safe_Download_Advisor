@@ -1,6 +1,8 @@
 # Format Data Uji Pengguna FileMate
 
-Panduan mengisi `docs/uji-pengguna/ringkasan.csv`. Satu baris untuk satu peserta.
+Panduan mengisi `ringkasan.csv`. Satu baris untuk satu peserta.
+
+Data peserta disimpan di luar repo. Yang ada di repo hanya panduan format ini.
 
 ## 1. Tujuan
 
@@ -14,7 +16,7 @@ Panduan mengisi `docs/uji-pengguna/ringkasan.csv`. Satu baris untuk satu peserta
 - Tanpa nama, NIM, nomor HP, email, alamat, atau foto.
 - Umur memakai rentang, bukan angka pasti.
 - Persetujuan peserta dicatat di luar repo. Minta persetujuan sebelum mulai, termasuk untuk memuat kutipan.
-- Repo ini publik. Yang boleh masuk hanya `ringkasan.csv` yang sudah disamarkan. Catatan mentah, rekaman, ekspor Google Forms, dan formulir persetujuan tidak masuk repo.
+- Repo ini publik. `ringkasan.csv`, catatan mentah, rekaman, ekspor Google Forms, dan formulir persetujuan tidak masuk repo, walaupun sudah disamarkan.
 - Matikan pengumpulan alamat email di Google Forms.
 
 ## 3. Urutan uji

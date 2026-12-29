@@ -1,7 +1,8 @@
 # Scanner FileMate
 
 Scanner pada `page/index.html` mengidentifikasi format dari signature byte, membandingkannya
-dengan ekstensi, menjalankan analyzer lokal yang relevan, dan menghitung SHA-256 di browser.
+dengan ekstensi, menjalankan analyzer lokal yang relevan, dan menghitung SHA-256 di browser. Logika utamanya
+ada di `tampilan/js/inspector.js`.
 Pemeriksaan ini bersifat statis: file, executable, macro, dan script tidak dijalankan.
 Scanner bukan antivirus, parser penuh untuk semua format, atau jaminan keamanan.
 
@@ -27,53 +28,58 @@ Format lain atau struktur yang tidak valid dapat menghasilkan `unknown`, `partia
 
 ## Hasil scanner dan penilaian risiko
 
-Tampilan utama hanya menampilkan tiga bagian: **Reputasi VirusTotal**, **Analisis Lokal**, dan
-**Penilaian Akhir**. Label yang ditampilkan: `safe` sebagai `SAFE/LOW RISK`, `suspicious` sebagai
-`SUSPICIOUS`, `malicious` sebagai `DANGEROUS`, dan `unknown` sebagai `UNKNOWN`; status analisis
-lokal `completed`, `partial`, `unsupported`, atau `error` ditampilkan sebagai `COMPLETED`,
-`PARTIAL`, `UNSUPPORTED`, atau `ERROR`. Saat file masih dibaca, Analisis Lokal menampilkan
-“Sedang diperiksa”. Data teknis berikut tetap tersedia di bagian **Detail Teknis Pemeriksaan** yang
-dapat dibuka dan ditutup:
+Hasil utama adalah **Risiko rendah**, **Risiko sedang**, atau **Risiko tinggi**. Tingkat ini dihitung dari empat tanda:
 
-- **Identifikasi file dan hash:** `detected_type` berasal dari signature yang dikenali; `extensionMatch`
-  membedakan `match`, `compatible`, `mismatch`, dan `unknown`. Signature yang cocok dengan
-  ekstensi tidak membuktikan isi file aman atau valid sepenuhnya.
-- **Struktur PE dan section:** header, section, anomali struktur, dan error parser PE.
-- **Import table dan library:** status import, jumlah library dan symbol, serta contoh symbol per library.
-- **Digital signature dan status verifikasinya.**
-- **Static indicators:** temuan dari analyzer statis, beserta finding, alasan, evidence, severity, dan confidence.
-- **Detail hasil VirusTotal:** status, verdict, jumlah engine per kategori, kode error, waktu cek, dan tautan laporan.
-- **Analyzer lokal:** status `completed`, `partial`, `unsupported`, atau `error`, beserta finding,
-  alasan, evidence, severity, dan confidence.
-- Analyzer tambahan ditampilkan sebagai bukti teknis, bukan penentu skor; skor tahap 1 tetap dihitung
-  oleh `nilaiRisikoFile()`.
-- **SHA-256:** dihitung dari byte file pilihan pengguna dengan implementasi SHA-256 streaming di browser (dibaca per chunk 1 MiB; tidak memerlukan Web Crypto).
-- **Pencocokan hash manual:** input harus tepat 64 digit heksadesimal (huruf besar atau kecil
-  diterima) sebelum dibandingkan. Pencocokan hanya membuktikan byte file sama dengan kode yang
-  dimasukkan, bukan bahwa kode tersebut berasal dari pengembang resmi.
-- **Reputasi VirusTotal:** status terpisah (`not_requested`, `pending`, `available`, `not_found`,
-  `unavailable`, atau `error`) dan hanya diminta setelah tindakan eksplisit pengguna.
-- **Keputusan risiko:** `safe`, `suspicious`, `malicious`, atau `unknown`, dengan alasan yang dapat
-  ditinjau. `safe` (SAFE/LOW RISK) hanya diberikan jika analisis lokal `completed` tanpa temuan,
-  tidak ada Certificate Table yang belum diverifikasi, dan VirusTotal melaporkan 0 `malicious` dan
-  0 `suspicious` dengan minimal satu engine yang memberikan hasil. Struktur PE yang valid, VirusTotal
-  0/0 tanpa engine, atau keberadaan Certificate Table tidak membuktikan file aman. `malicious`
-  (DANGEROUS) diprioritaskan saat VirusTotal melaporkan minimal 5 deteksi malicious, walaupun cakupan
-  lokal belum lengkap. Cakupan lokal yang belum lengkap atau reputasi yang tidak tersedia menghasilkan
-  `unknown`, kecuali bukti lain sudah cukup untuk `suspicious` atau `malicious`. Alasan lengkap
-  penilaian juga ditampilkan di bagian ini.
+| Tanda | Bobot | Dianggap tanda bahaya kalau |
+|---|---:|---|
+| Sumber | 2 | File bukan dari situs resmi pembuatnya |
+| Jenis file | 4 | Isi file beda dengan yang dikira pengguna, atau namanya menyamar |
+| Checksum | 4 | Kode SHA-256 beda dengan kode resmi yang ditempel pengguna |
+| Desakan | 1 | Ada yang membuat pengguna terburu-buru |
 
-Analyzer menggunakan pembacaan dengan batas waktu dan batas byte per format. SHA-256 browser
-dibatasi **2 GiB**. Hash dihitung per chunk 1 MiB sehingga seluruh file tidak perlu dimuat sekaligus ke memori, tetapi tetap dibaca sampai selesai. Batas ini hanya berlaku untuk hash; analyzer tetap mengikuti batasnya masing-masing.
-Jika batas terlampaui, hash tidak dihitung; file asli tidak dikirim ke backend.
+Skor 0–1 berarti Rendah, 2–3 Sedang, dan 4 ke atas Tinggi, dengan skor maksimal 11. Tiap tanda berstatus
+**Tanda bahaya**, **Aman**, atau **Belum bisa dibuktikan**. Status terakhir tidak menambah skor. Kalau tahap 2
+atau tahap 3 mendeteksi malware, hasilnya langsung Tinggi. Risiko rendah bukan jaminan file aman.
+
+Pemeriksaan dibagi tiga tahap:
+
+1. **Tahap 1, di browser.** Nama, jenis asli, sumber, dan checksum. File tidak dikirim.
+2. **Tahap 2, cek reputasi.** Hanya berjalan setelah tombol ditekan. Yang dikirim hanya SHA-256.
+3. **Tahap 3, pindai mendalam.** Hanya untuk program, skrip, arsip berisi program, atau dokumen bermakro
+   sampai 20 MB. Bagian yang berisiko dikirim ke ClamAV di server setelah pengguna setuju, dipindai di
+   memori, dan tidak disimpan. Hasil "Tidak terdeteksi" bukan bukti aman.
+
+Bagian **Detail teknis** dapat dibuka untuk melihat rincian skor, magic bytes, isi arsip ZIP, SHA-256, dan
+hasil analyzer tambahan. Status analyzer adalah `completed` (selesai), `partial` (sebagian), `unsupported`
+(belum bisa diperiksa), atau `error`. Analyzer tambahan hanya menjadi bukti teknis dan tidak mengubah skor.
+Skor tahap 1 tetap dihitung oleh `nilaiRisikoFile()`.
+
+`tampilan/js/risk_assessment.js` memakai kategori lain (`safe`, `suspicious`, `malicious`, `unknown`). Berkas itu
+tidak dimuat halaman mana pun dan hanya dipakai tes.
+
+## SHA-256
+
+| Ukuran file | Cara menghitung |
+|---|---|
+| Sampai 200 MB | Sekaligus, dengan `crypto.subtle` bawaan browser |
+| Di atas 200 MB sampai 2 GB | Per 1 MB, dengan progres dan bisa dibatalkan |
+| Di atas 2 GB | Tidak dihitung. Tahap 1 tetap berjalan, tetapi tahap 2 tidak tersedia |
+
+Kode resmi yang ditempel pengguna harus tepat 64 digit heksadesimal, huruf besar atau kecil. Kode yang
+cocok hanya membuktikan isi file sama dengan kode itu, bukan bahwa kodenya berasal dari pembuat resmi.
+Batas ini hanya berlaku untuk SHA-256; analyzer mengikuti batasnya masing-masing.
 
 ## VirusTotal dan privasi
 
-Lookup backend `POST /api/virustotal/lookup` menerima satu field `{ "sha256": "<64 hex>" }`.
+Tombol cek reputasi memakai `POST /api/cek/reputasi-file`. Endpoint ini menerima satu field `{ "sha256": "<64 hex>" }`.
 File, `Blob`, dan byte file tidak diterima atau diunggah. Browser mengirim hash hanya setelah
 pengguna menekan tombol reputasi; hash dapat diketahui oleh FileMate dan VirusTotal. API key
-disimpan hanya di environment server sebagai `VIRUSTOTAL_API_KEY`. Konfigurasi kosong membuat
-lookup berstatus `unavailable` (`not_configured`) tanpa request eksternal.
+disimpan hanya di environment server sebagai `VIRUSTOTAL_API_KEY`. Konfigurasi kosong menghasilkan `503`
+tanpa request eksternal, dan hasil tahap 1 tetap tampil. File baru disebut terdeteksi kalau minimal 5 mesin
+menandainya sebagai malware.
+
+`POST /api/virustotal/lookup` mengembalikan hasil yang lebih lengkap dengan batas yang sama, tetapi saat ini
+tidak dipakai frontend.
 
 Skema request, respons, error, cache, dan rate limit lengkap ada di
 [API_CONTRACT.md](API_CONTRACT.md). Risiko dan ancaman umum dibahas di [SECURITY.md](SECURITY.md).
