@@ -1789,7 +1789,7 @@ PROSEDUR main()
             TAMPILKAN "Sampai jumpa"
             BERHENTI
         SELAIN JIKA pilihan = "1" MAKA
-            cek_file()                             // SHA-256, magic bytes, ekstensi asli file nyata
+            cek_file()                             // SHA-256, magic bytes, jenis, MIME, izin file nyata
         SELAIN JIKA pilihan = "2" MAKA
             mulai_simulasi()
         SELAIN JIKA pilihan = "3" MAKA
@@ -1897,6 +1897,35 @@ FUNGSI buat_kode_peserta() -> teks
         AKHIR JIKA
     AKHIR SELAMA
 AKHIR FUNGSI
+
+
+FUNGSI tampilkan_bukti(file) -> himpunan
+    dicek <- himpunan kosong
+    SELAMA BENAR
+        pilih <- input angka 0-3
+        JIKA pilih = "0" MAKA KEMBALIKAN dicek
+        JIKA pilih = "1" MAKA
+            TAMPILKAN pengirim dan alamat/kontak yang dikenal ; TAMBAHKAN "sumber" ke dicek
+        SELAIN JIKA pilih = "2" MAKA
+            TAMPILKAN nama asli, jenis file, magic bytes, tipe MIME   // dari skenario.json
+            TAMBAHKAN "jenis" ke dicek
+        SELAIN JIKA pilih = "3" MAKA
+            kode_file <- SHA-256 dari baca_bukti_sistem()   // file.hash kalau isinya tidak terbaca
+            TAMPILKAN kode_file, sumber perhitungan, dan SAMA / BEDA dengan kode resmi (kalau ada)
+            TAMBAHKAN "checksum" ke dicek
+        AKHIR JIKA
+    AKHIR SELAMA
+AKHIR FUNGSI
+
+
+PROSEDUR cek_file()                                // menu 1
+    path <- input lokasi file, diulang sampai filenya ada (kosong = kembali ke menu)
+    bukti <- baca_bukti_sistem(path)               // perintah Linux, atau Python sebagai cadangan
+    TAMPILKAN nama, lokasi, ukuran, SHA-256, magic bytes, jenis asli
+    JIKA bukti.mime ada MAKA TAMPILKAN tipe MIME   // KOSONG pada mode cadangan Python
+    TAMPILKAN izin file dan ekstensi asli
+    TAMPILKAN kesimpulan: MENCURIGAKAN beserta alasannya, atau tidak ada tanda penyamaran
+AKHIR PROSEDUR
 
 
 PROSEDUR tulis_log(nama_file, header, baris)       // dipakai catat_log_pilihan() dan catat_log_hasil()
