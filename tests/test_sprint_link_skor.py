@@ -72,6 +72,46 @@ class TestSprintLinkSkor(unittest.TestCase):
             },
         )
 
+    def test_host_ipv4_browser_dinormalisasi_dan_mendapat_skor_teknis(self):
+        for teks in ("127.1", "0x7f.0.0.1", "0177.0.0.1", "2130706433"):
+            with self.subTest(teks=teks):
+                link = algoritma.rapikan_link(teks)
+                self.assertEqual(link["host"], "127.0.0.1")
+                self.assertEqual(
+                    algoritma.nilai_risiko_link(link, self.merek, False)["skor"],
+                    2,
+                )
+
+    def test_host_invalid_ditolak(self):
+        tidak_valid = (
+            "999.1.1.1",
+            "1.2.3.4.5",
+            "<b>.com",
+            "mitraniaga.example%2f.jahat.example",
+            "mitraniaga%FF.example",
+            "mitra%20niaga.example",
+        )
+        for teks in tidak_valid:
+            with self.subTest(teks=teks):
+                self.assertIsNone(algoritma.rapikan_link(teks))
+
+    def test_backslash_host_browser_dan_kredensial_mendapat_skor_sesuai(self):
+        link_backslash = algoritma.rapikan_link(r"mitraniaga.example\@jahat.example")
+        self.assertEqual(link_backslash["host"], "mitraniaga.example")
+        self.assertEqual(
+            algoritma.nilai_risiko_link(link_backslash, self.merek, False)["skor"],
+            0,
+        )
+
+        link_kredensial = algoritma.rapikan_link(
+            "https://mitraniaga.example@situs-lain.example/masuk"
+        )
+        self.assertEqual(link_kredensial["host"], "situs-lain.example")
+        self.assertEqual(
+            algoritma.nilai_risiko_link(link_kredensial, self.merek, False)["skor"],
+            2,
+        )
+
     def test_tanpa_daftar_merek_menandai_kemiripan_belum_terbukti(self):
         hasil = algoritma.nilai_risiko_link(
             algoritma.rapikan_link("https://mitranlaga.example/bayar"),

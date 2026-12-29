@@ -1,6 +1,7 @@
 import ipaddress
 import re
-from urllib.parse import urlsplit
+import unicodedata
+from urllib.parse import unquote, urlsplit
 
 SKOR_AWAL = 100
 PENALTI_MALWARE = 20
@@ -23,6 +24,48 @@ EKSTENSI_APLIKASI = frozenset({
 COCOK = "cocok"
 TIDAK_COCOK = "tidak"
 BELUM_TERBUKTI = "belum_bisa_dibuktikan"
+
+
+def _normalisasi_host_ipv4(host):
+    """Normalisasi host numerik seperti parser URL browser."""
+    bagian = host.split(".")
+    terakhir = bagian[-1].lower()
+    angka_terakhir_hex = terakhir.startswith("0x") and all(
+        karakter in "0123456789abcdef" for karakter in terakhir[2:]
+    )
+    angka_terakhir_desimal = bagian[-1].isascii() and bagian[-1].isdigit()
+    if not (angka_terakhir_hex or angka_terakhir_desimal):
+        return host
+    if len(bagian) > 4:
+        return None
+
+    angka = []
+    for komponen in bagian:
+        komponen_lower = komponen.lower()
+        if komponen_lower.startswith("0x"):
+            digit, basis = komponen_lower[2:], 16
+            valid = all(karakter in "0123456789abcdef" for karakter in digit)
+        elif len(komponen) > 1 and komponen.startswith("0"):
+            digit, basis = komponen[1:], 8
+            valid = all(karakter in "01234567" for karakter in digit)
+        else:
+            digit, basis = komponen, 10
+            valid = komponen.isascii() and komponen.isdigit()
+        if not valid:
+            return None
+        try:
+            angka.append(int(digit, basis) if digit else 0)
+        except ValueError:
+            return None
+
+    if any(nilai > 255 for nilai in angka[:-1]):
+        return None
+    if angka[-1] >= 1 << (8 * (5 - len(angka))):
+        return None
+
+    alamat = sum(nilai << (24 - 8 * indeks) for indeks, nilai in enumerate(angka[:-1]))
+    alamat += angka[-1]
+    return ".".join(str((alamat >> geser) & 255) for geser in (24, 16, 8, 0))
 
 
 def periksa_jawaban(soal, pilihan):
@@ -81,6 +124,12 @@ def rapikan_link(teks):
     if not isinstance(teks, str) or not teks or any(kar.isspace() for kar in teks):
         return None
 
+    pemisah = re.search(r"[?#]", teks)
+    if pemisah:
+        teks = teks[:pemisah.start()].replace("\\", "/") + teks[pemisah.start():]
+    else:
+        teks = teks.replace("\\", "/")
+
     skema = re.match(r"^([a-z][a-z0-9+.-]*)://", teks, re.IGNORECASE)
     if skema and skema.group(1).lower() not in ("http", "https"):
         return None
@@ -94,6 +143,11 @@ def rapikan_link(teks):
     if url.scheme.lower() not in ("http", "https") or not nama_host:
         return None
 
+    try:
+        nama_host = unquote(nama_host, errors="strict")
+    except UnicodeError:
+        return None
+
     if ":" in nama_host:
         try:
             ipaddress.IPv6Address(nama_host)
@@ -103,15 +157,24 @@ def rapikan_link(teks):
             return None
         host = f"[{nama_host.lower()}]"
     else:
+        if any(
+            karakter.isspace()
+            or unicodedata.category(karakter) == "Cc"
+            or karakter in "#%/:<>?@[\\]^|"
+            for karakter in nama_host
+        ):
+            return None
         try:
             host = nama_host.encode("idna").decode("ascii").lower()
         except UnicodeError:
             return None
-        if any(kar in host for kar in "/?#@[]:\\") or any(ord(kar) < 33 or ord(kar) == 127 for kar in host):
-            return None
 
     if host.endswith("."):
         host = host[:-1]
+    if not host.startswith("["):
+        host = _normalisasi_host_ipv4(host)
+        if host is None:
+            return None
     if "." not in host and not host.startswith("["):
         return None
 
