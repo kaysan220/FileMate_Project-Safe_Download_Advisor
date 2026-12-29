@@ -1784,7 +1784,7 @@ Versi terminal FileMate. Program ini membaca `data/skenario.json` yang sama deng
 ```text
 PROSEDUR main()
     SELAMA BENAR
-        pilihan <- pilih_menu()                    // tampilkan banner, lalu minta angka 0-3
+        pilihan <- pilih_menu()                    // tampilkan banner, lalu minta angka 0-4
         JIKA pilihan = "0" MAKA
             TAMPILKAN "Sampai jumpa"
             BERHENTI
@@ -1794,6 +1794,8 @@ PROSEDUR main()
             mulai_simulasi()
         SELAIN JIKA pilihan = "3" MAKA
             tampilkan_panduan()
+        SELAIN JIKA pilihan = "4" MAKA
+            cek_link()                             // menilai alamat link, tanpa internet
         AKHIR JIKA
     AKHIR SELAMA
     // Ctrl+C atau EOF menghentikan program dengan pesan penutup, tanpa traceback
@@ -1809,6 +1811,7 @@ PROSEDUR tampilkan_panduan()
         P -> -PENALTI_PETUNJUK, dihitung sekali per kasus
         L -> hanya di kasus HASH, tanpa potongan, kasus langsung selesai
     TAMPILKAN SKOR_AWAL, batas kategori risiko, dan lokasi log "sprint_logic/log/"
+    TAMPILKAN cara memakai Cek Link dan batasannya
     // angka penalti dibaca dari konstanta algoritma.py, tidak ditulis manual
 AKHIR PROSEDUR
 ```
@@ -1925,6 +1928,34 @@ PROSEDUR cek_file()                                // menu 1
     JIKA bukti.mime ada MAKA TAMPILKAN tipe MIME   // KOSONG pada mode cadangan Python
     TAMPILKAN izin file dan ekstensi asli
     TAMPILKAN kesimpulan: MENCURIGAKAN beserta alasannya, atau tidak ada tanda penyamaran
+AKHIR PROSEDUR
+
+
+FUNGSI baca_merek() -> daftar atau KOSONG
+    COBA baca data/uji/merek.json
+    JIKA berkas hilang, rusak, atau bukan daftar teks MAKA
+        TAMPILKAN peringatan ; KEMBALIKAN KOSONG
+    AKHIR JIKA
+    KEMBALIKAN daftar merek
+AKHIR FUNGSI
+
+
+PROSEDUR cek_link()                                // menu 4
+    SELAMA BENAR
+        teks <- input link ; JIKA kosong MAKA KELUAR
+        link <- rapikan_link(teks)                 // buang query, #, dan kredensial
+        JIKA link ada MAKA BERHENTI
+        TAMPILKAN "Link tidak valid"
+    AKHIR SELAMA
+    ULANGI jawaban <- input "Ada desakan? (y/t)" SAMPAI jawaban = "y" ATAU "t"
+
+    hasil <- nilai_risiko_link(link, baca_merek(), jawaban = "y")
+        // mirip merek 4, ciri teknis 2, desakan 1; batas kategori sama dengan bagian 4.2
+        // daftar merek KOSONG -> mirip merek "belum bisa dicek", tidak menambah skor
+    TAMPILKAN alamat, skor dari 7, kategori, alasan tiap tanda, langkah aman sesuai kategori
+    TAMPILKAN "Laporan phishing dan umur domain hanya dicek di versi web"
+    TAMPILKAN "Risiko rendah bukan jaminan aman"
+    // link tidak dibuka dan tidak ditulis ke log
 AKHIR PROSEDUR
 
 

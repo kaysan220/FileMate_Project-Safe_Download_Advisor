@@ -84,7 +84,7 @@ kiriman.reset_batas_kiriman()
 ### 2.2 Tes CLI `sprint_logic/`
 
 ```bash
-python -m unittest tests.test_sprint_data tests.test_sprint_bukti tests.test_sprint_skor tests.test_sprint_tampilan -v
+python -m unittest tests.test_sprint_data tests.test_sprint_bukti tests.test_sprint_skor tests.test_sprint_tampilan tests.test_sprint_link_skor tests.test_sprint_link_menu -v
 ```
 
 | File | Yang diuji |
@@ -93,8 +93,10 @@ python -m unittest tests.test_sprint_data tests.test_sprint_bukti tests.test_spr
 | `test_sprint_bukti.py` | Submenu periksa, file dummy, ekstensi ganda di Cek File, izin file log |
 | `test_sprint_skor.py` | Skor CLI sama dengan kalkulator web, petunjuk sekali per kasus, jebakan dan langganan mengakhiri kasus |
 | `test_sprint_tampilan.py` | `tutup_kasus()` untuk status `selesai`, `jebakan_dibuka`, `langganan` di ketiga kasus (ending, pelajaran, teks langganan, risiko file tertinggi beserta alasan yang `cocok`); `feedback_akhir()` dengan ringkasan `None`, `aturan_terlemah` `None`, dan ringkasan lengkap, serta sisa file di HASH yang selesai ditulis "tidak dipakai" (bukan "tidak diputuskan"); panduan memakai angka penalti dari konstanta; `minta_pilihan()` mengembalikan huruf besar |
+| `test_sprint_link_skor.py` | `rapikan_link()` dan `nilai_risiko_link()`: contoh di `cek_link.json`, link tidak valid, kredensial dan query dibuang |
+| `test_sprint_link_menu.py` | Menu Cek Link: link tidak valid dan jawaban selain y/t diminta ulang, Enter kosong kembali ke menu, `merek.json` hilang atau rusak, link tidak masuk log, tanpa akses internet |
 
-Uji manual: jalankan `python sprint_logic/Logika_Python.py` lalu mainkan tiga alur di bawah.
+Uji manual: jalankan `python sprint_logic/Logika_Python.py` lalu mainkan alur di bawah.
 
 | Alur | Input per kasus (FATIGUE / SPOOFING / HASH) | Yang diharapkan |
 |------|---------------------------------------------|-----------------|
@@ -102,6 +104,14 @@ Uji manual: jalankan `python sprint_logic/Logika_Python.py` lalu mainkan tiga al
 | HASH langsung pasang versi Gratis | FATIGUE dan SPOOFING benar; di HASH, kalau versi Gratis muncul lebih dulu (urutan file acak), langsung pilih A | Kasus HASH "Selesai, 1 file tidak dipakai", alasan tetap "Semua keputusanmu tepat" |
 | Semua dibuka | Pilih A terus sampai jebakan terbuka | Tiap kasus berakhir di jebakan pertama, badEnding tampil, sisa file tercatat "tidak diputuskan", skor 40 TINGGI |
 | Langganan | FATIGUE dan SPOOFING benar, HASH pilih L | Kasus HASH "Selesai lewat langganan", teks langganan tampil, skor 100 |
+
+Uji manual menu 4 (Cek Link):
+
+| Link | Ada desakan? | Yang diharapkan |
+|------|--------------|-----------------|
+| `https://mitraniaga.example/tagihan` | t | 0 dari 7, RENDAH, domain resmi |
+| `http://toko-baru.example` | y | 3 dari 7, SEDANG |
+| `https://mitranlaga.example/bayar` | y | 5 dari 7, TINGGI, beda tipis dengan `mitraniaga.example` |
 
 ---
 
