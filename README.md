@@ -105,8 +105,9 @@ Di Windows, pakai `python sprint_logic/Logika_Python.py`.
 | Menu | Kegunaan |
 |------|----------|
 | `1` Cek File | Menampilkan SHA-256, *magic bytes*, jenis asli, tipe MIME, dan izin sebuah file, serta tanda kalau namanya menyamar |
-| `2` Mulai Simulasi | Tiga kasus berurutan: `FATIGUE`, `SPOOFING`, lalu `HASH` |
-| `3` Tampilkan Panduan | Cara bermain, pilihan tombol, dan aturan skor |
+| `2` Cek Link | Menilai alamat link tanpa membukanya: mirip merek, ciri teknis, dan desakan |
+| `3` Mulai Simulasi | Tiga kasus berurutan: `FATIGUE`, `SPOOFING`, lalu `HASH` |
+| `4` Tampilkan Panduan | Cara bermain, pilihan tombol, dan aturan skor |
 | `0` Keluar | Menutup program |
 
 Simulasi tidak menanyakan nama. Peserta memakai kode `P01` sampai `P99`. Kalau dikosongkan, program memakai nomor terkecil yang belum ada di `hasil.csv`.
@@ -118,10 +119,11 @@ Disalin dari program yang dijalankan di Windows. Bagian yang dipotong ditandai `
 ```text
 --- FILEMATE CLI ---
 1: Cek File
-2: Mulai Simulasi
-3: Tampilkan Panduan
+2: Cek Link
+3: Mulai Simulasi
+4: Tampilkan Panduan
 0: Keluar
-Pilih menu (0-3): 2
+Pilih menu (0-4): 3
 Masukkan kode peserta (P01-P99) atau tekan Enter untuk otomatis:
 
 Hai, P01, simulasi akan segera dimulai!
@@ -214,6 +216,39 @@ Alasan: Semua keputusanmu tepat.
 Saran: Pertahankan ketelitianmu dan selalu periksa detail file sebelum mengambil keputusan.
 =======================================
 ```
+
+Contoh menu Cek Link:
+
+```text
+Pilih menu (0-4): 2
+
+--- CEK LINK ---
+Tempel link yang mau dicek. Link tidak dibuka, yang dinilai hanya alamatnya.
+Tekan Enter tanpa isi untuk kembali ke menu.
+Link: https://mitranlaga.example/bayar?id=123
+Ada desakan? (y/t): y
+
+--- HASIL CEK LINK ---
+  Alamat      : mitranlaga.example/bayar
+  Skor risiko : 5 dari 7
+  Kategori    : TINGGI
+  Tanda yang dicek:
+    - Mirip merek (ada tanda, +4)
+      Beda tipis dengan mitraniaga.example ("mitranlaga" vs "mitraniaga").
+    - Ciri teknis (tidak ada tanda)
+      Bukan alamat IP, tanpa tanda @, bukan pemendek link. HTTPS bukan tanda aman.
+    - Desakan (ada tanda, +1)
+      Ada desakan dari pengirim.
+  Langkah aman:
+    - Jangan buka link ini, dan jangan isi login, OTP, atau data apa pun.
+    - Buka situs resminya dengan mengetik alamatnya sendiri.
+    - Tanya pengirimnya lewat kontak yang kamu simpan.
+  Catatan:
+    - Laporan phishing dan umur domain hanya dicek di versi web.
+    - Risiko rendah bukan jaminan aman.
+```
+
+Cek Link berjalan tanpa internet dan link-nya tidak ditulis ke log. Laporan phishing dan umur domain hanya dicek di versi web, jadi risiko rendah bukan jaminan aman.
 
 ### Integrasi Linux
 

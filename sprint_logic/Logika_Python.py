@@ -22,7 +22,11 @@ from algoritma import (
     SKOR_AWAL,
     BOBOT_ATURAN,
     COCOK,
+    TIDAK_COCOK,
+    BELUM_TERBUKTI,
     nilai_risiko_file,
+    rapikan_link,
+    nilai_risiko_link,
 )
 
 KATEGORI = ("FATIGUE", "SPOOFING", "HASH")
@@ -253,7 +257,12 @@ def tampilkan_panduan() -> None:
     print("  Tempel lokasi file di komputermu (boleh pakai tanda petik). FileMate menunjukkan")
     print("  kode file (SHA-256), jenis aslinya, dan tanda kalau namanya menyamar.")
     print("")
-    print("Menu 2: Mulai Simulasi")
+    print("Menu 2: Cek Link")
+    print("  Tempel link, lalu jawab apakah pengirimnya mendesak. FileMate menilai alamatnya saja:")
+    print("  kemiripan dengan merek, ciri teknis, dan desakan. Link tidak dibuka dan tidak dicatat.")
+    print("  Laporan phishing dan umur domain hanya dicek di versi web.")
+    print("")
+    print("Menu 3: Mulai Simulasi")
     print("  1. Isi kode peserta P01-P99, atau tekan Enter untuk kode otomatis. Nama tidak ditanyakan.")
     print("  2. Ada 3 kasus, selalu dengan urutan ini:")
     print("       FATIGUE  : email kantor yang mendesak")
@@ -279,14 +288,15 @@ def pilih_menu() -> str:
     tampilkan_header()
     print("\n--- FILEMATE CLI ---")
     print("1: Cek File")
-    print("2: Mulai Simulasi")
-    print("3: Tampilkan Panduan")
+    print("2: Cek Link")
+    print("3: Mulai Simulasi")
+    print("4: Tampilkan Panduan")
     print("0: Keluar")
     while True:
-        pilih = input("Pilih menu (0-3): ").strip()
-        if pilih in {"0", "1", "2", "3"}:
+        pilih = input("Pilih menu (0-4): ").strip()
+        if pilih in {"0", "1", "2", "3", "4"}:
             return pilih
-        print("Pilihan tidak valid. Masukkan angka 0-3.")
+        print("Pilihan tidak valid. Masukkan angka 0-4.")
 
 
 def pilih_3_skenario(daftar: list) -> list:
@@ -587,6 +597,80 @@ def cek_file() -> None:
     else:
         print("  Kesimpulan          : Tidak ditemukan tanda penyamaran.")
     print("  Tips                : Bandingkan SHA-256 di atas dengan hash resmi dari situs pembuat file.")
+
+
+def baca_merek():
+    """Membaca daftar domain resmi. Mengembalikan None kalau berkasnya tidak bisa dipakai."""
+    path = os.path.join(ROOT_PROYEK, "data", "uji", "merek.json")
+    try:
+        with open(path, "r", encoding="utf-8") as berkas:
+            merek = json.load(berkas)
+        if not isinstance(merek, list) or not merek or not all(isinstance(m, str) and m for m in merek):
+            raise ValueError("isinya harus daftar domain")
+        return merek
+    except (OSError, ValueError, RecursionError) as error:
+        print(f"Peringatan: daftar merek tidak bisa dibaca ({error}). Kemiripan merek tidak dicek.")
+        return None
+
+
+def cek_link() -> None:
+    """Menu 2: menilai alamat link tanpa membukanya dan tanpa mencatatnya ke log."""
+    print("\n--- CEK LINK ---")
+    print("Tempel link yang mau dicek. Link tidak dibuka, yang dinilai hanya alamatnya.")
+    print("Tekan Enter tanpa isi untuk kembali ke menu.")
+
+    while True:
+        teks = input("Link: ").strip()
+        if not teks:
+            return
+        link = rapikan_link(teks)
+        if link:
+            break
+        print("Link tidak valid. Contoh yang benar: https://tokobuku.example/promo")
+
+    while True:
+        jawaban = input("Ada desakan? (y/t): ").strip().lower()
+        if jawaban in {"y", "t"}:
+            break
+        print("Jawab dengan y atau t.")
+
+    hasil = nilai_risiko_link(link, baca_merek(), jawaban == "y")
+    alamat = "".join(kar if kar.isprintable() else "?" for kar in link["tampil"])
+    teks_status = {COCOK: "ada tanda", TIDAK_COCOK: "tidak ada tanda", BELUM_TERBUKTI: "belum bisa dicek"}
+
+    print("\n--- HASIL CEK LINK ---")
+    print(f"  Alamat      : {alamat}")
+    print(f"  Skor risiko : {hasil['skor']} dari {hasil['skor_maks']}")
+    print(f"  Kategori    : {hasil['kategori']}")
+    print("  Tanda yang dicek:")
+    for aturan in hasil["aturan"]:
+        nilai = f", +{aturan['bobot']}" if aturan["status"] == COCOK else ""
+        print(f"    - {aturan['nama']} ({teks_status[aturan['status']]}{nilai})")
+        print(f"      {aturan['alasan']}")
+    print("  Langkah aman:")
+    for langkah in LANGKAH_AMAN_LINK[hasil["kategori"]]:
+        print(f"    - {langkah}")
+    print("  Catatan:")
+    print("    - Laporan phishing dan umur domain hanya dicek di versi web.")
+    print("    - Risiko rendah bukan jaminan aman.")
+
+
+LANGKAH_AMAN_LINK = {
+    "RENDAH": (
+        "Kalau ragu, buka situs resminya dengan mengetik alamatnya sendiri.",
+        "Kalau link ini mengunduh file, cek file-nya lewat menu Cek File.",
+    ),
+    "SEDANG": (
+        "Jangan isi login, OTP, atau data apa pun sebelum yakin.",
+        "Buka situs resminya dengan mengetik alamatnya sendiri.",
+        "Tanya pengirimnya lewat kontak yang kamu simpan.",
+    ),
+    "TINGGI": (
+        "Jangan buka link ini, dan jangan isi login, OTP, atau data apa pun.",
+        "Buka situs resminya dengan mengetik alamatnya sendiri.",
+        "Tanya pengirimnya lewat kontak yang kamu simpan.",
+    ),
+}
 
 
 PENJELASAN_JENIS = {
@@ -938,8 +1022,10 @@ def main() -> None:
             elif pilihan == "1":
                 cek_file()
             elif pilihan == "2":
-                mulai_simulasi()
+                cek_link()
             elif pilihan == "3":
+                mulai_simulasi()
+            elif pilihan == "4":
                 tampilkan_panduan()
     except (KeyboardInterrupt, EOFError):
         print("\nProgram dihentikan oleh pengguna. Terima kasih telah menggunakan FILEMATE CLI.")
