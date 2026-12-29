@@ -265,7 +265,7 @@ AKHIR FUNGSI
 | File yang tidak sempat atau belum diputuskan | 0 |
 
 Contoh: membuka 1 jebakan, menghapus 1 file aman, memakai 1 petunjuk.
-`100 − (15 + 5 + 5) = 75` → kategori **SEDANG** (Perlu latihan).
+`100 − (20 + 5 + 5) = 70` → kategori **SEDANG** (Perlu latihan).
 
 ### 4.2 Penilaian risiko file
 
@@ -1823,8 +1823,7 @@ PROSEDUR mulai_simulasi()
         KEMBALIKAN
     AKHIR JIKA
 
-    pseudonim <- buat_pseudonim(minta_nama())      // "Kaysan" -> "K***n"
-    kode <- buat_kode_peserta()                    // P001, atau acak kalau dikosongkan
+    kode <- buat_kode_peserta()                    // P01-P99, nama tidak ditanyakan
     daftar_hasil <- [], aturan_terlewat <- []
     ringkasan <- {petunjuk: 0, aturan_terlemah: KOSONG, kasus: []}
 
@@ -1878,9 +1877,39 @@ PROSEDUR mulai_simulasi()
     kategori <- kategori_risiko(skor)
     kelemahan <- cari_kelemahan(daftar_hasil)
     ringkasan.aturan_terlemah <- aturan_terlemah(aturan_terlewat)
-    feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil, ringkasan)
+    feedback_akhir(kode, skor, kategori, kelemahan, daftar_hasil, ringkasan)
     catat_log_hasil(...)                           // sprint_logic/log/hasil.csv
 AKHIR PROSEDUR
+
+
+FUNGSI buat_kode_peserta() -> teks
+    SELAMA BENAR
+        kode <- input pemain, dijadikan huruf besar
+        JIKA kode cocok dengan P01 sampai P99 MAKA KEMBALIKAN kode
+        JIKA kode tidak kosong MAKA
+            TAMPILKAN "Kode peserta tidak valid"       // P00, P1, P100, dan nama ditolak
+        SELAIN ITU
+            terpakai <- semua kode di sprint_logic/log/hasil.csv
+            UNTUK SETIAP nomor DARI 1 SAMPAI 99
+                JIKA kode nomor itu tidak ada di terpakai MAKA KEMBALIKAN kode nomor itu
+            AKHIR UNTUK
+            TAMPILKAN "Kode P01-P99 sudah terpakai semua"
+        AKHIR JIKA
+    AKHIR SELAMA
+AKHIR FUNGSI
+
+
+PROSEDUR tulis_log(nama_file, header, baris)       // dipakai catat_log_pilihan() dan catat_log_hasil()
+    BUAT folder log (izin 700 di Linux)
+    JIKA berkas sudah ada DAN baris pertamanya bukan header MAKA
+        GANTI NAMA berkas menjadi <nama>_lama.csv      // _lama_2, _lama_3 kalau sudah ada
+    AKHIR JIKA
+    JIKA berkas belum ada atau kosong MAKA TULIS header
+    TAMBAHKAN baris
+    ATUR izin berkas 600 (di Linux)
+AKHIR PROSEDUR
+// log_pilihan.csv : waktu, kode, step, id_soal, jenis, nama_file, pilihan, status
+// hasil.csv       : waktu, kode, skor, kategori, kelemahan
 
 
 PROSEDUR tutup_kasus(sken, status_kasus)
@@ -1902,7 +1931,7 @@ PROSEDUR tutup_kasus(sken, status_kasus)
 AKHIR PROSEDUR
 
 
-PROSEDUR feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil, ringkasan = KOSONG)
+PROSEDUR feedback_akhir(kode, skor, kategori, kelemahan, daftar_hasil, ringkasan = KOSONG)
     ringkasan <- ringkasan JIKA berupa dictionary, SELAIN ITU {}
     TAMPILKAN skor, kategori risiko (nilai kebiasaan pemain), dan jumlah petunjuk
     belum_diputuskan <- 0
@@ -1932,24 +1961,24 @@ PROSEDUR feedback_akhir(pseudonim, skor, kategori, kelemahan, daftar_hasil, ring
 AKHIR PROSEDUR
 ```
 
-Flowchart satu kasus di CLI:
+Flowchart satu kasus di CLI. Nomor (1)-(9) sama dengan komentar di `mulai_simulasi()`:
 
 ```mermaid
 flowchart TD
-    A([Kasus dimulai]) --> B[Tampilkan file berikutnya]
-    B --> C{Pilihan pemain}
-    C -- C: Periksa --> D[Submenu 1 pengirim, 2 jenis, 3 kode file] --> C
-    C -- P: Petunjuk --> E[Tampilkan petunjuk, potongan sekali per kasus] --> C
-    C -- L: Langganan, hanya HASH --> L[status = langganan]
-    C -- A atau B --> F[periksa_jawaban dan feedback_step]
-    F --> G{Jebakan dibuka?}
+    A([Kasus dimulai]) --> B["(1) Tampilkan file"]
+    B --> C{"(2) Pilihan pemain"}
+    C -- C: Periksa --> D["(3) Bukti: 1 pengirim, 2 jenis, 3 kode file"] --> C
+    C -- P: Petunjuk --> E["(3) Petunjuk, potongan sekali per kasus"] --> C
+    C -- L: Langganan --> L["(4) Khusus HASH: status = langganan"]
+    C -- A atau B --> F["(5) Nilai keputusan, feedback, log"]
+    F --> G{"(6) Jebakan dibuka?"}
     G -- Ya --> J[status = jebakan_dibuka]
-    G -- Tidak --> H{HASH dan file aman dibuka?}
+    G -- Tidak --> H{"(7) HASH dan file aman dibuka?"}
     H -- Ya --> S[status = selesai]
-    H -- Tidak --> I{Masih ada file?}
+    H -- Tidak --> I{"(8) Masih ada file?"}
     I -- Ya --> B
     I -- Tidak --> S
-    L --> T[tutup_kasus]
+    L --> T["(9) Tutup kasus"]
     J --> T
     S --> T
     T --> K([Kasus berikutnya atau feedback_akhir])

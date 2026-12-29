@@ -25,7 +25,7 @@ Proyek ini adalah Mini PBL Semester 1 dari Tim Satgas Salah Download, Kelompok 6
 
 ## Fitur
 
-- **Lab simulasi.** Tiga kasus acak dengan tombol X-Ray Inspect, Cek SHA-256, dan petunjuk analis. Setiap file harus diputuskan: buka atau hapus.
+- **Lab simulasi.** Tiga kasus dalam satu hari: email kantor, chat undangan, dan tutorial aplikasi gratis. Pemain bisa melihat properti file, mengecek pengirim, bertanya ke orangnya, melaporkan file, membandingkan kode SHA-256, atau meminta petunjuk, lalu memutuskan: buka atau hapus. Alat periksa hanya menampilkan fakta, jadi pemain yang menilai.
 - **Pemeriksa file lokal.** Memeriksa *magic bytes* dan ekstensi ganda, lalu memberi status Aman, Perhatian, atau Bahaya. Pemeriksaan berjalan di browser dan isi file tidak diunggah.
 - **Cek SHA-256.** Menghitung sidik jari file, mencocokkannya dengan hash resmi, dan membuka hasil pencariannya di VirusTotal.
 - **Evaluasi akhir.** Menampilkan skor, kategori risiko, diagnosis kesalahan, dan rincian keputusan.
@@ -64,8 +64,8 @@ Skor dimulai dari **100** dan berkurang sesuai keputusan pengguna:
 Kebutuhan: **Python 3.10 atau lebih baru** dan Git.
 
 ```bash
-git clone https://github.com/kaysan220/FileMate-Save_Download_Advisor.git
-cd FileMate-Save_Download_Advisor
+git clone https://github.com/kaysan220/FileMate_Project-Safe_Download_Advisor.git
+cd FileMate_Project-Safe_Download_Advisor
 pip install -r backend/requirements.txt
 python backend/wsgi.py
 ```
@@ -92,6 +92,143 @@ Server dapat berjalan tanpa konfigurasi tambahan. Untuk mengubah pengaturan, sal
 
 Jangan pernah meng-commit file `.env`. Panduan pemasangan Nginx, keamanan admin, dan pengaturan password admin dibagikan langsung ke anggota tim, tidak disimpan di repo.
 
+## Versi CLI (Alpro)
+
+Versi terminal dari simulasi yang sama, dengan `data/skenario.json` dan aturan skor yang sama seperti versi web. Cukup Python 3.10 atau lebih baru, tanpa memasang paket tambahan. Jalankan dari folder proyek di Linux:
+
+```bash
+python3 sprint_logic/Logika_Python.py
+```
+
+Di Windows, pakai `python sprint_logic/Logika_Python.py`.
+
+| Menu | Kegunaan |
+|------|----------|
+| `1` Cek File | Menampilkan SHA-256, *magic bytes*, dan jenis asli sebuah file, serta tanda kalau namanya menyamar |
+| `2` Mulai Simulasi | Tiga kasus berurutan: `FATIGUE`, `SPOOFING`, lalu `HASH` |
+| `3` Tampilkan Panduan | Cara bermain, pilihan tombol, dan aturan skor |
+| `0` Keluar | Menutup program |
+
+Simulasi tidak menanyakan nama. Peserta memakai kode `P01` sampai `P99`. Kalau dikosongkan, program memakai nomor terkecil yang belum ada di `hasil.csv`.
+
+### Contoh sesi
+
+Disalin dari program yang dijalankan di Windows. Bagian yang dipotong ditandai `...`. Di Linux, tulisan `(Python)` menjadi `(Perintah Linux)` dan baris MIME sistem terisi.
+
+```text
+--- FILEMATE CLI ---
+1: Cek File
+2: Mulai Simulasi
+3: Tampilkan Panduan
+0: Keluar
+Pilih menu (0-3): 2
+Masukkan kode peserta (P01-P99) atau tekan Enter untuk otomatis:
+
+Hai, P01, simulasi akan segera dimulai!
+
+...
+
+========== STEP 2/3 · SPOOFING ==========
+Undangan dari nomor baru
+Lokasi: HP kamu
+Senin sore di jalan pulang, ada pesan baru di HP kamu.
+Daftar file:
+  - Undangan_Pernikahan_Rina_da...
+  - Undangan_Pernikahan_Rina_da...
+
+...
+
+--- Langkah 2.2 ---
+File: Undangan_Pernikahan_Rina_da... (5,1 MB)
+Mau diapakan?
+  A  Buka file
+  B  Hapus file
+  C  Periksa file
+  P  Petunjuk (-5 poin, sekali per kasus)
+Ketik pilihanmu (A/B/C/P): C
+
+--- PILIH BUKTI YANG MAU DICEK ---
+1: Cek pengirim
+2: Cek jenis file
+3: Cek kode file (SHA-256)
+0: Kembali
+Pilih pemeriksaan (0-3): 1
+  Pengirim              : +62 8xx-xxxx-0101
+  Alamat/kontak dikenal : Rina (kontak tersimpan)
+
+--- PILIH BUKTI YANG MAU DICEK ---
+1: Cek pengirim
+2: Cek jenis file
+3: Cek kode file (SHA-256)
+0: Kembali
+Pilih pemeriksaan (0-3): 2
+  Nama asli             : Undangan_Pernikahan_Rina_dan_Dimas.apk
+  Jenis file            : Aplikasi Android
+  Magic bytes           : 50 4B 03 04 (Arsip ZIP, dipakai juga oleh APK)
+  Tipe (MIME) kasus     : application/vnd.android.package-archive
+  Pembacaan file dummy di komputer ini (Python):
+    MIME sistem         : Tidak tersedia
+    Izin sistem         : -rw-rw-rw-
+    Catatan             : File dummy berisi data tiruan, jadi MIME sistem boleh berbeda dari data kasus.
+
+...
+
+Ketik pilihanmu (A/B/C/P): P
+
+Petunjuk: Kamu punya nomor Rina yang lama. Coba tanya dia di sana.
+
+...
+
+Ketik pilihanmu (A/B/C/P): B
+
+--- Hasil langkah ini ---
+Tepat. 'Undangan_Pernikahan_Rina_dan_Dimas.apk' memang jebakan, dan kamu tidak membukanya.
+
+--- Kasus selesai ---
+Undangan palsu itu tidak jadi terpasang di HP kamu.
+
+...
+
+=======================================
+RINGKASAN SIMULASI — P01
+=======================================
+Skor: 95 dari 100
+Kategori risiko: RENDAH
+  Ini nilai kebiasaanmu, makin rendah makin baik. Beda dengan "risiko file"
+  di penutup tiap kasus, yang menilai file-nya.
+Petunjuk digunakan: 1
+
+Status tiap kasus:
+  1. FATIGUE: Selesai
+  2. SPOOFING: Selesai
+  3. HASH: Selesai
+
+Aturan terlemah: sumber (mengecek pengirim)
+Alasan: Semua keputusanmu tepat.
+Saran: Pertahankan ketelitianmu dan selalu periksa detail file sebelum mengambil keputusan.
+=======================================
+```
+
+### Integrasi Linux
+
+| Perintah | Dipakai untuk |
+|----------|---------------|
+| `sha256sum` | Menghitung kode SHA-256 file |
+| `file -b --mime-type` | Membaca jenis file dari isinya |
+| `stat -c "%A %s"` | Membaca izin dan ukuran file |
+| `chmod 600` | Membatasi berkas log supaya hanya bisa dibaca pemiliknya, lewat `os.chmod()`. Folder log memakai izin `700` |
+
+Kalau perintah `sha256sum`, `file`, atau `stat` tidak tersedia, program memakai Python sebagai cadangan. Pada mode cadangan, MIME sistem tidak ditampilkan.
+
+### Lokasi log
+
+Log tersimpan di `sprint_logic/log/` dan tidak ikut masuk ke Git:
+
+- `log_pilihan.csv`: satu baris per keputusan.
+- `hasil.csv`: satu baris per simulasi yang selesai, berisi waktu, kode peserta, skor, kategori, dan kelemahan.
+
+Kalau ada log dengan format lama, berkasnya diganti nama menjadi `hasil_lama.csv` atau `log_pilihan_lama.csv`, lalu log baru dibuat.
+
 ## Teknologi
 
 | Lapisan | Teknologi |
@@ -109,6 +246,7 @@ Jangan pernah meng-commit file `.env`. Panduan pemasangan Nginx, keamanan admin,
 ├── page/               Halaman HTML
 ├── tampilan/           CSS dan JavaScript
 ├── tampilan/aset/      Logo dan gambar peta
+├── sprint_logic/       Versi CLI untuk Alpro
 ├── data/               Bank skenario, file latihan, dan database (dibuat otomatis)
 ├── tests/              Tes otomatis
 └── docs/               Dokumentasi teknis

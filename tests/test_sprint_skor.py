@@ -239,8 +239,7 @@ class TestSprintSimulasi(unittest.TestCase):
             stack.enter_context(patch.object(
                 Logika_Python, "validasi_soal", return_value=skenario_list
             ))
-            stack.enter_context(patch.object(Logika_Python, "minta_nama", return_value="Pengguna Uji"))
-            stack.enter_context(patch.object(Logika_Python, "buat_kode_peserta", return_value="P001"))
+            stack.enter_context(patch.object(Logika_Python, "buat_kode_peserta", return_value="P01"))
             stack.enter_context(patch.object(
                 Logika_Python, "pilih_3_skenario", return_value=skenario_list
             ))
@@ -292,7 +291,7 @@ class TestSprintSimulasi(unittest.TestCase):
         output = StringIO()
         with redirect_stdout(output):
             Logika_Python.feedback_akhir(
-                "P***r",
+                "P01",
                 90,
                 "RENDAH",
                 "-",
@@ -534,13 +533,8 @@ class TestKesetaraanWeb(unittest.TestCase):
             ))
             stack.enter_context(patch.object(
                 Logika_Python,
-                "minta_nama",
-                return_value="Pengguna Uji",
-            ))
-            stack.enter_context(patch.object(
-                Logika_Python,
                 "buat_kode_peserta",
-                return_value="P001",
+                return_value="P01",
             ))
             pilihan_mock = stack.enter_context(patch.object(
                 Logika_Python,
